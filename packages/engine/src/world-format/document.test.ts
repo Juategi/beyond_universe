@@ -83,6 +83,8 @@ describe("formato de mundo", () => {
   });
 
   it("rechaza documentos mal formados", () => {
-    expect(() => parseWorldDocument({ format: "otro", entities: [] })).toThrow();
+    expect(() => parseWorldDocument({ format: "otro", entities: [] })).toThrow(
+      /No es un documento de mundo válido\. format: .*; formatVersion: .*\(y \d+ problemas más\)/,
+    );
   });
 });

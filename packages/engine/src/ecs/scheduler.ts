@@ -44,6 +44,8 @@ export interface SchedulerOptions {
 export class Scheduler {
   readonly fixedDt: number;
   readonly maxTicksPerFrame: number;
+  /** En pausa no se ejecutan ticks fijos (modo edición); `pre` y `frame` siguen funcionando. */
+  paused = false;
   #systems: System[] = [];
   #accumulator = 0;
   #tick = 0;
@@ -94,7 +96,7 @@ export class Scheduler {
     const base: SystemContext = { tick: this.#tick, fixedDt: this.fixedDt, alpha: 0 };
     for (const system of this.#systems) if (system.phase === "pre") system.update(this.world, safeDt, base);
 
-    this.#accumulator += safeDt;
+    this.#accumulator = this.paused ? 0 : this.#accumulator + safeDt;
     let ticks = 0;
     while (this.#accumulator >= this.fixedDt - 1e-9 && ticks < this.maxTicksPerFrame) {
       this.tick();

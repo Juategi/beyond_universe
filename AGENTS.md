@@ -53,6 +53,9 @@ pnpm --filter @universe/<paquete> build
 - Los sistemas implementan `System` (`phase`: `pre`, `fixed` o `frame`; `order`: ver `SystemOrder`). La lógica de juego va en `fixed`.
 - La entrada llega como acciones abstractas en el recurso `PlayerInputs`. Nunca se leen teclas desde la lógica de juego.
 - Los mundos son documentos `universe.world` (ver `worlds/genesis.world.json`). Lo que no se entiende se conserva como huérfano.
+- Toda modificación hecha por una herramienta de edición pasa por `Editor` (`place`, `update`, `remove`, `duplicate`) para tener deshacer y validación.
+- Para cambiar la forma de los datos de un componente: sube `version` y añade `migrations[versiónAnterior]`. Nunca cambies un esquema sin migración: rompería los mundos guardados.
+- Para persistir mundos usa `WorldStore` (revisiones inmutables), no escribas archivos a mano.
 - Para probar lógica de escena sin GPU: `createRuntime({ renderer: createHeadlessRenderer(), havok: await loadHavokForNode(), world })` y `runtime.step(n)`.
 
 ## Convenciones

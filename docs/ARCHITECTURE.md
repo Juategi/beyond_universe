@@ -48,7 +48,11 @@ World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babyl
 - **Formato de mundo** (`universe.world` v1): metadatos, `settings` (gravedad, cielo, luces, killZ), plugins, Game Mode y entidades con `{ v, data }` por componente. Al cargar, lo desconocido o de otra versión se guarda como huérfano y se reescribe intacto al guardar.
 - **Entrada**: `PlayerInput` contiene acciones abstractas (`move`, `jump`, `sprint`, `yaw`), no teclas. Es lo que viajará al servidor en multijugador. El teclado usa `KeyboardEvent.code`, así que funciona igual con cualquier distribución de teclado.
 - **Assets**: glTF y GLB con `@babylonjs/loaders`. Solo se admiten rutas relativas a la carpeta de assets o URIs `data:` (`isAllowedAssetUrl`), así que un mundo no puede hacer peticiones a dominios arbitrarios.
-- **Node**: `@universe/engine/node` exporta `loadHavokForNode()` para tests, CI y el servidor dedicado.
+- **Node**: `@universe/engine/node` exporta `loadHavokForNode()` y `FileBackend` para tests, CI y el servidor dedicado.
+- **Migraciones**: `defineComponent(..., { version, migrations: { [n]: v_n → v_n+1 } })`. Al cargar, los datos antiguos se migran en memoria; si falta un paso o la versión es más nueva, el componente queda huérfano. El formato del documento tiene su propia cadena (`upgradeWorldDocument`), y un documento de formato más nuevo se rechaza con un mensaje claro.
+- **Almacén de mundos** (`WorldStore`): revisiones inmutables (cada guardado crea una nueva y se conservan las 20 últimas) sobre un backend clave-valor: `MemoryBackend`, `IndexedDBBackend` (navegador) y `FileBackend` (Node, escritura atómica). El servidor dedicado añadirá SQLite en la Fase 9.
+- **Editor** (`Editor`): seleccionar, colocar (cubo, esfera, cilindro, cápsula, punto de aparición), mover, rotar y escalar con gizmos, duplicar, borrar y editar componentes. Todo con deshacer/rehacer (`EditHistory`, instantáneas por entidad) y control de cambios sin guardar. El editor solo modifica el ECS: el render y la física se reconstruyen solos (reemplazar `Transform` o `PhysicsBody` rehace el cuerpo físico).
+- **Modos del runtime**: `play` (simulación en marcha, cámara sigue al jugador) y `edit` (simulación en pausa, cámara libre con WASD).
 
 ## Principios
 
@@ -108,10 +112,40 @@ Funciona:
 
 Verificación: se ha comprobado en el navegador integrado de desarrollo que PLAY carga el motor y el WASM de Havok y que, al no haber GPU disponible, muestra el error de forma controlada. **El render en una GPU real está pendiente de comprobar manualmente** (`pnpm dev` → http://localhost:5173 → PLAY).
 
-Pendiente (por fase): edición y guardado (2); sandbox y plugin de ejemplo (3); Game Modes (4); menú funcional (5); base de datos, propuestas y votos (6); git y CI (7); API de agentes (8); multijugador real con Colyseus, SQLite y directorio (9); Electron (10).
+### Fase 2 — Mundos editables y persistencia local ✅
+
+Funciona:
+
+- Modo **EDITAR** (Tab) con la simulación en pausa y la cámara libre (WASD, arrastrar para orbitar, rueda para zoom).
+- Paleta para añadir objetos, gizmos para mover, rotar y escalar (teclas 1/2/3), y selección con clic, con caja de contorno.
+- Inspector: nombre, transformación (rotación en grados), forma y tamaño, color, estilo, visibilidad, física (estático, dinámico o animado; masa, fricción y rebote; añadir o quitar) y etiqueta del punto de aparición. Los valores no válidos se rechazan sin tocar el mundo.
+- Atajos: deshacer y rehacer (botones y Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z), duplicar (Ctrl+D), borrar (Supr) y centrar (F).
+- Guardar (Ctrl+S) en IndexedDB como revisión nueva, con indicador de cambios sin guardar y aviso al cerrar la pestaña o salir con cambios.
+- Historial de revisiones con opción de cargar cualquiera. Restablecer a Genesis original sin borrar el historial.
+- Exportar e importar archivos `.world`. Lo importado se valida y los errores se explican en español. Los componentes de plugins ausentes se conservan.
+- Aviso al cargar si hubo componentes migrados o conservados sin usar.
+- Migraciones de componentes y de formato con tests.
+- `?renderer=null`: el cliente usa `NullEngine` para probar la interfaz sin GPU. En desarrollo, `window.__universe` expone `runtime` y `editor` para depurar.
+- Tests (85 en total, 59 del motor):
+  - Almacén probado contra los tres backends.
+  - Editor: colocar, borrar, deshacer y rehacer, duplicar, validación, cambios sin guardar y pausa del modo edición.
+  - La física se reconstruye al mover un objeto: el jugador choca con el bloque en su nueva posición.
+  - Ida y vuelta: editar, guardar, recargar y obtener un mundo idéntico.
+
+Verificación en el navegador integrado (con `?renderer=null`, porque no hay GPU):
+
+- Colocar, editar el tamaño, deshacer, rehacer, duplicar, borrar y guardar.
+- Al recargar se mantiene lo guardado.
+- Historial, Restablecer e importación (válida e inválida).
+
+**La manipulación con gizmos y la selección con clic necesitan GPU y no se han podido probar aquí.**
+
+Pendiente (por fase): sandbox y plugin de ejemplo (3); Game Modes (4); menú funcional (5); base de datos, propuestas y votos (6); git y CI (7); API de agentes (8); multijugador real con Colyseus, SQLite y directorio (9); Electron (10).
 
 Limitaciones conocidas:
 
 - El chunk del juego pesa ~2,6 MB (~630 kB gzip), casi todo Babylon, más el WASM de Havok (~2 MB, ~670 kB gzip). Solo se descargan al pulsar PLAY; el menú no los carga. Queda pendiente reducirlo con imports `.pure` de Babylon 9 o con un único backend de render.
 - Tras un salto, el personaje queda apoyado hasta 7 cm más abajo que en reposo, dentro del margen de contacto del controlador de Havok. Es invisible a simple vista.
 - Sin sombras ni postproceso: no son necesarios para demostrar la arquitectura.
+- De momento hay un único espacio de mundo local («genesis»): importar un mundo con otro id lo carga en ese espacio. El selector de mundos llega en la Fase 5.
+- Guardar en modo juego guarda también el estado de la simulación (p. ej. dónde quedó la caja dinámica). El indicador de cambios sin guardar solo cuenta las ediciones.

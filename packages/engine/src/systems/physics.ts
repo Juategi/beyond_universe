@@ -21,7 +21,13 @@ export class PhysicsSystem implements System {
     world: World,
   ) {
     const drop = (e: Entity) => physics.removeBody(e);
-    this.#unsubscribe = [world.onRemoved(PhysicsBody, drop), world.onRemoved(Renderable, drop)];
+    // Reemplazar Transform o PhysicsBody (editor, carga) reconstruye el cuerpo en el siguiente tick.
+    this.#unsubscribe = [
+      world.onRemoved(PhysicsBody, drop),
+      world.onRemoved(Renderable, drop),
+      world.onAdded(Transform, drop),
+      world.onAdded(PhysicsBody, drop),
+    ];
   }
 
   update(world: World, dt: number): void {

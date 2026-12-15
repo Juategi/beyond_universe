@@ -35,10 +35,18 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   sprint: ["ShiftLeft", "ShiftRight"],
 };
 
+/** true si el evento ocurre mientras se escribe en un campo de texto (no debe mover al personaje). */
+export function isTypingTarget(target: EventTarget | null): boolean {
+  const el = target as { tagName?: string; isContentEditable?: boolean } | null;
+  if (!el || typeof el.tagName !== "string") return false;
+  return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable === true;
+}
+
 /** Convierte el estado de las teclas en acciones. */
 export class KeyboardInput {
   readonly #pressed = new Set<string>();
   readonly #onDown = (e: KeyboardEvent) => {
+    if (isTypingTarget(e.target)) return;
     if (this.#isBound(e.code)) {
       this.#pressed.add(e.code);
       e.preventDefault();

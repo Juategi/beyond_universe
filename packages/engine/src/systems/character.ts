@@ -32,14 +32,17 @@ export class CharacterSystem implements System {
   readonly name = "core:character";
   readonly phase = "fixed" as const;
   readonly order = SystemOrder.gameplay;
-  readonly #unsubscribe: () => void;
+  readonly #unsubscribe: (() => void)[];
 
   constructor(
     private readonly physics: PhysicsPort,
     private readonly settings: WorldSettings,
     world: World,
   ) {
-    this.#unsubscribe = world.onRemoved(CharacterController, (e) => physics.removeCharacter(e));
+    this.#unsubscribe = [
+      world.onRemoved(CharacterController, (e) => physics.removeCharacter(e)),
+      world.onAdded(Transform, (e, t) => physics.getCharacter(e)?.setPosition(t.position)),
+    ];
   }
 
   update(world: World, dt: number): void {
@@ -93,7 +96,7 @@ export class CharacterSystem implements System {
   }
 
   dispose(): void {
-    this.#unsubscribe();
+    this.#unsubscribe.forEach((fn) => fn());
   }
 }
 

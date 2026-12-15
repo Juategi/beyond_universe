@@ -5,6 +5,8 @@ import { Transform } from "../components/core.js";
 import type { Entity } from "../ecs/component.js";
 import { SystemOrder, type System } from "../ecs/scheduler.js";
 import type { World } from "../ecs/world.js";
+import { LOCAL_PLAYER, PlayerInputs } from "../input/actions.js";
+import { moveDirection } from "./character.js";
 
 /**
  * Cámara en tercera persona que sigue a una entidad. El jugador la orbita arrastrando el ratón
@@ -16,6 +18,8 @@ export class FollowCamera implements System {
   readonly order = SystemOrder.camera;
   readonly camera: ArcRotateCamera;
   target: Entity | null = null;
+  /** Sin objetivo: la entrada de movimiento desplaza el punto que mira la cámara (modo edición). */
+  freeFly = false;
   #smoothed: Vector3 | null = null;
 
   constructor(scene: Scene, canvas?: HTMLCanvasElement) {
@@ -38,7 +42,10 @@ export class FollowCamera implements System {
   }
 
   update(world: World, dt: number): void {
-    if (this.target === null) return;
+    if (this.target === null) {
+      if (this.freeFly) this.#fly(world, dt);
+      return;
+    }
     const t = world.get(this.target, Transform);
     if (!t) return;
     const goal = new Vector3(t.position[0], t.position[1] + 0.6, t.position[2]);
@@ -46,6 +53,24 @@ export class FollowCamera implements System {
     const k = 1 - Math.exp(-dt * 14);
     this.#smoothed = Vector3.Lerp(this.#smoothed, goal, k);
     this.camera.setTarget(this.#smoothed);
+  }
+
+  #fly(world: World, dt: number): void {
+    const input = world.getResource(PlayerInputs)?.get(LOCAL_PLAYER);
+    if (!input || (input.move.x === 0 && input.move.y === 0)) return;
+    const [dx, dz] = moveDirection(input.move, this.yaw);
+    const speed = (input.sprint ? 30 : 10) * Math.max(1, this.camera.radius / 15);
+    const t = this.camera.target.clone();
+    t.x += dx * speed * dt;
+    t.z += dz * speed * dt;
+    this.camera.setTarget(t);
+    this.#smoothed = null;
+  }
+
+  /** Centra la cámara en un punto (p. ej. el objeto seleccionado). */
+  focus(point: Vector3): void {
+    this.camera.setTarget(point.clone());
+    this.#smoothed = null;
   }
 
   dispose(): void {

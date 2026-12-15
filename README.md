@@ -37,5 +37,5 @@ node apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.exa
 
 ## Estado
 
-**Fase 1 completada**: núcleo del motor. PLAY entra en el mundo Genesis con un personaje controlable. Consulta la sección «Estado por fase» de
+**Fase 2 completada**: mundos editables y guardado local. PLAY entra en Genesis; Tab alterna entre jugar y editar. Consulta la sección «Estado por fase» de
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para ver qué funciona y qué está pendiente.

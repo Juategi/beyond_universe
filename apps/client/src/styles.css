@@ -132,7 +132,6 @@ h1 {
   pointer-events: none;
   font-size: 12px;
 }
-.hud-top,
 .hud-bottom {
   display: flex;
   justify-content: space-between;
@@ -143,15 +142,230 @@ h1 {
   letter-spacing: 0.3em;
   color: var(--fg);
 }
-.hud-exit {
+
+/* ---------- barra superior y controles ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
   pointer-events: auto;
+}
+.toolbar .hud-exit {
+  margin-left: auto;
+}
+.group,
+.segmented {
+  display: flex;
+  gap: 4px;
+}
+.hud button,
+.dialog button {
   font: inherit;
-  color: var(--muted);
-  background: rgba(10, 13, 20, 0.6);
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  color: var(--fg);
+  background: rgba(10, 13, 20, 0.75);
   border: 1px solid var(--line);
-  padding: 4px 10px;
+  padding: 5px 10px;
   cursor: pointer;
 }
+.hud button:hover:not(:disabled),
+.dialog button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.hud button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.segmented button.active {
+  background: rgba(124, 243, 208, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.hud button.danger {
+  border-color: rgba(255, 138, 138, 0.5);
+  color: var(--error);
+}
+.hud button.link {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  color: var(--accent);
+  text-decoration: underline;
+}
+.hud-exit {
+  pointer-events: auto;
+}
+.mode-edit .viewport {
+  cursor: crosshair;
+}
+
+.notice {
+  align-self: center;
+  margin: 8px 0 0;
+  padding: 6px 12px;
+  background: rgba(10, 13, 20, 0.85);
+  border: 1px solid var(--line);
+  color: var(--fg);
+}
+
+/* ---------- paneles del editor ---------- */
+.panel {
+  position: absolute;
+  top: 64px;
+  bottom: 40px;
+  width: 260px;
+  overflow-y: auto;
+  padding: 12px;
+  background: rgba(10, 13, 20, 0.88);
+  border: 1px solid var(--line);
+  pointer-events: auto;
+}
+.panel-left {
+  left: 16px;
+  width: 200px;
+}
+.panel-right {
+  right: 16px;
+  width: 290px;
+}
+.panel h2,
+.inspector h3 {
+  margin: 12px 0 6px;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+.panel h2:first-child {
+  margin-top: 0;
+}
+.palette {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.help,
+.muted {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.inspector section {
+  border-top: 1px solid rgba(124, 243, 208, 0.12);
+  padding-top: 4px;
+  margin-top: 8px;
+}
+.inspector-head {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+}
+.entity-id {
+  color: var(--muted);
+  font-size: 11px;
+  padding-bottom: 6px;
+}
+.inspector-actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 14px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: end;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 10px;
+  color: var(--muted);
+  flex: 1;
+  min-width: 0;
+}
+.field.check {
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  flex: 0;
+  padding-bottom: 6px;
+}
+.field input,
+.field select {
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(124, 243, 208, 0.18);
+  padding: 4px 6px;
+  width: 100%;
+  min-width: 0;
+}
+.field input[type="color"] {
+  padding: 0;
+  height: 26px;
+}
+.field input:focus,
+.field select:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.vec3 {
+  display: grid;
+  grid-template-columns: 64px repeat(3, 1fr);
+  gap: 4px;
+  align-items: end;
+  margin-bottom: 4px;
+}
+.vec3-label {
+  font-size: 10px;
+  color: var(--muted);
+  padding-bottom: 6px;
+}
+
+/* ---------- diálogo ---------- */
+.dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.5);
+}
+.dialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: 80%;
+  overflow-y: auto;
+  padding: 20px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+.dialog h2 {
+  margin: 0 0 12px;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+}
+.revisions {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.revisions li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(124, 243, 208, 0.1);
+  font-size: 12px;
+}
+
 .hud-center {
   align-self: center;
   text-align: center;
@@ -165,5 +379,14 @@ h1 {
   }
   .hud-bottom {
     flex-direction: column;
+  }
+  .panel-left {
+    display: none;
+  }
+  .panel-right {
+    left: 16px;
+    width: auto;
+    top: auto;
+    max-height: 45%;
   }
 }

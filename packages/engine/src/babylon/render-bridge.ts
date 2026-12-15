@@ -30,6 +30,8 @@ export class RenderBridge implements System {
   readonly order = SystemOrder.render;
 
   readonly #nodes = new Map<Entity, NodeEntry>();
+  /** Entidades cuyo nodo mueve otra cosa (p. ej. un gizmo del editor) y no deben sobrescribirse. */
+  readonly #locked = new Set<Entity>();
   readonly #materials: MaterialCache;
   readonly #unsubscribe: (() => void)[] = [];
   readonly errors: { entity: Entity; message: string }[] = [];
@@ -59,8 +61,17 @@ export class RenderBridge implements System {
     return this.#nodes.size;
   }
 
+  lock(entity: Entity): void {
+    this.#locked.add(entity);
+  }
+
+  unlock(entity: Entity): void {
+    this.#locked.delete(entity);
+  }
+
   update(world: World): void {
     for (const [entity, { node }] of this.#nodes) {
+      if (this.#locked.has(entity)) continue;
       const t = world.get(entity, Transform);
       if (t) applyTransform(node, t);
     }
@@ -139,4 +150,6 @@ export function readTransform(node: TransformNode, t: ComponentData<typeof Trans
   t.position = [p.x, p.y, p.z];
   const q = node.rotationQuaternion;
   if (q) t.rotation = [q.x, q.y, q.z, q.w];
+  const s = node.scaling;
+  t.scale = [s.x, s.y, s.z];
 }

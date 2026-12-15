@@ -32,6 +32,8 @@ import {
   type WorldMeta,
 } from "./world-format/document.js";
 
+export type RuntimeMode = "play" | "edit";
+
 export interface RuntimeOptions {
   renderer: Renderer;
   havok: HavokModule;
@@ -61,6 +63,8 @@ export class Runtime {
   readonly #renderer: Renderer;
   readonly #assets: AssetLoader;
   #running = false;
+  #mode: RuntimeMode = "play";
+  #localPlayer: Entity | null = null;
 
   constructor(options: RuntimeOptions) {
     const doc = parseWorldDocument(options.world);
@@ -101,8 +105,30 @@ export class Runtime {
       material: { color: "#e6ebf5" },
     });
     w.add(e, PlayerControlled, { playerId });
-    if (playerId === LOCAL_PLAYER) this.camera.target = e;
+    if (playerId === LOCAL_PLAYER) {
+      this.#localPlayer = e;
+      if (this.#mode === "play") this.camera.target = e;
+    }
     return e;
+  }
+
+  get mode(): RuntimeMode {
+    return this.#mode;
+  }
+
+  /**
+   * `play`: simulación en marcha y cámara siguiendo al jugador.
+   * `edit`: simulación en pausa y cámara libre (WASD desplaza la vista).
+   */
+  setMode(mode: RuntimeMode): void {
+    this.#mode = mode;
+    this.scheduler.paused = mode === "edit";
+    this.camera.freeFly = mode === "edit";
+    this.camera.target = mode === "play" ? this.#localPlayer : null;
+  }
+
+  get localPlayer(): Entity | null {
+    return this.#localPlayer;
   }
 
   /** Avanza `ticks` ticks fijos sin bucle de render (tests, servidor). */
@@ -118,8 +144,12 @@ export class Runtime {
     if (this.#running) return;
     this.#running = true;
     const { engine, scene } = this.#renderer;
+    // El tiempo se mide aquí y no con engine.getDeltaTime(): NullEngine no lo calcula (siempre 0).
+    let last = performance.now();
     engine.runRenderLoop(() => {
-      this.scheduler.frame(engine.getDeltaTime() / 1000);
+      const now = performance.now();
+      this.scheduler.frame((now - last) / 1000);
+      last = now;
       scene.render();
     });
   }
@@ -127,6 +157,10 @@ export class Runtime {
   stop(): void {
     this.#running = false;
     this.#renderer.engine.stopRenderLoop();
+  }
+
+  get scene() {
+    return this.#renderer.scene;
   }
 
   get fps(): number {

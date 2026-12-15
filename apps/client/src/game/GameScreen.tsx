@@ -1,14 +1,26 @@
 import havokWasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
-import genesis from "@universe/worlds/genesis.world.json";
+import genesisSeed from "@universe/worlds/genesis.world.json";
 import {
+  createHeadlessRenderer,
   createRenderer,
   createRuntime,
+  Editor,
+  isTypingTarget,
   KeyboardInput,
   loadHavok,
+  parseWorldDocument,
+  type EditorState,
+  type HavokModule,
   type RendererBackend,
   type Runtime,
+  type RuntimeMode,
+  type WorldDocument,
 } from "@universe/engine";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { z } from "zod";
+import { EditorPanel } from "./EditorPanel";
+import { HistoryDialog } from "./HistoryDialog";
+import { getLocalStore } from "./store";
 
 interface Props {
   onExit: () => void;
@@ -17,32 +29,98 @@ interface Props {
 type Status =
   { kind: "loading" } | { kind: "running"; backend: RendererBackend } | { kind: "error"; message: string };
 
-/** Pantalla de juego: carga el motor, la física y el mundo genesis. */
+// Mensajes de validación en español (zod se comparte con el motor: misma instancia).
+z.config(z.locales.es());
+
+const WORLD_ID = "genesis";
+/** `?renderer=null`: motor sin GPU (NullEngine) para probar la interfaz en entornos sin aceleración gráfica. */
+const NULL_RENDERER =
+  typeof location !== "undefined" && new URLSearchParams(location.search).get("renderer") === "null";
+let havokPromise: Promise<HavokModule> | null = null;
+const getHavok = () => (havokPromise ??= loadHavok({ locateFile: () => havokWasmUrl }));
+
+/** Pantalla de juego: ejecuta un mundo, permite editarlo y guardarlo en local. */
 export default function GameScreen({ onExit }: Props) {
+  const { store, persistent } = useMemo(() => getLocalStore(), []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<Runtime | null>(null);
-  const [status, setStatus] = useState<Status>({ kind: "loading" });
-  const [stats, setStats] = useState({ fps: 0, ticks: 0 });
+  const editorRef = useRef<Editor | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
 
+  const [doc, setDoc] = useState<WorldDocument | null>(null);
+  const [status, setStatus] = useState<Status>({ kind: "loading" });
+  const [mode, setMode] = useState<RuntimeMode>("play");
+  const [editorState, setEditorState] = useState<EditorState | null>(null);
+  const [stats, setStats] = useState({ fps: 0, ticks: 0 });
+  const [notice, setNotice] = useState<string | null>(
+    persistent ? null : "Sin IndexedDB: lo que guardes se perderá al cerrar.",
+  );
+  const [historyOpen, setHistoryOpen] = useState(false);
+  /** Motor y editor activos (estado para el render; las refs se usan en manejadores de eventos). */
+  const [session, setSession] = useState<{ runtime: Runtime; editor: Editor } | null>(null);
+  const modeRef = useRef(mode);
+  useEffect(() => {
+    modeRef.current = mode;
+  }, [mode]);
+
+  const seed = useCallback(() => parseWorldDocument(genesisSeed), []);
+
+  // 1. Cargar la última revisión guardada (o la semilla).
+  useEffect(() => {
+    store.load(WORLD_ID).then(
+      (saved) => setDoc(saved ?? seed()),
+      (err: unknown) => {
+        setNotice(
+          `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga Genesis original.`,
+        );
+        setDoc(seed());
+      },
+    );
+  }, [store, seed]);
+
+  // 2. Crear motor, mundo y editor para el documento actual.
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas || !doc) return;
     let cancelled = false;
     let cleanup = () => {};
 
     (async () => {
+      setStatus({ kind: "loading" });
       const [renderer, havok] = await Promise.all([
-        createRenderer(canvas),
-        loadHavok({ locateFile: () => havokWasmUrl }),
+        NULL_RENDERER ? Promise.resolve(createHeadlessRenderer()) : createRenderer(canvas),
+        getHavok(),
       ]);
       if (cancelled) return renderer.dispose();
       const keyboard = new KeyboardInput(window);
-      const runtime = createRuntime({ renderer, havok, world: genesis, canvas, input: keyboard });
+      const runtime = createRuntime({ renderer, havok, world: doc, canvas, input: keyboard });
+      const editor = new Editor(runtime, { canvas });
       runtime.spawnPlayer();
+      runtime.setMode(modeRef.current);
+      if (modeRef.current === "edit") editor.enable();
       runtime.start();
       runtimeRef.current = runtime;
+      editorRef.current = editor;
+      setSession({ runtime, editor });
+      // Acceso de depuración en desarrollo: window.__universe.runtime / .editor
+      if (import.meta.env.DEV)
+        (window as unknown as Record<string, unknown>).__universe = { runtime, editor };
+      setEditorState(editor.state);
+      const unsubscribe = editor.subscribe(setEditorState);
       setStatus({ kind: "running", backend: renderer.backend });
-      canvas.focus();
+      const { orphaned, migrated } = runtime.loadReport;
+      if (orphaned.length || migrated.length) {
+        setNotice(
+          [
+            migrated.length ? `${migrated.length} componentes migrados a la versión actual` : "",
+            orphaned.length
+              ? `${orphaned.length} componentes conservados sin usar (plugin ausente o versión desconocida)`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
+        );
+      }
 
       const onResize = () => renderer.engine.resize();
       window.addEventListener("resize", onResize);
@@ -53,10 +131,13 @@ export default function GameScreen({ onExit }: Props) {
       cleanup = () => {
         window.clearInterval(statsTimer);
         window.removeEventListener("resize", onResize);
+        unsubscribe();
+        editor.dispose();
         keyboard.dispose();
         runtime.dispose();
         renderer.dispose();
-        runtimeRef.current = null;
+        runtimeRef.current = editorRef.current = null;
+        setSession(null);
       };
     })().catch((err: unknown) => {
       if (!cancelled) setStatus({ kind: "error", message: err instanceof Error ? err.message : String(err) });
@@ -66,26 +147,232 @@ export default function GameScreen({ onExit }: Props) {
       cancelled = true;
       cleanup();
     };
+  }, [doc]);
+
+  // 3. Aplicar el modo (jugar / editar).
+  useEffect(() => {
+    if (!session) return;
+    const { runtime, editor } = session;
+    runtime.setMode(mode);
+    if (mode === "edit") editor.enable();
+    else {
+      editor.select(null);
+      editor.disable();
+    }
+  }, [mode, session]);
+
+  const dirty = editorState?.dirty ?? false;
+  const confirmDiscard = useCallback(
+    () => !editorRef.current?.state.dirty || window.confirm("Hay cambios sin guardar. ¿Descartarlos?"),
+    [],
+  );
+
+  const save = useCallback(async () => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    try {
+      const info = await store.save(runtime.save());
+      editorRef.current?.markSaved();
+      setNotice(`Guardado · revisión ${info.revision}`);
+    } catch (err) {
+      setNotice(`Error al guardar: ${(err as Error).message}`);
+    }
+  }, [store]);
+
+  const exportWorld = useCallback(() => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    const data = runtime.save();
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${data.id}.world`;
+    a.click();
+    URL.revokeObjectURL(url);
   }, []);
 
+  const importWorld = useCallback(
+    async (file: File) => {
+      if (!confirmDiscard()) return;
+      try {
+        const imported = parseWorldDocument(JSON.parse(await file.text()));
+        if (imported.id !== WORLD_ID) {
+          setNotice(`Importado «${imported.name}». Hasta la Fase 5 se carga en el espacio de Genesis.`);
+        }
+        const next = { ...imported, id: WORLD_ID };
+        await store.save(next, `importado de ${file.name}`.slice(0, 80));
+        setDoc(next);
+      } catch (err) {
+        setNotice(`No se pudo importar: ${(err as Error).message}`);
+      }
+    },
+    [store, confirmDiscard],
+  );
+
+  const loadRevision = useCallback(
+    async (revision: number) => {
+      if (!confirmDiscard()) return;
+      const loaded = await store.load(WORLD_ID, revision);
+      setHistoryOpen(false);
+      if (loaded) {
+        setDoc(loaded);
+        setNotice(`Cargada la revisión ${revision}. Guarda para convertirla en la última.`);
+      }
+    },
+    [store, confirmDiscard],
+  );
+
+  const resetWorld = useCallback(() => {
+    if (!window.confirm("¿Volver a Genesis original? Las revisiones guardadas se conservan en el historial."))
+      return;
+    setDoc(seed());
+    setNotice("Genesis original cargado. Guarda para crear una revisión con él.");
+  }, [seed]);
+
+  const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store]);
+
+  const exit = useCallback(() => {
+    if (confirmDiscard()) onExit();
+  }, [confirmDiscard, onExit]);
+
+  // Atajos de teclado.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Escape") onExit();
+      if (isTypingTarget(e.target) || historyOpen) return;
+      const editor = editorRef.current;
+      const ctrl = e.ctrlKey || e.metaKey;
+      if (e.code === "Tab") {
+        e.preventDefault();
+        setMode((m) => (m === "play" ? "edit" : "play"));
+      } else if (ctrl && e.code === "KeyS") {
+        e.preventDefault();
+        void save();
+      } else if (e.code === "Escape") {
+        if (modeRef.current === "edit" && editor?.state.selected !== null) editor?.select(null);
+        else exit();
+      } else if (modeRef.current === "edit" && editor) {
+        if (ctrl && e.code === "KeyZ") {
+          e.preventDefault();
+          if (e.shiftKey) editor.redo();
+          else editor.undo();
+        } else if (ctrl && e.code === "KeyY") {
+          e.preventDefault();
+          editor.redo();
+        } else if (ctrl && e.code === "KeyD") {
+          e.preventDefault();
+          editor.duplicate();
+        } else if (e.code === "Delete" || e.code === "Backspace") editor.remove();
+        else if (e.code === "Digit1") editor.setGizmo("position");
+        else if (e.code === "Digit2") editor.setGizmo("rotation");
+        else if (e.code === "Digit3") editor.setGizmo("scale");
+        else if (e.code === "KeyF") editor.focusSelected();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onExit]);
+  }, [save, exit, historyOpen]);
+
+  // Avisar al cerrar la pestaña con cambios sin guardar.
+  useEffect(() => {
+    if (!dirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [dirty]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
+  const running = status.kind === "running";
+  const editor = session?.editor;
 
   return (
-    <div className="game">
+    <div className={`game mode-${mode}`}>
       <canvas ref={canvasRef} className="viewport" tabIndex={0} aria-label="Mundo 3D" />
-      <div className="hud">
-        <div className="hud-top">
-          <span className="world-name">GENESIS</span>
-          <button type="button" className="hud-exit" onClick={onExit}>
+      <div
+        className="hud"
+        onClickCapture={(e) => {
+          // Que Espacio (saltar) no vuelva a pulsar el último botón usado.
+          const button = (e.target as HTMLElement).closest("button");
+          if (button) window.setTimeout(() => button.blur());
+        }}
+      >
+        <div className="toolbar">
+          <span className="world-name">{doc?.name.toUpperCase() ?? "…"}</span>
+          <div className="segmented" role="group" aria-label="Modo">
+            <button type="button" className={mode === "play" ? "active" : ""} onClick={() => setMode("play")}>
+              JUGAR
+            </button>
+            <button
+              type="button"
+              className={mode === "edit" ? "active" : ""}
+              onClick={() => setMode("edit")}
+              title="Tab"
+            >
+              EDITAR
+            </button>
+          </div>
+          {mode === "edit" && (
+            <div className="group">
+              <button
+                type="button"
+                disabled={!editorState?.canUndo}
+                onClick={() => editor?.undo()}
+                title="Ctrl+Z"
+              >
+                Deshacer
+              </button>
+              <button
+                type="button"
+                disabled={!editorState?.canRedo}
+                onClick={() => editor?.redo()}
+                title="Ctrl+Y"
+              >
+                Rehacer
+              </button>
+            </div>
+          )}
+          <div className="group">
+            <button type="button" disabled={!running} onClick={() => void save()} title="Ctrl+S">
+              Guardar{dirty ? " •" : ""}
+            </button>
+            <button type="button" onClick={() => setHistoryOpen(true)}>
+              Historial
+            </button>
+            <button type="button" disabled={!running} onClick={exportWorld}>
+              Exportar
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()}>
+              Importar
+            </button>
+            <button type="button" onClick={resetWorld}>
+              Restablecer
+            </button>
+          </div>
+          <button type="button" className="hud-exit" onClick={exit}>
             ESC · MENÚ
           </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".world,.json,application/json"
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              e.target.value = "";
+              if (file) void importWorld(file);
+            }}
+          />
         </div>
+
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
         {status.kind === "loading" && <p className="hud-center">Cargando el universo…</p>}
         {status.kind === "error" && (
           <p className="hud-center error" role="alert">
@@ -94,17 +381,31 @@ export default function GameScreen({ onExit }: Props) {
             Este navegador necesita WebGPU o WebGL2.
           </p>
         )}
+
+        {mode === "edit" && running && session && editorState && (
+          <EditorPanel editor={session.editor} world={session.runtime.world} state={editorState} />
+        )}
+
         <div className="hud-bottom">
           <span>
-            WASD / flechas · mover &nbsp; Espacio · saltar &nbsp; Shift · correr &nbsp; arrastrar · cámara
+            {mode === "play"
+              ? "WASD / flechas · mover   Espacio · saltar   Shift · correr   arrastrar · cámara   Tab · editar"
+              : "Edición: la simulación está en pausa · Tab · jugar"}
           </span>
-          {status.kind === "running" && (
+          {running && (
             <span>
               {status.backend} · {stats.fps} fps · tick {stats.ticks}
             </span>
           )}
         </div>
       </div>
+      {historyOpen && (
+        <HistoryDialog
+          load={loadRevisions}
+          onPick={(r) => void loadRevision(r)}
+          onClose={() => setHistoryOpen(false)}
+        />
+      )}
     </div>
   );
 }

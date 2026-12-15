@@ -10,3 +10,5 @@ export async function loadHavokForNode(): Promise<HavokModule> {
   const wasmBinary = await readFile(require.resolve("@babylonjs/havok/lib/esm/HavokPhysics.wasm"));
   return loadHavok({ wasmBinary });
 }
+
+export { FileBackend } from "./storage/file-backend.js";
