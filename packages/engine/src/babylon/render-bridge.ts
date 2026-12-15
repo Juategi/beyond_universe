@@ -1,0 +1,142 @@
+import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
+import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder.js";
+import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder.js";
+import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder.js";
+import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
+import type { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { Quaternion } from "@babylonjs/core/Maths/math.vector.js";
+import type { Scene } from "@babylonjs/core/scene.js";
+import { Renderable, Transform, type Shape } from "../components/core.js";
+import type { ComponentData, Entity } from "../ecs/component.js";
+import { SystemOrder, type System } from "../ecs/scheduler.js";
+import type { World } from "../ecs/world.js";
+import type { AssetLoader } from "./assets.js";
+import { MaterialCache } from "./materials.js";
+
+interface NodeEntry {
+  node: TransformNode;
+  /** false mientras un modelo se está cargando. */
+  ready: boolean;
+}
+
+/**
+ * Traduce entidades con `Renderable` a nodos de Babylon y mantiene sus transformaciones sincronizadas.
+ * Es el único sitio donde el estado del ECS se convierte en objetos de escena.
+ */
+export class RenderBridge implements System {
+  readonly name = "core:render-sync";
+  readonly phase = "frame" as const;
+  readonly order = SystemOrder.render;
+
+  readonly #nodes = new Map<Entity, NodeEntry>();
+  readonly #materials: MaterialCache;
+  readonly #unsubscribe: (() => void)[] = [];
+  readonly errors: { entity: Entity; message: string }[] = [];
+
+  constructor(
+    private readonly world: World,
+    private readonly scene: Scene,
+    private readonly assets: AssetLoader,
+  ) {
+    this.#materials = new MaterialCache(scene);
+    this.#unsubscribe.push(
+      world.onAdded(Renderable, (e, data) => this.#create(e, data)),
+      world.onRemoved(Renderable, (e) => this.#destroy(e)),
+    );
+    for (const e of world.query(Renderable)) this.#create(e, world.require(e, Renderable));
+  }
+
+  getNode(entity: Entity): TransformNode | undefined {
+    return this.#nodes.get(entity)?.node;
+  }
+
+  isReady(entity: Entity): boolean {
+    return this.#nodes.get(entity)?.ready ?? false;
+  }
+
+  get nodeCount(): number {
+    return this.#nodes.size;
+  }
+
+  update(world: World): void {
+    for (const [entity, { node }] of this.#nodes) {
+      const t = world.get(entity, Transform);
+      if (t) applyTransform(node, t);
+    }
+  }
+
+  #create(entity: Entity, data: ComponentData<typeof Renderable>): void {
+    this.#destroy(entity);
+    const name = `e${entity}`;
+    let entry: NodeEntry;
+    if (data.shape.kind === "model") {
+      const node = new TransformNode(name, this.scene);
+      entry = { node, ready: false };
+      this.assets.instantiate(data.shape.asset, node).then(
+        () => {
+          entry.ready = true;
+          for (const m of node.getChildMeshes()) m.isVisible = data.visible;
+        },
+        (err: unknown) => {
+          this.errors.push({ entity, message: (err as Error).message });
+          entry.ready = true;
+        },
+      );
+    } else {
+      const mesh = createPrimitive(name, data.shape, this.scene);
+      mesh.material = this.#materials.get(data.material);
+      mesh.isVisible = data.visible;
+      entry = { node: mesh, ready: true };
+    }
+    entry.node.metadata = { entity };
+    const t = this.world.get(entity, Transform);
+    if (t) applyTransform(entry.node, t);
+    this.#nodes.set(entity, entry);
+  }
+
+  #destroy(entity: Entity): void {
+    const entry = this.#nodes.get(entity);
+    if (!entry) return;
+    entry.node.dispose(false, false);
+    this.#nodes.delete(entity);
+  }
+
+  dispose(): void {
+    this.#unsubscribe.forEach((fn) => fn());
+    for (const entity of [...this.#nodes.keys()]) this.#destroy(entity);
+    this.#materials.dispose();
+  }
+}
+
+function createPrimitive(name: string, shape: Exclude<Shape, { kind: "model" }>, scene: Scene): AbstractMesh {
+  switch (shape.kind) {
+    case "box":
+      return CreateBox(name, { width: shape.size[0], height: shape.size[1], depth: shape.size[2] }, scene);
+    case "sphere":
+      return CreateSphere(name, { diameter: shape.diameter, segments: 24 }, scene);
+    case "cylinder":
+      return CreateCylinder(
+        name,
+        { height: shape.height, diameter: shape.diameter, tessellation: 24 },
+        scene,
+      );
+    case "capsule":
+      return CreateCapsule(name, { height: shape.height, radius: shape.radius, tessellation: 16 }, scene);
+  }
+}
+
+export function applyTransform(node: TransformNode, t: ComponentData<typeof Transform>): void {
+  node.position.set(t.position[0], t.position[1], t.position[2]);
+  const [x, y, z, w] = t.rotation;
+  if (node.rotationQuaternion) node.rotationQuaternion.set(x, y, z, w);
+  else node.rotationQuaternion = new Quaternion(x, y, z, w);
+  node.scaling.set(t.scale[0], t.scale[1], t.scale[2]);
+}
+
+export function readTransform(node: TransformNode, t: ComponentData<typeof Transform>): void {
+  const p: Vector3 = node.position;
+  t.position = [p.x, p.y, p.z];
+  const q = node.rotationQuaternion;
+  if (q) t.rotation = [q.x, q.y, q.z, q.w];
+}

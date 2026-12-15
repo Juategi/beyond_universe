@@ -1,0 +1,25 @@
+{
+  "name": "@universe/dedicated-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Servidor de juego autohosteable. Lo ejecutan los jugadores; nosotros no operamos servidores de juego.",
+  "bin": {
+    "universe-server": "dist/cli.js"
+  },
+  "scripts": {
+    "dev": "tsx watch src/cli.ts --config server.example.yaml",
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@universe/protocol": "workspace:*",
+    "@universe/shared": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.16"
+  }
+}

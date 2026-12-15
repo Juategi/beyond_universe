@@ -1,0 +1,18 @@
+# Infraestructura local de la PLATAFORMA (gobernanza). Los servidores de juego no la necesitan.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: universe
+      POSTGRES_PASSWORD: universe
+      POSTGRES_DB: universe
+    ports:
+      - "5432:5432"
+    volumes:
+      - platform-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U universe"]
+      interval: 5s
+      retries: 10
+volumes:
+  platform-db:

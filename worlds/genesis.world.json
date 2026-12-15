@@ -1,0 +1,360 @@
+{
+  "format": "universe.world",
+  "formatVersion": 1,
+  "id": "genesis",
+  "name": "Genesis",
+  "description": "El lienzo inicial del universo: un suelo, un punto de aparición y unas pocas referencias de escala.",
+  "engine": "0.1.0",
+  "gameMode": "free",
+  "plugins": {},
+  "settings": {
+    "gravity": [0, -9.81, 0],
+    "skyColor": "#0a0d14",
+    "ambientIntensity": 0.8,
+    "sunIntensity": 0.6,
+    "killZ": -50
+  },
+  "entities": [
+    {
+      "id": 1,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Suelo"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, -0.5, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [200, 1, 200]
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "grid",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "box",
+            "mass": 0,
+            "friction": 0.8,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Punto de aparición"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, 1.2, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:SpawnPoint": {
+          "v": 1,
+          "data": {
+            "tag": "default"
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Bloque de referencia"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [6, 1, 8],
+            "rotation": [0, 0.174108, 0, 0.984727],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [2, 2, 2]
+            },
+            "material": {
+              "color": "#c9d1e0",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "box",
+            "mass": 0,
+            "friction": 0.6,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Rampa"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-6, 0.75, 6],
+            "rotation": [-0.139543, 0, 0, 0.990216],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [3, 0.3, 6]
+            },
+            "material": {
+              "color": "#c9d1e0",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "box",
+            "mass": 0,
+            "friction": 0.8,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Caja"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [2.5, 4, 6],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [1, 1, 1]
+            },
+            "material": {
+              "color": "#f3c97c",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "dynamic",
+            "shape": "box",
+            "mass": 1,
+            "friction": 0.6,
+            "restitution": 0.1
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Marcador 1"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [20, 3, 20],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Marcador 2"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-20, 3, 20],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Marcador 3"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [20, 3, -20],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Marcador 4"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-20, 3, -20],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        }
+      }
+    }
+  ]
+}

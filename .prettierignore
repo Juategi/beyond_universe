@@ -1,0 +1,7 @@
+dist
+coverage
+.turbo
+pnpm-lock.yaml
+docs/PROMPT.md
+docs/PLAN.md
+.claude

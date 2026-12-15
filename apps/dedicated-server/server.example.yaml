@@ -1,0 +1,18 @@
+# Ejemplo de configuración de un servidor autohosteado.
+name: "Mundo de prueba"
+port: 7777
+visibility: private # private | unlisted | public
+password: null # opcional
+maxPlayers: 16 # capacidad decidida por el operador
+tickRate: 30
+world: genesis
+gameMode: free
+universeVersion: "0.1.0"
+plugins: {}
+allowUnofficialPlugins: false
+auth: platform # platform | steam | none (solo LAN)
+admins: []
+whitelist: []
+backups:
+  everyMinutes: 30
+  keep: 20
