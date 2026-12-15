@@ -38,5 +38,5 @@ node apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.exa
 
 ## Estado
 
-**Fase 3 completada**: sistema de plugins. PLAY entra en Genesis, Tab alterna entre jugar y editar, y la plataforma de salto de Genesis la mueve el plugin `jump-pads`, aislado en su propio worker. Para escribir un plugin: [docs/PLUGINS.md](docs/PLUGINS.md). Consulta la sección «Estado por fase» de
+**Fase 4 completada**: Game Modes. PLAY ofrece modo libre (Genesis, editable, con plugins) o una carrera de anillos con cronómetro y victoria (Circuito, Game Mode `checkpoint-race`). Tab alterna entre jugar y editar. Para escribir un plugin: [docs/PLUGINS.md](docs/PLUGINS.md). Consulta la sección «Estado por fase» de
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para ver qué funciona y qué está pendiente.

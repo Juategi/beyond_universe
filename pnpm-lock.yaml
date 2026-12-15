@@ -50,6 +50,9 @@ importers:
       '@universe/engine':
         specifier: workspace:*
         version: link:../../packages/engine
+      '@universe/gamemode-checkpoint-race':
+        specifier: workspace:*
+        version: link:../../gamemodes/checkpoint-race
       '@universe/plugin-jump-pads':
         specifier: workspace:*
         version: link:../../plugins/jump-pads
@@ -120,6 +123,16 @@ importers:
         specifier: ^4.23.16
         version: 4.23.16
 
+  gamemodes/checkpoint-race:
+    dependencies:
+      '@universe/plugin-sdk':
+        specifier: workspace:*
+        version: link:../../packages/plugin-sdk
+    devDependencies:
+      '@universe/plugin-tools':
+        specifier: workspace:*
+        version: link:../../packages/plugin-tools
+
   packages/contrib: {}
 
   packages/engine:
@@ -165,6 +178,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@universe/gamemode-checkpoint-race':
+        specifier: workspace:*
+        version: link:../../gamemodes/checkpoint-race
       '@universe/plugin-jump-pads':
         specifier: workspace:*
         version: link:../../plugins/jump-pads

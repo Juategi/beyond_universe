@@ -471,3 +471,156 @@ h1 {
   flex: 1;
   padding: 5px 4px;
 }
+
+/* ---------- UI de plugins y Game Modes ---------- */
+.menu .back .note {
+  color: var(--muted);
+}
+.plugin-hud {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.plugin-hud-item {
+  padding: 6px 14px;
+  background: rgba(10, 13, 20, 0.7);
+  border: 1px solid var(--line);
+}
+.ui-stack {
+  display: flex;
+  gap: 8px 14px;
+  align-items: center;
+}
+.ui-stack.ui-column {
+  flex-direction: column;
+}
+.ui-text {
+  font-size: 12px;
+}
+.ui-title {
+  font-size: 32px;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+.ui-big {
+  font-size: 20px;
+  letter-spacing: 0.1em;
+}
+.ui-muted {
+  color: var(--muted);
+  font-size: 11px;
+}
+.ui-accent {
+  color: var(--accent);
+}
+.ui-timer {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.05em;
+}
+.ui-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ui-bar {
+  width: 120px;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  display: inline-block;
+}
+.ui-bar span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.ui-list {
+  margin: 8px 0;
+  font-size: 12px;
+  min-width: 220px;
+}
+.ui-list div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 2px 0;
+  border-bottom: 1px solid rgba(124, 243, 208, 0.08);
+}
+.ui-list dt {
+  color: var(--muted);
+}
+.ui-list dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.match-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+.match-card {
+  min-width: 300px;
+  padding: 24px 28px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.match-card h2 {
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+}
+.match-card h2.win {
+  color: var(--accent);
+}
+.match-card h2.lose {
+  color: #f3d27c;
+}
+.match-time {
+  font-size: 36px;
+  margin: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+.match-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+.mode-options {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.mode-options label {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+.rules-form {
+  margin: 8px 0 12px;
+  padding: 8px;
+  border: 1px solid rgba(124, 243, 208, 0.12);
+}
+.dialog h3 {
+  margin: 14px 0 6px;
+  font-size: 10px;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+  color: var(--muted);
+  text-transform: uppercase;
+}

@@ -1,5 +1,4 @@
 import havokWasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
-import genesisSeed from "@universe/worlds/genesis.world.json";
 import {
   createCoreRegistry,
   createHeadlessRenderer,
@@ -25,9 +24,12 @@ import { EditorPanel } from "./EditorPanel";
 import { HistoryDialog } from "./HistoryDialog";
 import { createBrowserSandbox, PLUGIN_CATALOG } from "./plugins";
 import { PluginsDialog } from "./PluginsDialog";
+import { MatchOverlay, PluginHud, type SimClock } from "./PluginUi";
+import type { WorldEntry } from "../worlds";
 import { getLocalStore } from "./store";
 
 interface Props {
+  world: WorldEntry;
   onExit: () => void;
 }
 
@@ -37,7 +39,6 @@ type Status =
 // Mensajes de validación en español (zod se comparte con el motor: misma instancia).
 z.config(z.locales.es());
 
-const WORLD_ID = "genesis";
 /** `?renderer=null`: motor sin GPU (NullEngine) para probar la interfaz en entornos sin aceleración gráfica. */
 const NULL_RENDERER =
   typeof location !== "undefined" && new URLSearchParams(location.search).get("renderer") === "null";
@@ -45,7 +46,8 @@ let havokPromise: Promise<HavokModule> | null = null;
 const getHavok = () => (havokPromise ??= loadHavok({ locateFile: () => havokWasmUrl }));
 
 /** Pantalla de juego: ejecuta un mundo, permite editarlo y guardarlo en local. */
-export default function GameScreen({ onExit }: Props) {
+export default function GameScreen({ world, onExit }: Props) {
+  const WORLD_ID = world.id;
   const { store, persistent } = useMemo(() => getLocalStore(), []);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<Runtime | null>(null);
@@ -62,6 +64,8 @@ export default function GameScreen({ onExit }: Props) {
   );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
+  /** El jugador cerró la pantalla de fin de partida para seguir explorando. */
+  const [matchDismissed, setMatchDismissed] = useState(false);
   /** Motor, editor y plugins activos (estado para el render; las refs se usan en manejadores de eventos). */
   const [session, setSession] = useState<{
     runtime: Runtime;
@@ -79,7 +83,7 @@ export default function GameScreen({ onExit }: Props) {
     modeRef.current = mode;
   }, [mode]);
 
-  const seed = useCallback(() => parseWorldDocument(genesisSeed), []);
+  const seed = useCallback(() => parseWorldDocument(world.seed), [world]);
 
   // 1. Cargar la última revisión guardada (o la semilla).
   useEffect(() => {
@@ -87,12 +91,12 @@ export default function GameScreen({ onExit }: Props) {
       (saved) => setDoc(saved ?? seed()),
       (err: unknown) => {
         setNotice(
-          `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga Genesis original.`,
+          `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga la versión original.`,
         );
         setDoc(seed());
       },
     );
-  }, [store, seed]);
+  }, [store, seed, WORLD_ID]);
 
   // 2. Crear motor, mundo y editor para el documento actual.
   useEffect(() => {
@@ -105,14 +109,19 @@ export default function GameScreen({ onExit }: Props) {
       setStatus({ kind: "loading" });
       // Los plugins se cargan antes que el mundo: sus componentes deben estar registrados al leerlo.
       const resolution = resolvePlugins(doc.plugins, PLUGIN_CATALOG, ENGINE_VERSION);
+      // De los Game Modes solo se carga el que usa el mundo.
+      const toLoad = resolution.load.filter(
+        (s) => s.manifest.kind !== "gamemode" || s.manifest.id === doc.gameMode,
+      );
       const host = new PluginHost({
         createSandbox: createBrowserSandbox,
         onChange: () => setPluginsVersion((v) => v + 1),
+        ...(doc.gameMode !== "free" ? { gameMode: { id: doc.gameMode, rules: doc.rules } } : {}),
       });
       const [renderer, havok] = await Promise.all([
         NULL_RENDERER ? Promise.resolve(createHeadlessRenderer()) : createRenderer(canvas),
         getHavok(),
-        host.load(resolution.load),
+        host.load(toLoad),
       ]);
       if (cancelled) {
         host.dispose();
@@ -158,6 +167,9 @@ export default function GameScreen({ onExit }: Props) {
           : "",
         failed.length ? `Plugins que no se pudieron cargar: ${failed.map((p) => p.id).join(", ")}` : "",
         pluginWarnings.length ? `Plugins no disponibles: ${pluginWarnings.map((i) => i.id).join(", ")}` : "",
+        host.match.status === "failed"
+          ? `El Game Mode ${doc.gameMode} no funciona: ${host.match.reason}`
+          : "",
       ].filter(Boolean);
       if (reloadNotice.current) messages.unshift(reloadNotice.current);
       reloadNotice.current = null;
@@ -239,7 +251,7 @@ export default function GameScreen({ onExit }: Props) {
       try {
         const imported = parseWorldDocument(JSON.parse(await file.text()));
         if (imported.id !== WORLD_ID) {
-          setNotice(`Importado «${imported.name}». Hasta la Fase 5 se carga en el espacio de Genesis.`);
+          setNotice(`Importado «${imported.name}». Hasta la Fase 5 se carga en el espacio de ${world.mode}.`);
         }
         const next = { ...imported, id: WORLD_ID };
         await store.save(next, `importado de ${file.name}`.slice(0, 80));
@@ -248,7 +260,7 @@ export default function GameScreen({ onExit }: Props) {
         setNotice(`No se pudo importar: ${(err as Error).message}`);
       }
     },
-    [store, confirmDiscard],
+    [store, confirmDiscard, WORLD_ID, world],
   );
 
   const loadRevision = useCallback(
@@ -261,33 +273,90 @@ export default function GameScreen({ onExit }: Props) {
         setNotice(`Cargada la revisión ${revision}. Guarda para convertirla en la última.`);
       }
     },
-    [store, confirmDiscard],
+    [store, confirmDiscard, WORLD_ID],
   );
 
   const resetWorld = useCallback(() => {
-    if (!window.confirm("¿Volver a Genesis original? Las revisiones guardadas se conservan en el historial."))
+    if (
+      !window.confirm(
+        `¿Volver a ${world.mode} original? Las revisiones guardadas se conservan en el historial.`,
+      )
+    )
       return;
     setDoc(seed());
-    setNotice("Genesis original cargado. Guarda para crear una revisión con él.");
-  }, [seed]);
+    setNotice("Versión original cargada. Guarda para crear una revisión con ella.");
+  }, [seed, world]);
 
-  const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store]);
+  const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store, WORLD_ID]);
 
-  /** Activa o quita un plugin del mundo: recarga el mundo con el estado actual y el nuevo lockfile. */
-  const togglePlugin = useCallback((id: string, enable: boolean) => {
+  /** Recarga el mundo con el estado actual modificado (plugins, modo, reglas). Queda como no guardado. */
+  const reloadWith = useCallback((change: (doc: WorldDocument) => WorldDocument, message: string) => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
-    const current = runtime.save();
-    const plugins = { ...current.plugins };
-    const entry = PLUGIN_CATALOG.find((c) => c.manifest.id === id);
-    if (enable && entry) plugins[id] = entry.manifest.version;
-    else delete plugins[id];
     unsavedAfterReload.current = true;
-    reloadNotice.current = enable
-      ? `Plugin ${id} activado en este mundo. Guarda para conservar el cambio.`
-      : `Plugin ${id} quitado. Sus datos se conservan; guarda para conservar el cambio.`;
-    setDoc({ ...current, plugins });
+    reloadNotice.current = message;
+    setMatchDismissed(false);
+    setDoc(change(runtime.save()));
   }, []);
+
+  /** Pide confirmación si se va a perder el historial de deshacer. */
+  const confirmReload = useCallback(
+    () =>
+      !(editorRef.current?.state.canUndo ?? false) ||
+      window.confirm(
+        "Se recargará el mundo conservando los cambios actuales, pero el historial de deshacer empezará de cero. ¿Seguir?",
+      ),
+    [],
+  );
+
+  const setGameMode = useCallback(
+    (id: string) =>
+      reloadWith(
+        (current) => {
+          const plugins = { ...current.plugins };
+          const old = PLUGIN_CATALOG.find((c) => c.manifest.id === current.gameMode);
+          if (old?.manifest.kind === "gamemode") delete plugins[old.manifest.id];
+          const entry = PLUGIN_CATALOG.find((c) => c.manifest.id === id);
+          if (entry) plugins[id] = entry.manifest.version;
+          return { ...current, gameMode: entry ? id : "free", rules: {}, plugins };
+        },
+        id === "free"
+          ? "Modo libre. Guarda para conservar el cambio."
+          : `Game Mode ${id} activado. Guarda para conservar el cambio.`,
+      ),
+    [reloadWith],
+  );
+
+  const setRules = useCallback(
+    (rules: Record<string, unknown>) =>
+      reloadWith((current) => ({ ...current, rules }), "Reglas aplicadas: la partida empieza de nuevo."),
+    [reloadWith],
+  );
+
+  /** Repetir la partida: vuelve a cargar el mundo tal como se abrió (sin el estado de la simulación). */
+  const restart = useCallback(() => {
+    if (!confirmDiscard()) return;
+    setMatchDismissed(false);
+    setDoc((d) => (d ? { ...d } : d));
+  }, [confirmDiscard]);
+
+  /** Activa o quita un plugin del mundo: recarga el mundo con el estado actual y el nuevo lockfile. */
+  const togglePlugin = useCallback(
+    (id: string, enable: boolean) =>
+      reloadWith(
+        (current) => {
+          const plugins = { ...current.plugins };
+          const entry = PLUGIN_CATALOG.find((c) => c.manifest.id === id);
+          if (enable && entry) plugins[id] = entry.manifest.version;
+          else delete plugins[id];
+          return { ...current, plugins };
+        },
+        enable
+          ? `Plugin ${id} activado en este mundo. Guarda para conservar el cambio.`
+          : `Plugin ${id} quitado. Sus datos se conservan; guarda para conservar el cambio.`,
+      ),
+    [reloadWith],
+  );
 
   const exit = useCallback(() => {
     if (confirmDiscard()) onExit();
@@ -346,6 +415,19 @@ export default function GameScreen({ onExit }: Props) {
 
   const running = status.kind === "running";
   const editor = session?.editor;
+  const clock: SimClock | null = useMemo(
+    () =>
+      session
+        ? { tick: () => session.runtime.scheduler.tickCount, fixedDt: session.runtime.scheduler.fixedDt }
+        : null,
+    [session],
+  );
+  const pluginUi = session?.host.ui() ?? [];
+  const match = session?.host.match;
+  const sendUiAction = useCallback(
+    (pluginId: string, action: string) => session?.host.uiAction(pluginId, action),
+    [session],
+  );
 
   return (
     <div className={`game mode-${mode}`}>
@@ -454,8 +536,24 @@ export default function GameScreen({ onExit }: Props) {
           />
         )}
 
+        {mode === "play" && running && clock && (
+          <PluginHud items={pluginUi} clock={clock} onAction={sendUiAction} />
+        )}
+        {mode === "play" && running && clock && match && !matchDismissed && (
+          <MatchOverlay
+            items={pluginUi}
+            match={match}
+            clock={clock}
+            onAction={sendUiAction}
+            onRestart={restart}
+            onDismiss={() => setMatchDismissed(true)}
+            onExit={exit}
+          />
+        )}
+
         <div className="hud-bottom">
           <span>
+            {match?.mode ? `${match.mode} · ` : ""}
             {mode === "play"
               ? "WASD / flechas · mover   Espacio · saltar   Shift · correr   arrastrar · cámara   Tab · editar"
               : "Edición: la simulación está en pausa · Tab · jugar"}
@@ -471,17 +569,20 @@ export default function GameScreen({ onExit }: Props) {
         <PluginsDialog
           host={session.host}
           lock={session.runtime.meta.plugins}
+          gameMode={session.runtime.meta.gameMode}
+          rules={session.runtime.meta.rules}
           issues={session.issues}
           onToggle={(id, enable) => {
             setPluginsOpen(false);
-            const canUndo = editorRef.current?.state.canUndo ?? false;
-            if (
-              !canUndo ||
-              window.confirm(
-                "Se recargará el mundo conservando los cambios actuales, pero el historial de deshacer empezará de cero. ¿Seguir?",
-              )
-            )
-              togglePlugin(id, enable);
+            if (confirmReload()) togglePlugin(id, enable);
+          }}
+          onSetMode={(id) => {
+            setPluginsOpen(false);
+            if (confirmReload()) setGameMode(id);
+          }}
+          onSetRules={(rules) => {
+            setPluginsOpen(false);
+            if (confirmReload()) setRules(rules);
           }}
           onClose={() => setPluginsOpen(false)}
         />

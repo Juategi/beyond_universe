@@ -63,6 +63,7 @@ describe("migraciones de componentes", () => {
       description: "",
       engine: "0.1.0",
       gameMode: "free",
+      rules: {},
       plugins: {},
       settings: d.settings,
     });

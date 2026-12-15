@@ -26,6 +26,8 @@ export const shapeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sphere"), diameter: positive.default(1) }),
   z.object({ kind: z.literal("cylinder"), height: positive.default(1), diameter: positive.default(1) }),
   z.object({ kind: z.literal("capsule"), height: positive.default(1.8), radius: positive.default(0.4) }),
+  /** Anillo en el plano XZ (como un donut tumbado): `diameter` exterior y grosor del tubo. */
+  z.object({ kind: z.literal("torus"), diameter: positive.default(2), thickness: positive.default(0.2) }),
   /** Modelo glTF/GLB. Solo rutas relativas a la carpeta de assets o URIs `data:` (ver `isAllowedAssetUrl`). */
   z.object({ kind: z.literal("model"), asset: z.string().min(1).max(2048) }),
 ]);

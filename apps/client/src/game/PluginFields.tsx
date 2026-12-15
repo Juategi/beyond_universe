@@ -85,7 +85,7 @@ export function PluginFields({ editor, world, entity, host, safe }: Props) {
   );
 }
 
-function Field({
+export function Field({
   name,
   field,
   value,

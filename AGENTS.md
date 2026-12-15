@@ -69,6 +69,7 @@ Guía completa: [docs/PLUGINS.md](docs/PLUGINS.md). Ejemplo: `plugins/jump-pads`
 - Pide solo las capacidades que uses. Sin `world.read`, las consultas solo ven entidades propias. Con `world.write:own` se modifican las entidades creadas por el plugin o que llevan alguno de sus componentes.
 - `pnpm --filter @universe/plugin-<id> build` genera `dist/index.js` y la huella; para que el cliente lo ofrezca, añádelo a `apps/client/src/game/plugins.ts` (propuesta de arquitectura hasta la Fase 7).
 - Prueba la lógica pura con tests unitarios y el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
+- Un **Game Mode** va en `gamemodes/<id>/` con `"kind": "gamemode"` y `defineGameMode({ rules, onStart, checkVictory, ... })`. La interfaz se describe con `ui.*` (`ctx.ui.setHud` / `setScreen`), nunca con HTML. Ejemplo: `gamemodes/checkpoint-race`.
 
 ## Convenciones
 

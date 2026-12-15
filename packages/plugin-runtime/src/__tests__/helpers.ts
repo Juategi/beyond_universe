@@ -62,8 +62,13 @@ export function source(
 }
 
 export function jumpPadsSource(): PluginSource & { integrity: string } {
+  return bundledSource("@universe/plugin-jump-pads");
+}
+
+/** Plugin construido (`dist/`) de un paquete del monorepo, como lo carga el cliente. */
+export function bundledSource(pkg: string): PluginSource & { integrity: string } {
   const require = createRequire(import.meta.url);
-  const read = (p: string) => readFileSync(require.resolve(`@universe/plugin-jump-pads/${p}`), "utf8");
+  const read = (p: string) => readFileSync(require.resolve(`${pkg}/${p}`), "utf8");
   return {
     manifest: pluginManifestSchema.parse(JSON.parse(read("plugin.json"))),
     code: read("dist/index.js"),

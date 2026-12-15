@@ -3,6 +3,7 @@ import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder.js";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder.js";
 import { CreateCylinder } from "@babylonjs/core/Meshes/Builders/cylinderBuilder.js";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
+import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 import { Quaternion } from "@babylonjs/core/Maths/math.vector.js";
@@ -134,6 +135,17 @@ function createPrimitive(name: string, shape: Exclude<Shape, { kind: "model" }>,
       );
     case "capsule":
       return CreateCapsule(name, { height: shape.height, radius: shape.radius, tessellation: 16 }, scene);
+    case "torus":
+      return CreateTorus(
+        name,
+        {
+          // Babylon mide el diámetro hasta el centro del tubo; el componente, por fuera.
+          diameter: Math.max(shape.diameter - shape.thickness, shape.thickness * 0.1),
+          thickness: shape.thickness,
+          tessellation: 32,
+        },
+        scene,
+      );
   }
 }
 

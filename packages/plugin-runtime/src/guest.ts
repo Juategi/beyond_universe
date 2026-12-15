@@ -8,10 +8,13 @@ import type {
   Capability,
   EntityId,
   EntityView,
+  GameModeDefinition,
+  MatchResult,
+  PlayerInfo,
   PluginContext,
-  PluginDefinition,
   PluginManifest,
   PlayerInputView,
+  UiNode,
   Vec3,
 } from "@universe/plugin-sdk";
 import * as zod from "zod";
@@ -97,7 +100,7 @@ class View implements EntityView {
 
 const MODULES: Record<string, unknown> = { "@universe/plugin-sdk": sdk, zod };
 
-function evaluate(code: string, id: string): PluginDefinition {
+function evaluate(code: string, id: string): GameModeDefinition {
   const module: { exports: Record<string, unknown> } = { exports: {} };
   const require = (name: string) => {
     if (name in MODULES) return MODULES[name];
@@ -110,7 +113,7 @@ function evaluate(code: string, id: string): PluginDefinition {
     `"use strict";\n${code}\n//# sourceURL=plugin:${id}`,
   );
   run(module, module.exports, require);
-  const def = (module.exports.default ?? module.exports) as PluginDefinition;
+  const def = (module.exports.default ?? module.exports) as GameModeDefinition;
   if (typeof def !== "object" || def === null) throw new Error("El plugin no exporta una definición");
   return def;
 }
@@ -119,7 +122,7 @@ function evaluate(code: string, id: string): PluginDefinition {
 export function startGuest(port: GuestPort): void {
   const now = performance.now.bind(performance);
   let manifest: PluginManifest | null = null;
-  let def: PluginDefinition | null = null;
+  let def: GameModeDefinition | null = null;
   let granted = new Set<Capability>();
   let commands: Command[] = [];
   let logs: GuestLog[] = [];
@@ -129,6 +132,13 @@ export function startGuest(port: GuestPort): void {
   let time = 0;
   let inputs: Record<string, PlayerInputView> | null = null;
   let worldOpen = false;
+  let fixedDt = 1 / 60;
+  let players: PlayerInfo[] = [];
+  const knownPlayers = new Map<string, PlayerInfo>();
+  /** Game Mode activo: reglas ya validadas y estado de la partida. */
+  let mode: { rules: unknown; started: boolean; ended: boolean } | null = null;
+  const pendingUi: { hud?: UiNode | null; screen?: UiNode | null } = {};
+  const sentUi = { hud: "null", screen: "null" };
   const created = new Map<number, number>();
 
   const push = (level: GuestLog["level"], values: unknown[]) => {
@@ -160,6 +170,9 @@ export function startGuest(port: GuestPort): void {
     },
     get time() {
       return time;
+    },
+    get fixedDt() {
+      return fixedDt;
     },
     log: (...values) => push("info", values),
     warn: (...values) => push("warn", values),
@@ -202,6 +215,46 @@ export function startGuest(port: GuestPort): void {
         return inputs?.[playerId];
       },
     },
+    players: {
+      list() {
+        need("players.read");
+        return players.map((p) => ({ ...p }));
+      },
+    },
+    ui: {
+      setHud(node) {
+        need("ui.hud");
+        pendingUi.hud = node === null ? null : structuredClone(node);
+      },
+      setScreen(node) {
+        need("ui.panel");
+        pendingUi.screen = node === null ? null : structuredClone(node);
+      },
+    },
+  };
+
+  /** Ejecuta un gancho del plugin; un error se anota y no detiene el resto del tick. */
+  const hook = (name: string, errors: string[], fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      if (errors.length < 16) errors.push(`${name}: ${describeError(err)}`);
+    }
+  };
+
+  const takeUi = () => {
+    const out: { hud?: UiNode | null; screen?: UiNode | null } = {};
+    for (const slot of ["hud", "screen"] as const) {
+      if (!(slot in pendingUi)) continue;
+      const value = pendingUi[slot] ?? null;
+      delete pendingUi[slot];
+      const json = JSON.stringify(value);
+      if (json !== sentUi[slot]) {
+        sentUi[slot] = json;
+        out[slot] = value;
+      }
+    }
+    return Object.keys(out).length ? out : undefined;
   };
 
   const takeLogs = () => {
@@ -237,8 +290,29 @@ export function startGuest(port: GuestPort): void {
         name: s.name,
         queries: structuredClone(s.queries) as Record<string, string[]>,
       }));
+      const rulesSchema =
+        manifest.kind === "gamemode" && def.rules
+          ? zod.toJSONSchema(def.rules, { io: "input", unrepresentable: "throw" })
+          : undefined;
+      if (message.gameMode) {
+        const parsed = def.rules
+          ? def.rules.safeParse(message.gameMode.rules)
+          : { success: true as const, data: {} };
+        if (!parsed.success) {
+          const issue = parsed.error.issues[0];
+          throw new Error(`Reglas no válidas: ${issue?.path.join(".") || "(raíz)"}: ${issue?.message ?? ""}`);
+        }
+        mode = { rules: parsed.data, started: false, ended: false };
+      }
       def.onLoad?.(ctx);
-      port.post({ t: "ready", components, prefabs, systems, logs: takeLogs() });
+      port.post({
+        t: "ready",
+        components,
+        prefabs,
+        systems,
+        ...(rulesSchema ? { rules: rulesSchema } : {}),
+        logs: takeLogs(),
+      });
     } catch (err) {
       port.post({ t: "fatal", message: describeError(err) });
     }
@@ -247,13 +321,39 @@ export function startGuest(port: GuestPort): void {
   const runTick = (message: Extract<HostMessage, { t: "tick" }>) => {
     tick = message.tick;
     time += message.dt;
+    fixedDt = message.fixedDt;
     inputs = message.inputs;
+    players = message.players ?? [];
     for (const [ref, id] of message.created) created.set(ref, id);
     for (const r of message.rejected) push("warn", [`Comando rechazado (${r.op}): ${r.reason}`]);
     commands = [];
     const errors: string[] = [];
     const start = now();
     worldOpen = true;
+    let victory: MatchResult | undefined;
+    const d = def;
+    if (d) {
+      for (const event of message.uiEvents)
+        hook("onUiAction", errors, () => d.onUiAction?.(ctx, event.action, event.player));
+      if (mode && !mode.started) {
+        mode.started = true;
+        const rules = mode.rules;
+        hook("onStart", errors, () => d.onStart?.(ctx, rules as never));
+      }
+      if (message.players) {
+        const present = new Set(players.map((p) => p.id));
+        for (const p of players)
+          if (!knownPlayers.has(p.id)) {
+            knownPlayers.set(p.id, p);
+            hook("onPlayerJoin", errors, () => d.onPlayerJoin?.(ctx, { ...p }));
+          }
+        for (const [id, p] of [...knownPlayers])
+          if (!present.has(id)) {
+            knownPlayers.delete(id);
+            hook("onPlayerLeave", errors, () => d.onPlayerLeave?.(ctx, { ...p }));
+          }
+      }
+    }
     for (const system of def?.systems ?? []) {
       const snapshot = message.views[system.name] ?? {};
       const results: Record<string, EntityView[]> = {};
@@ -266,9 +366,29 @@ export function startGuest(port: GuestPort): void {
         if (errors.length < 16) errors.push(`${system.name}: ${describeError(err)}`);
       }
     }
+    if (d && mode?.started && !mode.ended && d.checkVictory) {
+      const m = mode;
+      hook("checkVictory", errors, () => {
+        const result = d.checkVictory!(ctx);
+        if (!result) return;
+        m.ended = true;
+        victory = structuredClone(result);
+        hook("onEnd", errors, () => d.onEnd?.(ctx, result));
+      });
+    }
     worldOpen = false;
     const cpuMs = Math.max(0, now() - start);
-    port.post({ t: "result", tick: message.tick, cpuMs, commands, logs: takeLogs(), errors });
+    const ui = takeUi();
+    port.post({
+      t: "result",
+      tick: message.tick,
+      cpuMs,
+      commands,
+      logs: takeLogs(),
+      errors,
+      ...(ui ? { ui } : {}),
+      ...(victory ? { victory } : {}),
+    });
   };
 
   port.onMessage((message) => {

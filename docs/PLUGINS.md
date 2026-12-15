@@ -39,17 +39,18 @@ La carpeta se llama igual que el `id` del plugin.
 
 ## Capacidades
 
-| Capacidad                       | API                                                                                                                                                     | Estado             |
-| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `world.read`                    | Las consultas devuelven cualquier entidad (sin ella, solo las propias)                                                                                  | Implementada       |
-| `world.write:own`               | `ctx.world.create / set / remove / destroy` sobre entidades creadas por el plugin; `set / remove` también sobre las que llevan un componente del plugin | Implementada       |
-| `world.write:any`               | Lo mismo sobre cualquier entidad (solo Game Modes)                                                                                                      | Implementada       |
-| `physics.impulse`               | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                        | Implementada       |
-| `input.read`                    | `ctx.input.get(playerId)`                                                                                                                               | Implementada       |
-| `physics.query`                 | Raycasts                                                                                                                                                | Pendiente          |
-| `ui.panel`, `ui.hud`            | UI declarativa                                                                                                                                          | Pendiente (Fase 4) |
-| `storage.world`                 | Datos persistentes del plugin                                                                                                                           | Pendiente          |
-| `net.broadcast`, `players.read` | Multijugador                                                                                                                                            | Pendiente (Fase 9) |
+| Capacidad            | API                                                                                                                                                     | Estado             |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `world.read`         | Las consultas devuelven cualquier entidad (sin ella, solo las propias)                                                                                  | Implementada       |
+| `world.write:own`    | `ctx.world.create / set / remove / destroy` sobre entidades creadas por el plugin; `set / remove` también sobre las que llevan un componente del plugin | Implementada       |
+| `world.write:any`    | Lo mismo sobre cualquier entidad (solo Game Modes)                                                                                                      | Implementada       |
+| `physics.impulse`    | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                        | Implementada       |
+| `input.read`         | `ctx.input.get(playerId)`                                                                                                                               | Implementada       |
+| `physics.query`      | Raycasts                                                                                                                                                | Pendiente          |
+| `ui.hud`, `ui.panel` | `ctx.ui.setHud(node)`, `ctx.ui.setScreen(node)` (UI declarativa)                                                                                        | Implementada       |
+| `storage.world`      | Datos persistentes del plugin                                                                                                                           | Pendiente          |
+| `players.read`       | `ctx.players.list()` y avisos de entrada y salida en Game Modes                                                                                         | Implementada       |
+| `net.broadcast`      | Eventos a los jugadores de la sala                                                                                                                      | Pendiente (Fase 9) |
 
 ## Código
 
@@ -99,6 +100,50 @@ Reglas:
 - En `onLoad` aún no hay mundo: no escribas en él desde ahí.
 - Los datos de tipos del núcleo (`TransformData`, `RenderableData`, `PhysicsBodyData`…) y sus nombres (`CORE.Transform`…) están en el SDK. Un test comprueba que coinciden con el motor.
 
+## Interfaz (UI declarativa)
+
+Un plugin no dibuja: describe lo que quiere mostrar y el cliente lo pinta con sus propios componentes (nunca hay HTML del plugin).
+
+```ts
+import { ui } from "@universe/plugin-sdk";
+
+ctx.ui.setHud(ui.row(ui.text("Anillo 2/4", "accent"), ui.timer(startTick))); // ui.hud
+ctx.ui.setScreen(ui.column(ui.text("Pausa", "title"), ui.button("Seguir", "resume"))); // ui.panel
+```
+
+- Nodos: `text` (variantes `title`, `big`, `normal`, `muted`, `accent`), `timer` (cuenta desde un tick; con `until` se detiene), `progress`, `button`, `list` y `stack` (`row` o `column`).
+- Límites: 5 niveles, 128 nodos y 200 caracteres por texto. Lo que no cumple se rechaza y aparece en el registro del plugin.
+- Solo se envía cuando cambia. Usa `timer` para cronómetros en lugar de mandar el texto en cada tick.
+- Al pulsar un botón, el plugin recibe `onUiAction(ctx, action, playerId)` al principio del siguiente tick.
+
+## Game Modes
+
+Un Game Mode es un plugin con `"kind": "gamemode"` en `plugin.json` y `defineGameMode` en el código. El ejemplo completo es [`gamemodes/checkpoint-race`](../gamemodes/checkpoint-race).
+
+```ts
+export default defineGameMode({
+  rules: z.object({ laps: z.number().int().min(1).max(10).default(1).meta({ title: "Vueltas" }) }),
+  components: { Checkpoint },
+  systems: [race],
+  onStart(ctx, rules) {
+    /* primer tick: el mundo ya existe */
+  },
+  onPlayerJoin(ctx, player) {
+    /* requiere players.read */
+  },
+  checkVictory(ctx) {
+    return finished ? { winners: [playerId], reason: "Meta alcanzada", time, details } : null;
+  },
+  onEnd(ctx, result) {},
+});
+```
+
+- El mundo elige su Game Mode con `gameMode` y guarda sus reglas en `rules`. En el editor: **Plugins → Modo de juego**, donde también se editan las reglas con un formulario generado desde su esquema.
+- Solo se carga el Game Mode que usa el mundo. Si sus reglas no son válidas, no se carga y el jugador ve el motivo.
+- `checkVictory` se llama después de los sistemas en cada tick. El primer resultado termina la partida y el cliente muestra la pantalla final («Repetir», «Seguir explorando», «Menú»). `winners` vacío significa que nadie ganó.
+- Los Game Modes pueden recibir `world.write:any` (por ejemplo, para colocar a los jugadores en la salida).
+- Separa la lógica de partida en funciones puras y pruébala sin sandbox, como `gamemodes/checkpoint-race/src/race.test.ts`.
+
 ## Construir y probar
 
 ```bash
@@ -113,4 +158,5 @@ Separa la lógica pura (geometría, reglas) en funciones y pruébala sin sandbox
 - El campo `plugins` del mundo es su lockfile, con versiones exactas. En EDITAR → **Plugins** se activa o se quita un plugin del mundo. Quitarlo no borra sus datos: se conservan como huérfanos y vuelven a funcionar al activarlo.
 - Los prefabs del plugin aparecen en la paleta del editor y sus componentes, en el inspector (también se pueden añadir a cualquier objeto).
 - El diálogo **Plugins** muestra el estado (activo, aviso, desactivado, detenido o no se pudo cargar), las capacidades, el consumo por tick, los comandos rechazados y el registro.
+- PLAY ofrece **modo libre** (Genesis) y **carrera** (Circuito, con `checkpoint-race`).
 - De momento el cliente solo incluye los plugins oficiales del repositorio (`apps/client/src/game/plugins.ts`). Los plugins de la comunidad llegan con el flujo de propuestas (Fase 7) y los de servidores de terceros, con el multijugador (Fase 9).

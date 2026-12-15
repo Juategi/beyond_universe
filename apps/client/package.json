@@ -13,6 +13,7 @@
   "dependencies": {
     "@babylonjs/havok": "^1.3.14",
     "@universe/engine": "workspace:*",
+    "@universe/gamemode-checkpoint-race": "workspace:*",
     "@universe/plugin-jump-pads": "workspace:*",
     "@universe/plugin-runtime": "workspace:*",
     "@universe/plugin-sdk": "workspace:*",

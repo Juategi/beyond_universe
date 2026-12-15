@@ -38,6 +38,14 @@ export function isOnPad(area: PadArea, foot: Vec3, margin = 0): boolean {
 export function halfHeightOf(r: RenderableData, scaleY: number): number {
   const s = r.shape;
   const h =
-    s.kind === "box" ? s.size[1] : s.kind === "sphere" ? s.diameter : s.kind === "model" ? 1 : s.height;
+    s.kind === "box"
+      ? s.size[1]
+      : s.kind === "sphere"
+        ? s.diameter
+        : s.kind === "torus"
+          ? s.thickness
+          : s.kind === "model"
+            ? 1
+            : s.height;
   return (h / 2) * Math.abs(scaleY);
 }

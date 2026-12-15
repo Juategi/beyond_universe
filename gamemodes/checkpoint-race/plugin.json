@@ -1,0 +1,12 @@
+{
+  "id": "checkpoint-race",
+  "version": "1.0.0",
+  "kind": "gamemode",
+  "engine": "^0.1.0",
+  "entry": "dist/index.js",
+  "runsOn": ["client", "server"],
+  "permissions": ["world.read", "world.write:any", "players.read", "ui.hud"],
+  "limits": { "tickBudgetMs": 1, "maxEntities": 8, "memoryMb": 32 },
+  "components": ["checkpoint-race:Checkpoint"],
+  "dependencies": {}
+}

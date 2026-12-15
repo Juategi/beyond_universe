@@ -29,7 +29,10 @@ export const worldDocumentSchema = z.object({
   description: z.string().max(500).default(""),
   /** Versión del motor que escribió el documento. */
   engine: z.string(),
+  /** Id del Game Mode (un plugin `kind: "gamemode"` del lockfile) o `free` para modo libre. */
   gameMode: z.string().default("free"),
+  /** Reglas del Game Mode; las valida el propio Game Mode con su esquema. */
+  rules: z.record(z.string(), z.unknown()).default({}),
   plugins: z.record(z.string(), z.string()).default({}),
   settings: worldSettingsSchema.prefault({}),
   entities: z.array(

@@ -20,14 +20,15 @@ packages/contrib       → reglas de rutas por categoría de propuesta; git/CI e
 
 worlds/ → paquete @universe/worlds con los mundos semilla (genesis.world.json).
 plugins/jump-pads → plugin de ejemplo (plataformas de salto). Guía para autores: [PLUGINS.md](PLUGINS.md).
+gamemodes/checkpoint-race → Game Mode de ejemplo (carrera por anillos); se juega en worlds/circuito.world.json.
 
 Grafo de dependencias:
 
 ```
 client ─► engine ─► @babylonjs/core, havok, loaders, materials
 client ─► plugin-runtime ─► engine, plugin-sdk, shared
-client ─► worlds, plugins/jump-pads (bundle + manifiesto)
-plugins/* ─► plugin-sdk (y plugin-tools para construir)
+client ─► worlds, plugins/jump-pads, gamemodes/checkpoint-race (bundle + manifiesto)
+plugins/*, gamemodes/* ─► plugin-sdk (y plugin-tools para construir)
 platform ─► shared
 dedicated-server ─► protocol ─► shared
 contrib (sin dependencias internas)
@@ -193,7 +194,7 @@ Pendiente:
 
 - CSP para los workers de plugins y plugins de servidores de terceros (9).
 - Migraciones de componentes de plugins.
-- Capacidades `ui.panel` y `ui.hud` (4), `physics.query`, `storage.world`, `net.broadcast` y `players.read` (9). Se pueden declarar, pero aún no tienen API.
+- Capacidades `physics.query`, `storage.world` y `net.broadcast` (9). Se pueden declarar, pero aún no tienen API. `ui.hud`, `ui.panel` y `players.read` se implementaron en la Fase 4.
 - Plugins de la comunidad (7).
 
 Limitaciones conocidas:
@@ -202,3 +203,59 @@ Limitaciones conocidas:
 - Cambiar los plugins de un mundo lo recarga: se conservan los cambios, pero el historial de deshacer empieza de cero y el jugador vuelve al punto de aparición.
 
 Más detalles y límites del sandbox en [ADR 0007](adr/0007-sandbox-de-plugins.md).
+
+### Fase 4 — Game Modes ✅
+
+Funciona:
+
+- **Contrato de Game Mode** (`defineGameMode`):
+  - Reglas con esquema Zod, guardadas en el campo `rules` del mundo.
+  - Ciclo de partida: `onStart`, `onPlayerJoin` y `onPlayerLeave`, `checkVictory` (después de los sistemas, en cada tick) y `onEnd`.
+  - El host solo carga el Game Mode que elige el mundo (`gameMode`), y solo acepta de él un resultado válido, una única vez.
+  - `host.match`: `none`, `running`, `ended` o `failed`.
+- **UI declarativa**:
+  - `ctx.ui.setHud` y `setScreen`, con nodos `text`, `timer`, `progress`, `button`, `list` y `stack`.
+  - El host valida esquema y límites, y el cliente la dibuja sin HTML del plugin.
+  - El cronómetro lo anima el cliente a partir de ticks.
+  - Los botones vuelven al plugin (`onUiAction`), y solo se aceptan acciones que el plugin está mostrando.
+- **`players.read`**: lista de jugadores y avisos de entrada y salida.
+- **Game Mode `checkpoint-race`**:
+  - Componente `Checkpoint` (orden y radio) y prefab «Anillo de control».
+  - Cuenta atrás con el jugador retenido en la salida.
+  - Anillos en orden y vueltas, con un marcador flotante sobre el siguiente anillo.
+  - HUD con anillo y cronómetro, tiempo límite opcional, y victoria con tiempo y parciales.
+  - La lógica de carrera es una función pura con tests.
+- **Mundo semilla `circuito`**: cuatro anillos; el tercero está en una plataforma alta a la que solo se llega con la plataforma de salto (jump-pads).
+- Motor:
+  - Forma `torus` en `core:Renderable`.
+  - Campo `rules` en el documento de mundo (aditivo, con valor por defecto; el formato sigue en v1).
+- Cliente:
+  - PLAY ofrece **MODO LIBRE** (Genesis) y **CARRERA** (Circuito); SERVIDOR queda pendiente (Fase 9). Cada mundo tiene su propio espacio local.
+  - HUD de plugins.
+  - Pantalla final con resultado, tiempo y parciales, y botones «Repetir», «Seguir explorando» y «Menú».
+  - En **Plugins**: selector de modo de juego (libre o Game Mode) y formulario de reglas generado desde el esquema.
+- Tests (154 en total: 64 del motor, 50 del runtime de plugins y 6 de checkpoint-race):
+  - Ciclo de partida completo y reglas por defecto y no válidas.
+  - Game Mode no elegido.
+  - Botones de la UI, y UI sin capacidad, mal formada o demasiado grande.
+  - Resultados de quien no es el Game Mode.
+  - Carrera de extremo a extremo en el Circuito: cuenta atrás, orden de anillos, victoria con tiempo y parciales, y tiempo agotado.
+  - Ruta física de la plataforma de salto a la plataforma alta.
+
+Verificación en el navegador integrado (`?renderer=null`):
+
+- PLAY → CARRERA carga el Circuito con los dos plugins en workers.
+- Cuenta atrás; recorrer los anillos da «¡VICTORIA!» con tiempo y parciales, y el HUD termina en «Meta».
+- «Repetir» empieza una partida nueva.
+- Aplicar un tiempo límite de 2 s termina en «FIN DE LA PARTIDA».
+- Cambiar a modo libre conserva los anillos como datos huérfanos, y volver a la carrera los recupera.
+
+**Sin GPU no se ha podido comprobar el aspecto real de los anillos ni jugar la carrera con el teclado.** La ruta de la plataforma de salto sí está probada con física real en los tests.
+
+Pendiente:
+
+- Pantallas con entrada de texto y posiciones de UI a elección del plugin.
+- Partidas multijugador reales (9).
+- Selector de mundos y SETTINGS (5).
+
+Más detalles en [ADR 0008](adr/0008-game-modes-y-ui-declarativa.md).

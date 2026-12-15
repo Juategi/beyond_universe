@@ -6,6 +6,7 @@
  */
 import {
   defineComponent,
+  PlayerControlled,
   PlayerInputs,
   SystemOrder,
   type ComponentRegistry,
@@ -15,10 +16,13 @@ import {
   type System,
   type World,
 } from "@universe/engine";
-import type { Capability, PluginManifest } from "@universe/plugin-sdk";
+import type { Capability, MatchResult, PlayerInfo, PluginManifest, UiNode } from "@universe/plugin-sdk";
 import { evaluatePermissions, type PermissionDecision } from "./permissions.js";
 import {
+  checkUiTree,
   guestMessageSchema,
+  matchResultSchema,
+  uiNodeSchema,
   type Command,
   type EntitySnapshot,
   type GuestLog,
@@ -76,8 +80,26 @@ export interface PluginPrefab {
   components: Record<string, unknown>;
 }
 
+/** Estado de la partida del Game Mode activo. */
+export interface MatchState {
+  /** Id del Game Mode del mundo, o `null` en modo libre. */
+  mode: string | null;
+  /** `none`: modo libre · `running`: en juego · `ended`: terminada · `failed`: el Game Mode no funciona. */
+  status: "none" | "running" | "ended" | "failed";
+  result?: MatchResult;
+  reason?: string;
+}
+
+export interface PluginUi {
+  pluginId: string;
+  hud: UiNode | null;
+  screen: UiNode | null;
+}
+
 export interface PluginHostOptions {
   createSandbox: SandboxFactory;
+  /** Game Mode del mundo y sus reglas. Solo se carga ese plugin de tipo `gamemode`. */
+  gameMode?: { id: string; rules: Record<string, unknown> };
   /** Capacidades aceptadas por plugin (por defecto, todas las que pide y su tipo permite). */
   allowed?: (manifest: PluginManifest) => ReadonlySet<Capability> | undefined;
   /** Tiempo máximo para responder a la carga (incluye `onLoad`). */
@@ -109,6 +131,9 @@ interface Plugin {
   components: Map<string, LoadedComponent>;
   prefabs: PluginPrefab[];
   systems: ReadyMessage["systems"];
+  rules: FieldSchema | null;
+  ui: { hud: UiNode | null; screen: UiNode | null };
+  uiEvents: { action: string; player: string }[];
   owned: Set<Entity>;
   refs: Map<number, Entity>;
   inbox: ResultMessage[];
@@ -129,13 +154,15 @@ const MAX_IMPULSE = 1e4;
 
 export class PluginHost {
   readonly #plugins = new Map<string, Plugin>();
-  readonly #options: Required<Omit<PluginHostOptions, "allowed" | "onChange" | "budget">> & {
+  readonly #options: Required<Omit<PluginHostOptions, "allowed" | "onChange" | "budget" | "gameMode">> & {
     budget: { warnAfter: number; disableAfter: number };
   };
   readonly #allowed: PluginHostOptions["allowed"];
   readonly #onChange: (() => void) | undefined;
   #runtime: Runtime | null = null;
   #tick = 0;
+  readonly #gameMode: PluginHostOptions["gameMode"];
+  #match: MatchState;
 
   constructor(options: PluginHostOptions) {
     this.#options = {
@@ -152,6 +179,10 @@ export class PluginHost {
     };
     this.#allowed = options.allowed;
     this.#onChange = options.onChange;
+    this.#gameMode = options.gameMode;
+    this.#match = options.gameMode
+      ? { mode: options.gameMode.id, status: "failed", reason: "El Game Mode no está disponible" }
+      : { mode: null, status: "none" };
   }
 
   // ---------- carga ----------
@@ -174,6 +205,9 @@ export class PluginHost {
       components: new Map(),
       prefabs: [],
       systems: [],
+      rules: null,
+      ui: { hud: null, screen: null },
+      uiEvents: [],
       owned: new Set(),
       refs: new Map(),
       inbox: [],
@@ -192,6 +226,9 @@ export class PluginHost {
       return;
     }
     this.#plugins.set(manifest.id, plugin);
+    const isMode = manifest.kind === "gamemode" && manifest.id === this.#gameMode?.id;
+    if (manifest.kind === "gamemode" && !isMode)
+      return this.#fail(plugin, "failed", "El mundo no usa este Game Mode");
 
     if (source.integrity && (await computeIntegrity(source.code)) !== source.integrity)
       return this.#fail(plugin, "failed", "El código no coincide con su huella de integridad");
@@ -213,7 +250,13 @@ export class PluginHost {
         (m) => this.#onMessage(plugin, m),
         (error) => this.#onSandboxError(plugin, error),
       );
-      endpoint.post({ t: "load", manifest, granted: [...plugin.granted], code: source.code });
+      endpoint.post({
+        t: "load",
+        manifest,
+        granted: [...plugin.granted],
+        code: source.code,
+        ...(isMode ? { gameMode: { rules: structuredClone(this.#gameMode!.rules) } } : {}),
+      });
     });
     plugin.ready = null;
     if (plugin.status !== "loading") return;
@@ -238,6 +281,7 @@ export class PluginHost {
       return this.#fail(plugin, "failed", (err as Error).message);
     }
     plugin.status = "active";
+    if (isMode) this.#match = { mode: manifest.id, status: "running" };
   }
 
   #acceptReady(plugin: Plugin, ready: ReadyMessage): void {
@@ -265,6 +309,18 @@ export class PluginHost {
       ...(description ? { description } : {}),
     }));
     plugin.systems = ready.systems;
+    if (ready.rules !== undefined) {
+      try {
+        const rules = parseFieldSchema(ready.rules, "rules");
+        if (rules.type === "object") plugin.rules = rules;
+      } catch (err) {
+        this.#log(
+          plugin,
+          "warn",
+          `Esquema de reglas no admitido (no se podrán editar): ${(err as Error).message}`,
+        );
+      }
+    }
     for (const log of ready.logs) this.#log(plugin, log.level, log.message);
   }
 
@@ -318,6 +374,33 @@ export class PluginHost {
 
   plugin(id: string): PluginInfo | undefined {
     return this.plugins().find((p) => p.id === id);
+  }
+
+  get match(): MatchState {
+    return structuredClone(this.#match);
+  }
+
+  /** Esquema de las reglas del Game Mode activo (para editarlas). */
+  describeRules(): FieldSchema | undefined {
+    const id = this.#gameMode?.id;
+    return (id && this.#plugins.get(id)?.rules) || undefined;
+  }
+
+  /** UI declarada por los plugins en marcha. */
+  ui(): PluginUi[] {
+    return [...this.#plugins.values()]
+      .filter((p) => this.#isRunning(p) && (p.ui.hud || p.ui.screen))
+      .map((p) => ({ pluginId: p.manifest.id, hud: p.ui.hud, screen: p.ui.screen }));
+  }
+
+  /** Un jugador pulsó un botón de la UI de un plugin. Solo se aceptan acciones que el plugin muestra. */
+  uiAction(pluginId: string, action: string, player = "local"): boolean {
+    const plugin = this.#plugins.get(pluginId);
+    if (!plugin || !this.#isRunning(plugin)) return false;
+    const shown = [plugin.ui.hud, plugin.ui.screen].some((n) => n && hasAction(n, action));
+    if (!shown) return false;
+    plugin.uiEvents.push({ action, player });
+    return true;
   }
 
   // ---------- ejecución ----------
@@ -422,6 +505,9 @@ export class PluginHost {
   #fail(plugin: Plugin, status: "failed" | "disabled" | "crashed", reason: string): void {
     plugin.status = status;
     plugin.reason = reason;
+    plugin.ui = { hud: null, screen: null };
+    if (plugin.manifest.id === this.#gameMode?.id && this.#match.status !== "ended")
+      this.#match = { mode: plugin.manifest.id, status: "failed", reason };
     plugin.endpoint?.terminate();
     plugin.endpoint = null;
     plugin.inbox = [];
@@ -477,6 +563,12 @@ export class PluginHost {
       const inputs = plugin.granted.has("input.read")
         ? Object.fromEntries(world.getResource(PlayerInputs) ?? new Map())
         : null;
+      const players: PlayerInfo[] | null = plugin.granted.has("players.read")
+        ? world.query(PlayerControlled).map((entity) => ({
+            id: world.require(entity, PlayerControlled).playerId,
+            entity,
+          }))
+        : null;
       let done!: () => void;
       const promise = new Promise<void>((r) => (done = r));
       plugin.awaiting = { tick, sentAt: this.#options.now(), done, promise };
@@ -484,8 +576,11 @@ export class PluginHost {
         t: "tick",
         tick,
         dt: plugin.pendingDt,
+        fixedDt: this.#runtime?.scheduler.fixedDt ?? 1 / 60,
         views,
         inputs,
+        players,
+        uiEvents: plugin.uiEvents.splice(0),
         created: plugin.created,
         rejected: plugin.rejected.slice(0, MAX_REJECTIONS_REPORTED),
       };
@@ -541,6 +636,9 @@ export class PluginHost {
       }
     }
 
+    if (result.ui) this.#applyUi(plugin, result.ui);
+    if (result.victory !== undefined) this.#applyVictory(plugin, result.victory);
+
     if (result.errors.length) {
       stats.errors += result.errors.length;
       plugin.errorTicks++;
@@ -568,6 +666,66 @@ export class PluginHost {
       delete plugin.reason;
       this.#changed();
     }
+  }
+
+  #applyUi(plugin: Plugin, ui: { hud?: unknown; screen?: unknown }): void {
+    const slots = [
+      ["hud", "ui.hud"],
+      ["screen", "ui.panel"],
+    ] as const;
+    for (const [slot, capability] of slots) {
+      if (!(slot in ui)) continue;
+      const reject = (reason: string) => {
+        plugin.stats.rejected++;
+        this.#log(plugin, "warn", `UI rechazada (${slot}): ${reason}`);
+      };
+      if (!plugin.granted.has(capability)) {
+        reject(`falta la capacidad ${capability}`);
+        continue;
+      }
+      const value = ui[slot];
+      if (value === null || value === undefined) {
+        plugin.ui[slot] = null;
+        continue;
+      }
+      const parsed = uiNodeSchema.safeParse(value);
+      if (!parsed.success) {
+        reject(
+          `${parsed.error.issues[0]?.path.join(".") ?? ""} ${parsed.error.issues[0]?.message ?? ""}`.trim(),
+        );
+        continue;
+      }
+      const tooBig = checkUiTree(parsed.data);
+      if (tooBig) {
+        reject(tooBig);
+        continue;
+      }
+      plugin.ui[slot] = parsed.data;
+    }
+    this.#changed();
+  }
+
+  #applyVictory(plugin: Plugin, victory: unknown): void {
+    if (plugin.manifest.id !== this.#gameMode?.id || this.#match.status !== "running") {
+      plugin.stats.rejected++;
+      this.#log(plugin, "warn", "Resultado de partida ignorado: solo lo decide el Game Mode activo");
+      return;
+    }
+    const parsed = matchResultSchema.safeParse(victory);
+    if (!parsed.success) {
+      plugin.stats.rejected++;
+      this.#log(plugin, "warn", "Resultado de partida no válido");
+      return;
+    }
+    const result: MatchResult = {
+      winners: parsed.data.winners,
+      reason: parsed.data.reason,
+      ...(parsed.data.time !== undefined ? { time: parsed.data.time } : {}),
+      ...(parsed.data.details ? { details: parsed.data.details } : {}),
+    };
+    this.#match = { mode: plugin.manifest.id, status: "ended", result };
+    this.#log(plugin, "info", `Partida terminada: ${result.reason}`);
+    this.#changed();
   }
 
   /** Aplica un comando. Devuelve el motivo del rechazo o `null` si se aplicó. */
@@ -657,6 +815,12 @@ export class PluginHost {
       return (err as Error).message;
     }
   }
+}
+
+function hasAction(node: UiNode, action: string): boolean {
+  if (node.type === "button") return node.action === action;
+  if (node.type === "stack") return node.children.some((c) => hasAction(c, action));
+  return false;
 }
 
 /** Adaptador para cualquier objeto con la interfaz de un Worker (Web Worker del navegador). */

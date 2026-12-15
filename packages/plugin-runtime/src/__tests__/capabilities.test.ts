@@ -40,7 +40,10 @@ async function hostile(permissions: string[], commands: unknown[], extra: Record
     }
     return undefined;
   });
-  const host = new PluginHost({ createSandbox: () => sandbox });
+  const host = new PluginHost({
+    createSandbox: () => sandbox,
+    ...(extra.kind === "gamemode" ? { gameMode: { id: "hostil", rules: {} } } : {}),
+  });
   await host.load([{ manifest: manifest("hostil", { permissions, ...extra }), code: "" }]);
   const runtime = await bootRuntime(host, testWorld());
   open.push({ host, runtime });

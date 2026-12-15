@@ -20,3 +20,25 @@ describe("API de plugins", () => {
     expect(new CapabilityError(["world.write:own", "world.write:any"]).message).toContain(" o ");
   });
 });
+
+describe("Game Modes y UI", () => {
+  it("defineGameMode conserva reglas y ciclo de partida", async () => {
+    const { defineGameMode, ui } = await import("./index.js");
+    const mode = defineGameMode({
+      rules: z.object({ laps: z.number().int().default(1) }),
+      onStart(_ctx, rules) {
+        expect(rules.laps).toBe(1);
+      },
+      checkVictory: () => ({ winners: ["local"], reason: "meta" }),
+    });
+    expect(mode.rules?.parse({})).toEqual({ laps: 1 });
+    expect(ui.row(ui.text("a"), ui.timer(10))).toEqual({
+      type: "stack",
+      direction: "row",
+      children: [
+        { type: "text", text: "a" },
+        { type: "timer", since: 10 },
+      ],
+    });
+  });
+});

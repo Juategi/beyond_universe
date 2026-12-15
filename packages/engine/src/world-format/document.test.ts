@@ -19,6 +19,19 @@ describe("formato de mundo", () => {
     expect(world.query(Name).length).toBeGreaterThan(0);
   });
 
+  it("el modo de juego y sus reglas tienen valores por defecto", () => {
+    const doc = parseWorldDocument({
+      format: "universe.world",
+      formatVersion: 1,
+      id: "x",
+      name: "X",
+      engine: "0.1.0",
+      entities: [],
+    });
+    expect(doc.gameMode).toBe("free");
+    expect(doc.rules).toEqual({});
+  });
+
   it("guardar y volver a cargar produce el mismo documento", () => {
     const doc = parseWorldDocument(genesis);
     const world = new World(createCoreRegistry());
@@ -69,6 +82,7 @@ describe("formato de mundo", () => {
       description: "",
       engine: "0.1.0",
       gameMode: "free",
+      rules: {},
       plugins: {},
       settings: parseWorldDocument({
         format: "universe.world",

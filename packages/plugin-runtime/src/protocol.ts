@@ -3,7 +3,14 @@
  * isolated-vm). El host nunca confía en lo que llega del sandbox: todo se valida con estos esquemas.
  */
 import { z } from "zod";
-import type { Capability, PluginManifest, PlayerInputView } from "@universe/plugin-sdk";
+import {
+  UI_LIMITS,
+  type Capability,
+  type PlayerInfo,
+  type PluginManifest,
+  type PlayerInputView,
+  type UiNode,
+} from "@universe/plugin-sdk";
 
 const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const entityRef = z
@@ -26,6 +33,68 @@ export const commandSchema = z.discriminatedUnion("op", [
   z.object({ op: z.literal("impulse"), entity: entityRef, v: vec3 }),
 ]);
 export type Command = z.infer<typeof commandSchema>;
+
+const uiText = z.string().max(UI_LIMITS.text);
+const tickRef = z.number().int().nonnegative();
+
+/** Árbol de UI declarativa. Además del esquema, `checkUiTree` limita la profundidad y el número de nodos. */
+export const uiNodeSchema: z.ZodType<UiNode> = z.lazy(() =>
+  z.discriminatedUnion("type", [
+    z.object({
+      type: z.literal("text"),
+      text: uiText,
+      variant: z.enum(["title", "big", "normal", "muted", "accent"]).optional(),
+    }),
+    z.object({
+      type: z.literal("timer"),
+      since: tickRef,
+      until: tickRef.optional(),
+      label: uiText.optional(),
+    }),
+    z.object({
+      type: z.literal("progress"),
+      value: z.number(),
+      max: z.number().positive(),
+      label: uiText.optional(),
+    }),
+    z.object({ type: z.literal("button"), label: uiText.min(1), action: z.string().min(1).max(48) }),
+    z.object({
+      type: z.literal("list"),
+      items: z.array(z.object({ label: uiText, value: uiText })).max(UI_LIMITS.items),
+    }),
+    z.object({
+      type: z.literal("stack"),
+      direction: z.enum(["row", "column"]).optional(),
+      children: z.array(uiNodeSchema).max(UI_LIMITS.children),
+    }),
+  ]),
+) as z.ZodType<UiNode>;
+
+/** Devuelve un motivo si el árbol supera los límites, o `null` si es aceptable. */
+export function checkUiTree(node: UiNode): string | null {
+  let count = 0;
+  const walk = (n: UiNode, depth: number): string | null => {
+    if (++count > UI_LIMITS.nodes) return `más de ${UI_LIMITS.nodes} nodos`;
+    if (depth > UI_LIMITS.depth) return `más de ${UI_LIMITS.depth} niveles`;
+    if (n.type === "stack")
+      for (const c of n.children) {
+        const r = walk(c, depth + 1);
+        if (r) return r;
+      }
+    return null;
+  };
+  return walk(node, 1);
+}
+
+export const matchResultSchema = z.object({
+  winners: z.array(z.string().max(64)).max(64),
+  reason: z.string().min(1).max(200),
+  time: z.number().nonnegative().optional(),
+  details: z
+    .array(z.object({ label: uiText, value: uiText }))
+    .max(32)
+    .optional(),
+});
 
 const logEntry = z.object({ level: z.enum(["info", "warn", "error"]), message: text });
 export type GuestLog = z.infer<typeof logEntry>;
@@ -54,6 +123,8 @@ export const guestMessageSchema = z.discriminatedUnion("t", [
         }),
       )
       .max(16),
+    /** JSON Schema de las reglas (solo Game Modes). */
+    rules: z.unknown().optional(),
     logs: z.array(logEntry).max(50),
   }),
   z.object({ t: z.literal("fatal"), message: text }),
@@ -64,6 +135,9 @@ export const guestMessageSchema = z.discriminatedUnion("t", [
     commands: z.array(commandSchema),
     logs: z.array(logEntry).max(50),
     errors: z.array(text).max(16),
+    /** Solo si cambió desde el último tick. `null` quita el elemento. */
+    ui: z.object({ hud: z.unknown().optional(), screen: z.unknown().optional() }).optional(),
+    victory: z.unknown().optional(),
   }),
 ]);
 export type GuestMessage = z.infer<typeof guestMessageSchema>;
@@ -84,14 +158,26 @@ export interface Rejection {
 }
 
 export type HostMessage =
-  | { t: "load"; manifest: PluginManifest; granted: Capability[]; code: string }
+  | {
+      t: "load";
+      manifest: PluginManifest;
+      granted: Capability[];
+      code: string;
+      /** Solo para el Game Mode activo del mundo. */
+      gameMode?: { rules: Record<string, unknown> };
+    }
   | {
       t: "tick";
       tick: number;
       dt: number;
+      fixedDt: number;
       /** sistema → consulta → entidades */
       views: Record<string, Record<string, EntitySnapshot[]>>;
       inputs: Record<string, PlayerInputView> | null;
+      /** Con `players.read`. */
+      players: PlayerInfo[] | null;
+      /** Botones de la UI de este plugin pulsados desde el último tick. */
+      uiEvents: { action: string; player: string }[];
       /** Ids definitivos de entidades creadas en lotes anteriores: [provisional, definitivo]. */
       created: [number, number][];
       rejected: Rejection[];

@@ -1,0 +1,574 @@
+{
+  "format": "universe.world",
+  "formatVersion": 1,
+  "id": "circuito",
+  "name": "Circuito",
+  "description": "Carrera de anillos de control: pasa por los anillos en orden; el tercero solo se alcanza desde la plataforma de salto.",
+  "engine": "0.1.0",
+  "gameMode": "checkpoint-race",
+  "rules": {
+    "laps": 1,
+    "countdown": 3,
+    "timeLimit": 0
+  },
+  "plugins": {
+    "jump-pads": "1.0.0",
+    "checkpoint-race": "1.0.0"
+  },
+  "settings": {
+    "gravity": [0, -9.81, 0],
+    "skyColor": "#0a0d14",
+    "ambientIntensity": 0.8,
+    "sunIntensity": 0.6,
+    "killZ": -50
+  },
+  "entities": [
+    {
+      "id": 1,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Suelo"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, -0.5, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [120, 1, 120]
+            },
+            "material": {
+              "color": "#3a4256",
+              "style": "grid",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "box",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Salida"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, 1.2, 0],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:SpawnPoint": {
+          "v": 1,
+          "data": {
+            "tag": "default"
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Línea de salida"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, 0.01, 1.5],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [6, 0.02, 0.3]
+            },
+            "material": {
+              "color": "#e6ebf5",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": 4,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Anillo 1"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [0, 2.5, 14],
+            "rotation": [0.707107, 0.0, -0.0, 0.707107],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "torus",
+              "diameter": 5,
+              "thickness": 0.3
+            },
+            "material": {
+              "color": "#f3d27c",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "checkpoint-race:Checkpoint": {
+          "v": 1,
+          "data": {
+            "order": 0,
+            "radius": 2.5
+          }
+        }
+      }
+    },
+    {
+      "id": 5,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Anillo 2"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [14, 2.5, 26],
+            "rotation": [0.612372, 0.353553, -0.353553, 0.612372],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "torus",
+              "diameter": 5,
+              "thickness": 0.3
+            },
+            "material": {
+              "color": "#f3d27c",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "checkpoint-race:Checkpoint": {
+          "v": 1,
+          "data": {
+            "order": 1,
+            "radius": 2.5
+          }
+        }
+      }
+    },
+    {
+      "id": 6,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Anillo 3"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [24, 4.5, 10],
+            "rotation": [0.0, 0.707107, -0.707107, 0.0],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "torus",
+              "diameter": 5,
+              "thickness": 0.3
+            },
+            "material": {
+              "color": "#f3d27c",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "checkpoint-race:Checkpoint": {
+          "v": 1,
+          "data": {
+            "order": 2,
+            "radius": 2.5
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Meta"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [6, 2.5, -4],
+            "rotation": [-0.326506, 0.627211, -0.627211, -0.326506],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "torus",
+              "diameter": 5,
+              "thickness": 0.3
+            },
+            "material": {
+              "color": "#7cf3d0",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "checkpoint-race:Checkpoint": {
+          "v": 1,
+          "data": {
+            "order": 3,
+            "radius": 2.5
+          }
+        }
+      }
+    },
+    {
+      "id": 8,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Plataforma alta"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [24, 1, 10],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "box",
+              "size": [6, 2, 6]
+            },
+            "material": {
+              "color": "#9aa4b8",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "box",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 9,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Plataforma de salto"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [24, 0.1, 15],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 0.2,
+              "diameter": 1.8
+            },
+            "material": {
+              "color": "#2fe0b0",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        },
+        "jump-pads:JumpPad": {
+          "v": 1,
+          "data": {
+            "force": 8,
+            "cooldown": 0.5
+          }
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Pilar 1"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [30, 3, 30],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#5b6478",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 11,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Pilar 2"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-12, 3, 20],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#5b6478",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 12,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Pilar 3"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [30, 3, -12],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#5b6478",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    },
+    {
+      "id": 13,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Pilar 4"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-12, 3, -12],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 6,
+              "diameter": 0.6
+            },
+            "material": {
+              "color": "#5b6478",
+              "style": "wireframe",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 import genesis from "@universe/worlds/genesis.world.json" with { type: "json" };
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { Name, PhysicsBody, Transform } from "./components/core.js";
+import { Name, PhysicsBody, Renderable, Transform } from "./components/core.js";
 import { LOCAL_PLAYER, PlayerInputs, type PlayerInput } from "./input/actions.js";
 import { loadHavokForNode } from "./node.js";
 import type { HavokModule } from "./physics/havok.js";
@@ -166,5 +166,22 @@ describe("runtime headless (NullEngine + Havok)", () => {
     expect(rt.addVelocity(findByName(rt, "Bloque de referencia"), [0, 5, 0])).toBe(false);
     expect(rt.applyImpulse(findByName(rt, "Suelo"), [0, 5, 0])).toBe(false);
     expect(rt.addVelocity(9999, [0, 5, 0])).toBe(false);
+  });
+
+  it("renderiza anillos (toroide) y les crea cuerpo de malla", () => {
+    const rt = boot();
+    const ring = rt.world.create();
+    rt.world.add(ring, Transform, { position: [0, 3, 10], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] });
+    rt.world.add(ring, Renderable, { shape: { kind: "torus", diameter: 4, thickness: 0.3 } });
+    rt.world.add(ring, PhysicsBody, { motion: "static", shape: "mesh", mass: 0 });
+    rt.step(1);
+    const node = rt.bridge.getNode(ring)!;
+    expect(node).toBeDefined();
+    const size = node.getHierarchyBoundingVectors();
+    // De pie (girado 90° en X): 4 m de ancho y de alto, 0,3 m de fondo.
+    expect(size.max.x - size.min.x).toBeCloseTo(4, 1);
+    expect(size.max.y - size.min.y).toBeCloseTo(4, 1);
+    expect(size.max.z - size.min.z).toBeCloseTo(0.3, 1);
+    expect(rt.physics.hasBody(ring)).toBe(true);
   });
 });

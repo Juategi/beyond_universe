@@ -1,3 +1,6 @@
+import raceManifest from "@universe/gamemode-checkpoint-race/plugin.json";
+import raceMeta from "@universe/gamemode-checkpoint-race/dist/meta.json";
+import raceCode from "@universe/gamemode-checkpoint-race/dist/index.js?raw";
 import jumpPadsManifest from "@universe/plugin-jump-pads/plugin.json";
 import jumpPadsMeta from "@universe/plugin-jump-pads/dist/meta.json";
 import jumpPadsCode from "@universe/plugin-jump-pads/dist/index.js?raw";
@@ -18,6 +21,12 @@ export const PLUGIN_CATALOG: CatalogEntry[] = [
     code: jumpPadsCode,
     integrity: jumpPadsMeta.integrity,
     description: "Plataformas que lanzan hacia arriba a jugadores y objetos.",
+  },
+  {
+    manifest: pluginManifestSchema.parse(raceManifest),
+    code: raceCode,
+    integrity: raceMeta.integrity,
+    description: "Carrera por anillos de control con cuenta atrás y cronómetro.",
   },
 ];
 

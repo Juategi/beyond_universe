@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { Capability } from "./capabilities.js";
+import type { UiNode } from "./ui.js";
 
 export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
@@ -50,6 +51,22 @@ export interface PlayerInputView {
   yaw: number;
 }
 
+/** Jugador conectado (sin datos personales): su id y la entidad de su personaje. */
+export interface PlayerInfo {
+  id: string;
+  entity: EntityId;
+}
+
+/** Resultado de una partida. `winners` vacío significa que nadie ganó (p. ej. tiempo agotado). */
+export interface MatchResult {
+  winners: string[];
+  reason: string;
+  /** Duración en segundos, si el modo la mide. */
+  time?: number;
+  /** Datos extra para la pantalla final (parciales, puntuaciones…). */
+  details?: { label: string; value: string }[];
+}
+
 /**
  * API que recibe un plugin. Cada método comprueba su capacidad y lanza `CapabilityError` si falta.
  * Las escrituras no se aplican al instante: forman un lote que el motor valida (capacidades, propiedad
@@ -62,6 +79,8 @@ export interface PluginContext {
   readonly tick: number;
   /** Segundos de simulación desde que el plugin empezó a recibir ticks. */
   readonly time: number;
+  /** Duración de un tick fijo en segundos (para convertir ticks en tiempo). */
+  readonly fixedDt: number;
   log(...values: unknown[]): void;
   warn(...values: unknown[]): void;
   readonly world: {
@@ -87,6 +106,16 @@ export interface PluginContext {
   readonly input: {
     /** Entrada del jugador en el tick actual. Requiere `input.read`. */
     get(playerId: string): PlayerInputView | undefined;
+  };
+  readonly players: {
+    /** Jugadores conectados. Requiere `players.read`. */
+    list(): PlayerInfo[];
+  };
+  readonly ui: {
+    /** Elemento fijo del HUD (o `null` para quitarlo). Requiere `ui.hud`. */
+    setHud(node: UiNode | null): void;
+    /** Pantalla superpuesta (o `null` para cerrarla). Requiere `ui.panel`. */
+    setScreen(node: UiNode | null): void;
   };
 }
 
@@ -117,6 +146,32 @@ export interface PluginDefinition {
   onLoad?(ctx: PluginContext): void;
   /** Se llama al descargar el plugin, si el motor le da tiempo (no se garantiza). */
   onUnload?(ctx: PluginContext): void;
+  /** Un jugador pulsó un botón (`ui.button`) de este plugin. Se llama al principio del tick. */
+  onUiAction?(ctx: PluginContext, action: string, playerId: string): void;
+}
+
+/**
+ * Un Game Mode es un plugin `kind: "gamemode"` con reglas y ciclo de partida. Puede tener sus propios
+ * componentes, sistemas, prefabs y UI, igual que cualquier plugin.
+ */
+export interface GameModeDefinition<R extends z.ZodType = z.ZodType> extends PluginDefinition {
+  /** Esquema de las reglas configurables (se guardan en el campo `rules` del mundo). */
+  rules?: R;
+  /** Primer tick de la partida: el mundo ya está disponible. */
+  onStart?(ctx: PluginContext, rules: z.output<R>): void;
+  /** Requiere `players.read`. */
+  onPlayerJoin?(ctx: PluginContext, player: PlayerInfo): void;
+  onPlayerLeave?(ctx: PluginContext, player: PlayerInfo): void;
+  /** Se llama después de los sistemas en cada tick. Devolver un resultado termina la partida. */
+  checkVictory?(ctx: PluginContext): MatchResult | null;
+  onEnd?(ctx: PluginContext, result: MatchResult): void;
+}
+
+/** Punto de entrada de un Game Mode: `export default defineGameMode({ ... })`. */
+export function defineGameMode<R extends z.ZodType>(
+  definition: GameModeDefinition<R>,
+): GameModeDefinition<R> {
+  return definition;
 }
 
 /** Punto de entrada de un plugin: `export default definePlugin({ ... })`. */

@@ -30,6 +30,7 @@ export type ShapeData =
   | { kind: "sphere"; diameter: number }
   | { kind: "cylinder"; height: number; diameter: number }
   | { kind: "capsule"; height: number; radius: number }
+  | { kind: "torus"; diameter: number; thickness: number }
   | { kind: "model"; asset: string };
 
 export interface RenderableData {

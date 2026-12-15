@@ -278,11 +278,28 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
           />
         </div>
       );
+    case "torus":
+      return (
+        <div className="row">
+          <NumberField
+            label="Diámetro"
+            min={0.01}
+            value={shape.diameter}
+            onCommit={(diameter) => onChange({ ...shape, diameter })}
+          />
+          <NumberField
+            label="Grosor"
+            min={0.01}
+            value={shape.thickness}
+            onCommit={(thickness) => onChange({ ...shape, thickness })}
+          />
+        </div>
+      );
     case "model":
       return <p className="muted">Modelo: {shape.asset.slice(0, 60)}</p>;
   }
 }
 
-function physicsShapeFor(shape: Shape): "box" | "sphere" | "cylinder" | "capsule" | "convex-hull" {
-  return shape.kind === "model" ? "convex-hull" : shape.kind;
+function physicsShapeFor(shape: Shape): "box" | "sphere" | "cylinder" | "capsule" | "convex-hull" | "mesh" {
+  return shape.kind === "model" ? "convex-hull" : shape.kind === "torus" ? "mesh" : shape.kind;
 }
