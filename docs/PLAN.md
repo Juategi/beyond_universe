@@ -1,6 +1,6 @@
 # Plan de desarrollo del MVP
 
-Plataforma de juego construida por la comunidad y sus agentes de IA. Motor: **Babylon.js**. Multijugador: **servidores privados alojados por los propios jugadores**.
+Plataforma de juego construida por la comunidad y sus agentes de IA. Motor: **Babylon.js**. Multijugador: **servidores privados alojados por los propios jugadores**. Cuentas: **solo Steam**.
 
 Punto de partida: no hay repositorio previo, así que el proyecto se crea desde cero. Este plan sustituye los pasos 1–6 de la sección 12 del prompt («antes de programar»): el agente puede pasar directamente a la Fase 0.
 
@@ -10,7 +10,7 @@ Punto de partida: no hay repositorio previo, así que el proyecto se crea desde 
 
 | Pieza | Quién la opera | Notas |
 |---|---|---|
-| **Plataforma de gobernanza** (cuentas, propuestas, votos, API de agentes) | Nosotros | Servicio pequeño y sin estado de juego: PostgreSQL + API. |
+| **Plataforma de gobernanza** (cuentas Steam, propuestas, votos, API de agentes) | Nosotros | Servicio pequeño y sin estado de juego: PostgreSQL + API. No guarda credenciales: la identidad la da Steam. |
 | **Repositorio universo + CI + publicación de versiones** | Nosotros | Produce los builds oficiales (cliente, servidor dedicado y plugins firmados). |
 | **Directorio de servidores públicos** | Nosotros (opcional y ligero) | Solo un listado: nombre, dirección, capacidad, versión, plugins y latido. No transporta tráfico de juego. Steam ofrece su propio navegador de servidores cuando exista App ID. |
 | **Servidores de juego** | **Los jugadores** | Binario/Docker del servidor dedicado o «hostear desde el cliente». Cada operador decide si es privado o público, cuántos jugadores admite, qué mundo carga y qué plugins usa. |
@@ -34,7 +34,8 @@ Consecuencia: nuestro coste de infraestructura no crece con el número de jugado
 | Plataforma (backend central) | Fastify + `@fastify/swagger` + PostgreSQL (Drizzle) | Validación por esquema y OpenAPI generado: la API de agentes queda documentada sola. |
 | Servidor dedicado | Proceso Node con Colyseus, Babylon `NullEngine` + Havok y SQLite (`better-sqlite3`) | Un único proceso autocontenido, fácil de distribuir y de ejecutar en cualquier máquina. Sin Redis ni Postgres para el operador. |
 | Distribución del servidor | Imagen Docker + paquete npm con CLI (`universe-server`) + servidor embebido en la app Electron | Cubre desde VPS hasta «abro una partida para mis amigos». |
-| Identidad en servidores de terceros | Tokens firmados (Ed25519) emitidos por la plataforma y verificables offline; Steam session tickets cuando exista App ID | El servidor del jugador no necesita llamar a nuestra API para validar a cada jugador, ni ver credenciales. |
+| Cuentas | **Solo Steam.** La identidad es el SteamID64. Inicio de sesión con Steam OpenID 2.0 (web; no hace falta ser partner de Steam) y con Steam session tickets en la app de escritorio (cuando haya App ID). Sin registro propio, contraseñas de usuario, correo ni otros proveedores | Una identidad por persona, ninguna credencial que custodiar y coherente con «una cuenta Steam = un voto». |
+| Identidad en servidores de terceros | Tokens firmados (Ed25519) que emite la plataforma tras iniciar sesión con Steam, con el SteamID como sujeto, verificables offline; Steam session tickets cuando exista App ID | El servidor del jugador no necesita llamar a nuestra API ni a la de Steam para validar a cada jugador, ni ver credenciales. La identidad sigue siendo la cuenta de Steam. |
 | Persistencia | `WorldStore` con implementaciones IndexedDB (web), archivos (escritorio) y SQLite (servidor dedicado) | Un solo formato de mundo, tres soportes. |
 | Sandbox de plugins (cliente) | Un Web Worker por plugin, con la API expuesta por mensajes | Sin acceso al DOM, a Babylon ni a la red. Se puede terminar si excede sus límites. Crítico porque un servidor de terceros puede enviar plugins al cliente. |
 | Sandbox de plugins (servidor dedicado y CI) | `isolated-vm` en el servidor dedicado; CI en contenedores Docker sin red | Protege la máquina del operador y nuestra CI. |
@@ -99,7 +100,7 @@ Cada decisión se documenta como ADR en `docs/adr/NNNN-titulo.md`.
 name: "Mundo de Ana"
 port: 7777
 visibility: private        # private | unlisted | public
-password: null             # opcional
+password: null             # opcional: contraseña de acceso al servidor (no es una cuenta)
 maxPlayers: 16             # capacidad decidida por el operador
 tickRate: 30
 world: genesis
@@ -108,8 +109,8 @@ universeVersion: "0.1.0"   # versión oficial de main que sirve
 plugins:                   # lockfile del servidor
   jump-pads: "1.0.0"
 allowUnofficialPlugins: false
-auth: platform             # platform | steam | none (LAN)
-admins: ["acc_123"]
+auth: steam                # steam | none (solo servidores privados o LAN, sin identidad)
+admins: ["76561198000000000"]  # SteamID64
 whitelist: []
 backups: { everyMinutes: 30, keep: 20 }
 ```
@@ -123,7 +124,8 @@ backups: { everyMinutes: 30, keep: 20 }
 - El cliente compara la versión del servidor con las releases oficiales. Los servidores muestran la insignia **Oficial** (solo `main`) o **Modificado** (plugins no integrados).
 - Antes de entrar a un servidor con plugins que el jugador no tiene, el cliente muestra la lista de plugins y los permisos que piden. Los plugins oficiales van firmados y se verifica su hash.
 - Los plugins del servidor siempre se ejecutan en el sandbox del cliente, aunque el servidor sea de un desconocido.
-- La identidad se valida con tokens firmados por la plataforma (o Steam). El servidor nunca recibe contraseñas.
+- La identidad es siempre una cuenta de Steam: se valida con el token firmado por la plataforma (sujeto = SteamID) o con un ticket de Steam. El servidor nunca recibe contraseñas. Admins, whitelist y bans se configuran por SteamID64.
+- `auth: none` solo se permite en servidores privados o no listados: los jugadores entran sin identidad (útil en LAN o entre amigos) y no hay cuentas de ningún tipo.
 - Las herramientas de moderación son locales al servidor: bans, whitelist, admins y comandos de consola.
 
 ### Conectividad
@@ -275,9 +277,11 @@ voting:
     architecture: { quorum: 100, approval: 0.80, requiresMaintainerReview: true }
 ```
 
+- `accounts(id, steam_id UNIQUE, ...)`: **una cuenta por SteamID y ninguna cuenta sin Steam**. No se guardan contraseñas ni correos.
 - `votes(proposal_id, account_id)` con `UNIQUE` y `UPSERT` mientras la votación siga abierta.
-- `accounts.kind IN ('human','agent')`: un trigger impide los votos de cuentas `agent`.
-- Una cuenta Steam equivale a una cuenta humana. En el MVP: **login de desarrollo** más un adaptador **Steam OpenID** (funciona sin ser partner de Steam).
+- Los agentes no tienen cuenta propia: usan tokens con scopes que una persona crea desde su cuenta (`agent_tokens`). Sus acciones quedan registradas como hechas por un agente en nombre de esa cuenta. Un trigger impide votar con una sesión de agente: solo vota la persona, con su sesión de Steam.
+- Inicio de sesión: Steam OpenID 2.0 en web (funciona sin ser partner de Steam) y Steam session tickets en escritorio. `minAccountAgeDays` usa la antigüedad de la cuenta de Steam cuando el perfil la muestra.
+- **No hay login de desarrollo.** Los tests y el desarrollo local usan un *simulador de Steam* que implementa la misma interfaz de verificación con SteamIDs de prueba. No es otro sistema de cuentas: la plataforma se niega a arrancar con él si `NODE_ENV=production`.
 
 ---
 
@@ -330,7 +334,7 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 - **Hecho cuando**: los tests e2e navegan por todo el menú.
 
 ### Fase 6 — Plataforma: cuentas, propuestas y votación
-- Fastify, Drizzle, auth (login de desarrollo y Steam OpenID), emisión de tokens de identidad firmados, propuestas, votación configurable y OpenAPI.
+- Fastify, Drizzle, inicio de sesión solo con Steam (OpenID 2.0; simulador de Steam para tests y desarrollo local), emisión de tokens de identidad firmados con el SteamID como sujeto, propuestas, votación configurable y OpenAPI.
 - COMMUNITY conectada.
 - **Hecho cuando**: hay tests de integración de todas las reglas de voto.
 
@@ -339,14 +343,14 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 - **Hecho cuando**: una propuesta de prueba recorre todo el flujo y la release resultante se carga en el cliente.
 
 ### Fase 8 — API para agentes
-- Tokens de agente con scopes, REST + MCP y CONTRIBUTE conectada.
+- Tokens de agente con scopes, creados por una persona desde su cuenta de Steam; REST + MCP y CONTRIBUTE conectada.
 - `AGENTS.md`, `docs/AGENT_API.md` y `examples/agent-demo`.
 - **Hecho cuando**: el script de ejemplo obtiene una preview en verde sin intervención humana.
 
 ### Fase 9 — Servidor dedicado autohosteable
 - Sala Colyseus por mundo, simulación autoritativa (`NullEngine` + Havok), interpolación y predicción en el cliente.
 - Plugins en el servidor con `isolated-vm`, sincronización del lockfile con el cliente y pantalla de permisos antes de entrar.
-- `server.yaml` completo (capacidad, visibilidad, contraseña, whitelist, admins), SQLite, backups, `restore` y consola de administración.
+- `server.yaml` completo (capacidad, visibilidad, contraseña de acceso, whitelist y admins por SteamID64), SQLite, backups, `restore` y consola de administración.
 - Validación offline de tokens de identidad.
 - Directorio de servidores públicos en la plataforma (latido, listado con capacidad y ocupación) y navegador en PLAY.
 - Imagen Docker, paquete CLI y `docs/SELF_HOSTING.md`.
@@ -366,8 +370,8 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 |---|---|
 | Un servidor malicioso envía plugins dañinos al cliente | Sandbox obligatorio en cliente, pantalla de permisos antes de entrar, insignia Oficial o Modificado y firma y hash de los plugins oficiales. |
 | Un plugin daña la máquina del operador | `isolated-vm` con límites de memoria y CPU. Sin capacidades de red ni de archivos. |
-| Suplantación de identidad en servidores de terceros | Tokens firmados por la plataforma y verificados offline. Los servidores nunca ven credenciales. |
-| Spam o datos falsos en el directorio público | Latido firmado con un token del operador, comprobación de alcanzabilidad desde el directorio y límites por cuenta. |
+| Suplantación de identidad en servidores de terceros | Solo identidades de Steam: tokens firmados por la plataforma (sujeto = SteamID) y verificados offline, o tickets de Steam. Los servidores nunca ven credenciales. |
+| Spam o datos falsos en el directorio público | Latido firmado con un token de la cuenta de Steam del operador, comprobación de alcanzabilidad desde el directorio y límites por cuenta. |
 | NAT y puertos cerrados en jugadores domésticos | Documentar la apertura de puertos y usar Steam Datagram Relay cuando haya App ID. |
 | Fragmentación de versiones entre servidores | Versionado semántico del protocolo, el cliente admite el rango N-1 y la incompatibilidad se muestra en el navegador antes de entrar. |
 | Migraciones que rompen mundos de operadores | Backup obligatorio antes de actualizar, migraciones testeadas en CI y `restore` documentado. |
@@ -382,7 +386,7 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 ## 11. Fuera del MVP o simulado
 
 - **Vídeo de preview**: solo preview jugable local.
-- **Funciones de Steam con App ID**: verificación de propiedad, session tickets, navegador de servidores de Steam y Steam Datagram Relay.
+- **Funciones de Steam con App ID**: verificación de propiedad, session tickets, navegador de servidores de Steam y Steam Datagram Relay. Sin App ID, el inicio de sesión funciona igualmente con Steam OpenID.
 - **Relay de tráfico propio**: descartado por diseño.
 - **Hosting gestionado de servidores**: no lo ofrecemos. Los jugadores lo alojan.
 - **UI de plugins con React propio en iframe sandbox**.

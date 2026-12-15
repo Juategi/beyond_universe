@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Plataforma de gobernanza: cuentas, propuestas, votos, API de agentes y directorio de servidores públicos.",
+  "description": "Plataforma de gobernanza: cuentas (solo Steam), propuestas, votos, API de agentes y directorio de servidores públicos.",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc -p tsconfig.build.json",

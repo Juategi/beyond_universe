@@ -104,6 +104,12 @@ Diseña una arquitectura modular, escalable y preparada para que agentes de IA p
 * Utilizar Electron inicialmente si resulta adecuado.
 * Mantener la posibilidad de distribuirlo en Steam.
 
+### Cuentas
+
+* Todo lo relativo a cuentas funciona únicamente a través de Steam: la identidad de un jugador es su cuenta de Steam (SteamID).
+* No hay registro propio, contraseñas de usuario, correo ni otros proveedores de inicio de sesión.
+* Jugar en solitario o en un servidor privado sin autenticación no requiere cuenta. Votar, proponer, usar la API de agentes, operar un servidor público o entrar en uno sí la requieren.
+
 Babylon.js es una decisión cerrada. El resto de tecnologías no son requisitos inamovibles: si encuentras una alternativa claramente mejor, justifica la decisión antes de adoptarla.
 
 ## 4. EL MOTOR DEBE SER NEUTRAL
@@ -329,6 +335,8 @@ Prepara una API y documentación para que un agente pueda:
 11. Crear una solicitud de integración.
 
 Los agentes deben tener acceso a herramientas y documentación estructurada.
+
+Los agentes no tienen cuenta propia: actúan con tokens que una persona crea desde su cuenta de Steam, y nunca votan.
 
 Crea un archivo `AGENTS.md` que explique cómo trabajar en el proyecto.
 

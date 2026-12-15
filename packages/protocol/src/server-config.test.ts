@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, serverConfigSchema, toPublicServerInfo } from "./index.js";
 
 describe("serverConfigSchema", () => {
-  it("aplica valores por defecto: privado, 16 jugadores, auth de plataforma", () => {
+  it("aplica valores por defecto: privado, 16 jugadores, identidad de Steam", () => {
     const cfg = serverConfigSchema.parse({ name: "Mi mundo", universeVersion: "0.1.0" });
     expect(cfg.visibility).toBe("private");
     expect(cfg.maxPlayers).toBe(16);
-    expect(cfg.auth).toBe("platform");
+    expect(cfg.auth).toBe("steam");
     expect(cfg.port).toBe(7777);
     expect(cfg.password).toBeNull();
   });
@@ -24,6 +24,24 @@ describe("serverConfigSchema", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("solo admite cuentas de Steam: admins y whitelist son SteamID64", () => {
+    const base = { name: "x", universeVersion: "0.1.0" };
+    expect(serverConfigSchema.safeParse({ ...base, admins: ["76561198000000001"] }).success).toBe(true);
+    expect(serverConfigSchema.safeParse({ ...base, admins: ["acc_1"] }).success).toBe(false);
+    expect(serverConfigSchema.safeParse({ ...base, whitelist: ["ana@example.com"] }).success).toBe(false);
+    expect(serverConfigSchema.safeParse({ ...base, auth: "platform" }).success).toBe(false);
+  });
+
+  it("sin identidad (auth: none) no puede haber admins ni whitelist", () => {
+    const result = serverConfigSchema.safeParse({
+      name: "x",
+      universeVersion: "0.1.0",
+      auth: "none",
+      admins: ["76561198000000001"],
+    });
+    expect(result.success).toBe(false);
+  });
 });
 
 describe("toPublicServerInfo", () => {
@@ -32,7 +50,7 @@ describe("toPublicServerInfo", () => {
       name: "Mundo de Ana",
       universeVersion: "0.1.0",
       password: "secreto",
-      admins: ["acc_1"],
+      admins: ["76561198000000001"],
       plugins: { "jump-pads": "1.0.0", "mi-plugin": "0.0.1" },
     });
     const info = toPublicServerInfo(cfg, {
@@ -44,6 +62,6 @@ describe("toPublicServerInfo", () => {
     expect(info.players).toEqual({ online: 3, max: 16 });
     expect(info.modified).toBe(true);
     expect(JSON.stringify(info)).not.toContain("secreto");
-    expect(JSON.stringify(info)).not.toContain("acc_1");
+    expect(JSON.stringify(info)).not.toContain("76561198000000001");
   });
 });

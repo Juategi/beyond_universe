@@ -13,7 +13,7 @@ No se va a operar infraestructura de juego centralizada. Los jugadores alojan su
 - Distribución como CLI (`universe-server`), imagen Docker y servidor embebido en la app Electron («Hostear partida»).
 - Configuración en `server.yaml`: visibilidad (`private` | `unlisted` | `public`), contraseña, capacidad, tick rate, mundo, Game Mode, plugins, autenticación, admins, whitelist, backups.
 - Un servidor público no puede usar `auth: none`.
-- Identidad con tokens firmados por la plataforma, verificables offline. Steam session tickets cuando haya App ID.
+- Identidad solo de Steam ([ADR 0009](0009-cuentas-solo-steam.md)): tokens firmados por la plataforma con el SteamID como sujeto, verificables offline, y Steam session tickets cuando haya App ID. Admins y whitelist por SteamID64.
 - La plataforma solo mantiene un directorio de servidores públicos (latido), sin transportar tráfico de juego.
 - Los mundos multijugador se guardan en el servidor del operador. Backup obligatorio antes de actualizar.
 

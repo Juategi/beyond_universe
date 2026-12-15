@@ -1,7 +1,7 @@
 # Universe
 
 Un videojuego cuyo propósito es que los jugadores y sus agentes de IA construyan el propio videojuego.
-Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los jugadores**.
+Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los jugadores**. Cuentas: **solo Steam**.
 
 - Visión y requisitos: [docs/PROMPT.md](docs/PROMPT.md)
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)

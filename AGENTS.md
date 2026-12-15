@@ -38,6 +38,7 @@ Las reglas exactas están implementadas en `packages/contrib/src/paths.ts` (`che
 4. **Nada de funcionalidades simuladas sin avisar.** Si algo no está implementado, se marca como «pendiente» en la UI y en la documentación.
 5. **No borres ni sobrescribas datos de mundos.** Los cambios de esquema llevan migración.
 6. **Cada cambio lleva tests.** Una propuesta sin tests no pasa la validación.
+7. **Las cuentas son solo de Steam** (SteamID64). No añadas registro propio, contraseñas de usuario, correo ni otros proveedores de inicio de sesión. Ver `docs/adr/0009-cuentas-solo-steam.md`.
 
 ## Comandos
 

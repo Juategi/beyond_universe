@@ -1,7 +1,12 @@
 import { z } from "zod";
 
-/** Identificador de cuenta emitido por la plataforma. */
-const accountId = z.string().regex(/^acc_[A-Za-z0-9]+$/, "Debe ser un id de cuenta (acc_...)");
+/**
+ * Las cuentas son solo de Steam (ADR 0009): a un jugador se le identifica por su SteamID64,
+ * un número de 17 cifras que empieza por 7656119.
+ */
+export const steamId64 = z
+  .string()
+  .regex(/^7656119\d{10}$/, "Debe ser un SteamID64 (17 cifras, empieza por 7656119)");
 
 /**
  * Configuración de un servidor dedicado (`server.yaml`).
@@ -13,6 +18,7 @@ export const serverConfigSchema = z
     port: z.number().int().min(0).max(65535).default(7777),
     /** private: solo con dirección/contraseña · unlisted: con código, sin listar · public: aparece en el directorio. */
     visibility: z.enum(["private", "unlisted", "public"]).default("private"),
+    /** Contraseña de acceso al servidor (opcional). No es una cuenta: las cuentas son de Steam. */
     password: z.string().min(4).max(128).nullable().default(null),
     maxPlayers: z.number().int().min(1).max(1000).default(16),
     tickRate: z.number().int().min(10).max(120).default(30),
@@ -21,10 +27,15 @@ export const serverConfigSchema = z
     universeVersion: z.string().regex(/^\d+\.\d+\.\d+/),
     plugins: z.record(z.string(), z.string()).default({}),
     allowUnofficialPlugins: z.boolean().default(false),
-    /** platform: tokens firmados por la plataforma · steam: tickets de Steam · none: LAN sin identidad. */
-    auth: z.enum(["platform", "steam", "none"]).default("platform"),
-    admins: z.array(accountId).default([]),
-    whitelist: z.array(accountId).default([]),
+    /**
+     * steam: identidad de Steam (token firmado por la plataforma con el SteamID como sujeto, o ticket de Steam).
+     * none: sin identidad; solo en servidores privados o no listados (LAN, amigos).
+     */
+    auth: z.enum(["steam", "none"]).default("steam"),
+    /** SteamID64 de los administradores. */
+    admins: z.array(steamId64).default([]),
+    /** Si no está vacía, solo pueden entrar estos SteamID64. */
+    whitelist: z.array(steamId64).default([]),
     backups: z
       .object({
         everyMinutes: z.number().int().min(1).default(30),
@@ -37,7 +48,14 @@ export const serverConfigSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["auth"],
-        message: "Un servidor público no puede funcionar sin autenticación (auth: none).",
+        message: "Un servidor público necesita identidad de Steam (auth: steam).",
+      });
+    }
+    if (cfg.auth === "none" && (cfg.admins.length || cfg.whitelist.length)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["auth"],
+        message: "admins y whitelist usan SteamID64: necesitan auth: steam.",
       });
     }
   });

@@ -2,7 +2,7 @@
 name: "Mundo de prueba"
 port: 7777
 visibility: private # private | unlisted | public
-password: null # opcional
+password: null # opcional: contraseña de acceso al servidor (no es una cuenta)
 maxPlayers: 16 # capacidad decidida por el operador
 tickRate: 30
 world: genesis
@@ -10,9 +10,9 @@ gameMode: free
 universeVersion: "0.1.0"
 plugins: {}
 allowUnofficialPlugins: false
-auth: platform # platform | steam | none (solo LAN)
-admins: []
-whitelist: []
+auth: steam # steam | none (sin identidad; solo servidores privados o no listados)
+admins: [] # SteamID64, p. ej. "76561198000000000"
+whitelist: [] # SteamID64; vacía = cualquiera
 backups:
   everyMinutes: 30
   keep: 20

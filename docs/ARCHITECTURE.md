@@ -6,7 +6,7 @@ Resumen de la arquitectura vigente. El diseño completo y las fases están en [P
 
 ```
 apps/client            → cliente web (Vite + React). Babylon solo a través de @universe/engine.
-apps/platform          → gobernanza (Fastify): cuentas, propuestas, votos, API de agentes, directorio. La operamos nosotros.
+apps/platform          → gobernanza (Fastify): cuentas (solo Steam), propuestas, votos, API de agentes, directorio. La operamos nosotros.
 apps/dedicated-server  → servidor de juego autohosteable (CLI + server.yaml). Lo operan los jugadores.
 
 packages/engine        → ECS, scheduler de paso fijo, formato de mundo, render Babylon, física Havok, personaje, cámara, entrada.
@@ -66,6 +66,7 @@ World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babyl
 4. Núcleo neutral: sin mecánicas de juego.
 5. Los votos no saltan las validaciones técnicas.
 6. El mismo código corre en solitario y en servidor.
+7. Las cuentas son solo de Steam ([ADR 0009](adr/0009-cuentas-solo-steam.md)): sin registro propio, contraseñas de usuario ni otros proveedores.
 
 ## Infraestructura
 
