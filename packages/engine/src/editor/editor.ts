@@ -113,6 +113,12 @@ export class Editor {
     this.#emit();
   }
 
+  /** Marca el estado actual como no guardado (p. ej. tras cambiar los plugins del mundo). */
+  markUnsaved(): void {
+    this.#savedPosition = -1;
+    this.#emit();
+  }
+
   /** Una entidad es editable si existe y no es transitoria (los personajes de los jugadores no lo son). */
   isEditable(entity: Entity): boolean {
     return this.runtime.world.exists(entity) && !this.runtime.world.isTransient(entity);
@@ -190,6 +196,38 @@ export class Editor {
       w.add(e, Transform, { position: at ?? [target.x, half, target.z] });
       w.add(e, Renderable, { shape: structuredClone(shape), material: { color: "#c9d1e0" } });
       w.add(e, PhysicsBody, { motion: "static", shape: PHYSICS_SHAPE[kind], mass: 0 });
+    }
+    this.#commit([{ entity: e, before: null, after: snapshotEntity(w, e) }]);
+    this.select(e);
+    return e;
+  }
+
+  /**
+   * Coloca un prefab: un conjunto de componentes por nombre (p. ej. los que declara un plugin).
+   * Todos se validan; si alguno no es válido no se crea nada. La posición se toma de la cámara.
+   */
+  placePrefab(prefab: { label: string; components: Record<string, unknown> }, at?: Vec3): Entity {
+    const w = this.runtime.world;
+    const resolved = Object.entries(prefab.components).map(([name, data]) => {
+      const type = w.registry.get(name);
+      if (!type) throw new Error(`El prefab usa un componente desconocido: ${name}`);
+      return { type, data: structuredClone(data) as Record<string, unknown> };
+    });
+    const target = this.runtime.camera.camera.target;
+    const e = w.create();
+    try {
+      for (const { type, data } of resolved) {
+        if (type === Transform) {
+          const y = (data.position as Vec3 | undefined)?.[1] ?? 0.5;
+          data.position = at ?? [target.x, y, target.z];
+        }
+        w.add(e, type, data as never);
+      }
+      if (!w.has(e, Name)) w.add(e, Name, { value: `${prefab.label} ${++this.#counter}`.slice(0, 64) });
+      if (!w.has(e, Transform)) w.add(e, Transform, { position: at ?? [target.x, 0.5, target.z] });
+    } catch (err) {
+      w.destroy(e);
+      throw err;
     }
     this.#commit([{ entity: e, before: null, after: snapshotEntity(w, e) }]);
     this.select(e);

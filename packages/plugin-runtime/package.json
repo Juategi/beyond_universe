@@ -7,6 +7,14 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./guest": {
+      "types": "./dist/guest.d.ts",
+      "default": "./dist/guest.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
     }
   },
   "files": [
@@ -18,6 +26,14 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@universe/plugin-sdk": "workspace:*"
+    "@universe/engine": "workspace:*",
+    "@universe/plugin-sdk": "workspace:*",
+    "@universe/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@universe/plugin-jump-pads": "workspace:*",
+    "@universe/worlds": "workspace:*",
+    "esbuild": "^0.28.2"
   }
 }

@@ -10,11 +10,11 @@ const meta = (doc: WorldDocument) => {
 };
 
 describe("formato de mundo", () => {
-  it("genesis es un documento válido que carga sin huérfanos", () => {
+  it("genesis es válido y, sin el plugin jump-pads, conserva su plataforma como huérfana", () => {
     const doc = parseWorldDocument(genesis);
     const world = new World(createCoreRegistry());
     const report = loadWorldDocument(doc, world);
-    expect(report.orphaned).toEqual([]);
+    expect(report.orphaned.map((o) => o.component)).toEqual(["jump-pads:JumpPad"]);
     expect(report.entities).toBe(doc.entities.length);
     expect(world.query(Name).length).toBeGreaterThan(0);
   });

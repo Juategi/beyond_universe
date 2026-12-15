@@ -1,0 +1,24 @@
+{
+  "name": "@universe/plugin-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI para construir y validar plugins: universe-plugin build",
+  "bin": {
+    "universe-plugin": "./bin/universe-plugin.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./bin/build.d.mts",
+      "default": "./bin/build.mjs"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@universe/plugin-sdk": "workspace:*",
+    "esbuild": "^0.28.2"
+  }
+}

@@ -19,7 +19,8 @@ Documentos clave: `docs/PROMPT.md` (visión), `docs/PLAN.md` (fases), `docs/ARCH
 | `worlds/`                 | Mundos semilla                          | Propuestas de contenido         |
 | `packages/engine`         | ECS, sistemas núcleo, adaptador Babylon | Solo propuestas de arquitectura |
 | `packages/plugin-sdk`     | API pública para plugins                | Solo propuestas de arquitectura |
-| `packages/plugin-runtime` | Sandbox y permisos                      | Solo propuestas de arquitectura |
+| `packages/plugin-runtime` | Host de plugins: sandbox y permisos     | Solo propuestas de arquitectura |
+| `packages/plugin-tools`   | CLI `universe-plugin build`             | Solo propuestas de arquitectura |
 | `packages/protocol`       | Protocolo de red y `server.yaml`        | Solo propuestas de arquitectura |
 | `packages/shared`         | Esquemas y utilidades comunes           | Solo propuestas de arquitectura |
 | `packages/contrib`        | Flujo git, CI, previews                 | Solo propuestas de arquitectura |
@@ -31,7 +32,7 @@ Las reglas exactas están implementadas en `packages/contrib/src/paths.ts` (`che
 
 ## Reglas que no se negocian
 
-1. **Los plugins nunca importan `@babylonjs/*` ni módulos de Node.** Solo `@universe/plugin-sdk`. ESLint lo bloquea.
+1. **Los plugins nunca importan `@babylonjs/*` ni módulos de Node.** Solo `@universe/plugin-sdk`. ESLint y `universe-plugin build` lo bloquean.
 2. **Todo el estado del mundo es serializable** (componentes JSON validados con Zod).
 3. **Un plugin solo pide las capacidades que necesita** (`packages/plugin-sdk/src/capabilities.ts`).
 4. **Nada de funcionalidades simuladas sin avisar.** Si algo no está implementado, se marca como «pendiente» en la UI y en la documentación.
@@ -58,6 +59,17 @@ pnpm --filter @universe/<paquete> build
 - Para persistir mundos usa `WorldStore` (revisiones inmutables), no escribas archivos a mano.
 - Para probar lógica de escena sin GPU: `createRuntime({ renderer: createHeadlessRenderer(), havok: await loadHavokForNode(), world })` y `runtime.step(n)`.
 
+## Cómo escribir un plugin (resumen)
+
+Guía completa: [docs/PLUGINS.md](docs/PLUGINS.md). Ejemplo: `plugins/jump-pads`.
+
+- Carpeta `plugins/<id>/` con `plugin.json`, `src/index.ts` (`export default definePlugin({...})`) y tests.
+- Componentes con `component(z.object({...}))`; su nombre es `<id>:Clave` y debe figurar en `plugin.json`.
+- Sistemas con `defineSystem({ name, queries, onTick })`: leen una copia del estado y envían comandos (`ctx.world.set`, `ctx.physics.addVelocity`…) que el motor valida y aplica en el tick siguiente.
+- Pide solo las capacidades que uses. Sin `world.read`, las consultas solo ven entidades propias. Con `world.write:own` se modifican las entidades creadas por el plugin o que llevan alguno de sus componentes.
+- `pnpm --filter @universe/plugin-<id> build` genera `dist/index.js` y la huella; para que el cliente lo ofrezca, añádelo a `apps/client/src/game/plugins.ts` (propuesta de arquitectura hasta la Fase 7).
+- Prueba la lógica pura con tests unitarios y el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
+
 ## Convenciones
 
 - TypeScript estricto, ESM, imports relativos con extensión `.js` en paquetes Node.
@@ -72,7 +84,7 @@ pnpm --filter @universe/<paquete> build
 | Crear propuesta, rama y modificar archivos autorizados vía API | Pendiente (Fases 6–8)                                            |
 | Validación de rutas por categoría                              | **Implementado** (`checkProposalPath`)                           |
 | Validación de manifiesto y permisos de plugin                  | **Implementado** (`pluginManifestSchema`, `evaluatePermissions`) |
-| Sandbox de ejecución de plugins                                | Pendiente (Fase 3)                                               |
+| Sandbox de ejecución de plugins                                | **Implementado** (`PluginHost`, un worker por plugin)            |
 | CI, previews y merge                                           | Pendiente (Fase 7)                                               |
 | API REST + MCP para agentes                                    | Pendiente (Fase 8)                                               |
 

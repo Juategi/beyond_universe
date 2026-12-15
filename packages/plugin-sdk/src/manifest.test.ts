@@ -19,4 +19,12 @@ describe("pluginManifestSchema", () => {
     expect(pluginManifestSchema.safeParse({ ...base, id: "JumpPads" }).success).toBe(false);
     expect(pluginManifestSchema.safeParse({ ...base, entry: "index.ts" }).success).toBe(false);
   });
+
+  it("solo admite componentes en el espacio de nombres del plugin", () => {
+    expect(pluginManifestSchema.safeParse({ ...base, components: ["jump-pads:JumpPad"] }).success).toBe(true);
+    expect(pluginManifestSchema.safeParse({ ...base, components: ["core:Transform"] }).success).toBe(false);
+    expect(pluginManifestSchema.safeParse({ ...base, components: ["schemas/JumpPad.json"] }).success).toBe(
+      false,
+    );
+  });
 });

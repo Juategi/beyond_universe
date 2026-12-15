@@ -1,0 +1,285 @@
+/**
+ * Lado del sandbox: corre dentro de un Web Worker (cliente) o de un worker_threads (Node, tests).
+ * Recibe el código del plugin, lo evalúa con un `require` que solo resuelve el SDK y Zod, y responde
+ * a cada tick con un lote de comandos. No importa nada del motor ni de Babylon.
+ */
+import * as sdk from "@universe/plugin-sdk";
+import type {
+  Capability,
+  EntityId,
+  EntityView,
+  PluginContext,
+  PluginDefinition,
+  PluginManifest,
+  PlayerInputView,
+  Vec3,
+} from "@universe/plugin-sdk";
+import * as zod from "zod";
+import type { Command, EntitySnapshot, GuestLog, GuestMessage, HostMessage } from "./protocol.js";
+
+export interface GuestPort {
+  post(message: GuestMessage): void;
+  onMessage(handler: (message: HostMessage) => void): void;
+}
+
+/** APIs del entorno que un plugin nunca debe tener: red, almacenamiento, otros workers. */
+const FORBIDDEN_GLOBALS = [
+  "fetch",
+  "XMLHttpRequest",
+  "WebSocket",
+  "WebSocketStream",
+  "WebTransport",
+  "EventSource",
+  "importScripts",
+  "indexedDB",
+  "caches",
+  "BroadcastChannel",
+  "Worker",
+  "SharedWorker",
+  "RTCPeerConnection",
+];
+
+/**
+ * Elimina del ámbito global las APIs prohibidas. Es una defensa adicional: la barrera real es el propio
+ * worker (sin DOM, sin acceso al motor) y que el host valide cada comando.
+ */
+export function lockdown(
+  scope: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
+): void {
+  for (const name of FORBIDDEN_GLOBALS) {
+    try {
+      Object.defineProperty(scope, name, { value: undefined, configurable: false, writable: false });
+    } catch {
+      try {
+        delete scope[name];
+      } catch {
+        // Si el entorno no deja quitarla, se queda; el host sigue validando todo.
+      }
+    }
+  }
+}
+
+const MAX_LOGS_PER_TICK = 20;
+const MAX_MESSAGE = 500;
+
+function format(values: unknown[]): string {
+  const text = values
+    .map((v) => {
+      if (typeof v === "string") return v;
+      try {
+        return JSON.stringify(v);
+      } catch {
+        return String(v);
+      }
+    })
+    .join(" ");
+  return text.length > MAX_MESSAGE ? `${text.slice(0, MAX_MESSAGE)}…` : text;
+}
+
+function describeError(err: unknown): string {
+  const text = err instanceof Error ? `${err.name}: ${err.message}` : `Error: ${String(err)}`;
+  return text.slice(0, MAX_MESSAGE);
+}
+
+class View implements EntityView {
+  constructor(
+    readonly id: EntityId,
+    readonly owned: boolean,
+    private readonly data: Record<string, unknown>,
+  ) {}
+  get<T = unknown>(component: string): T | undefined {
+    return this.data[component] as T | undefined;
+  }
+  has(component: string): boolean {
+    return component in this.data;
+  }
+}
+
+const MODULES: Record<string, unknown> = { "@universe/plugin-sdk": sdk, zod };
+
+function evaluate(code: string, id: string): PluginDefinition {
+  const module: { exports: Record<string, unknown> } = { exports: {} };
+  const require = (name: string) => {
+    if (name in MODULES) return MODULES[name];
+    throw new Error(`Módulo no permitido en un plugin: «${name}». Solo @universe/plugin-sdk.`);
+  };
+  const run = new Function(
+    "module",
+    "exports",
+    "require",
+    `"use strict";\n${code}\n//# sourceURL=plugin:${id}`,
+  );
+  run(module, module.exports, require);
+  const def = (module.exports.default ?? module.exports) as PluginDefinition;
+  if (typeof def !== "object" || def === null) throw new Error("El plugin no exporta una definición");
+  return def;
+}
+
+/** Arranca el lado del sandbox. Llamar una vez por worker. */
+export function startGuest(port: GuestPort): void {
+  const now = performance.now.bind(performance);
+  let manifest: PluginManifest | null = null;
+  let def: PluginDefinition | null = null;
+  let granted = new Set<Capability>();
+  let commands: Command[] = [];
+  let logs: GuestLog[] = [];
+  let droppedLogs = 0;
+  let nextRef = -1;
+  let tick = 0;
+  let time = 0;
+  let inputs: Record<string, PlayerInputView> | null = null;
+  let worldOpen = false;
+  const created = new Map<number, number>();
+
+  const push = (level: GuestLog["level"], values: unknown[]) => {
+    if (logs.length >= MAX_LOGS_PER_TICK) {
+      droppedLogs++;
+      return;
+    }
+    logs.push({ level, message: format(values) });
+  };
+  const need = (...caps: Capability[]) => {
+    if (!caps.some((c) => granted.has(c))) throw new sdk.CapabilityError(caps.length === 1 ? caps[0]! : caps);
+  };
+  const needWorld = () => {
+    if (!worldOpen)
+      throw new Error("El mundo no está disponible en onLoad/onUnload: escribe desde un sistema");
+    need("world.write:own", "world.write:any");
+  };
+  const vec = (v: Vec3): Vec3 => [Number(v[0]), Number(v[1]), Number(v[2])];
+
+  const ctx: PluginContext = {
+    get pluginId() {
+      return manifest?.id ?? "";
+    },
+    get permissions() {
+      return granted;
+    },
+    get tick() {
+      return tick;
+    },
+    get time() {
+      return time;
+    },
+    log: (...values) => push("info", values),
+    warn: (...values) => push("warn", values),
+    world: {
+      create(components) {
+        needWorld();
+        const ref = nextRef--;
+        commands.push({ op: "create", ref, components: structuredClone(components) });
+        return ref;
+      },
+      set(entity, component, data) {
+        needWorld();
+        commands.push({ op: "set", entity, component, data: structuredClone(data) });
+      },
+      remove(entity, component) {
+        needWorld();
+        commands.push({ op: "remove", entity, component });
+      },
+      destroy(entity) {
+        needWorld();
+        commands.push({ op: "destroy", entity });
+      },
+      resolve(entity) {
+        return entity > 0 ? entity : created.get(entity);
+      },
+    },
+    physics: {
+      addVelocity(entity, deltaV) {
+        need("physics.impulse");
+        commands.push({ op: "addVelocity", entity, v: vec(deltaV) });
+      },
+      impulse(entity, impulse) {
+        need("physics.impulse");
+        commands.push({ op: "impulse", entity, v: vec(impulse) });
+      },
+    },
+    input: {
+      get(playerId) {
+        need("input.read");
+        return inputs?.[playerId];
+      },
+    },
+  };
+
+  const takeLogs = () => {
+    if (droppedLogs) logs.push({ level: "warn", message: `${droppedLogs} mensajes de log descartados` });
+    const out = logs;
+    logs = [];
+    droppedLogs = 0;
+    return out;
+  };
+
+  const load = (message: Extract<HostMessage, { t: "load" }>) => {
+    manifest = message.manifest;
+    granted = new Set(message.granted);
+    lockdown();
+    try {
+      def = evaluate(message.code, manifest.id);
+      const components = Object.entries(def.components ?? {}).map(([key, comp]) => {
+        if (comp?.kind !== "universe.component")
+          throw new Error(`El componente «${key}» debe declararse con component(...)`);
+        return {
+          name: `${manifest!.id}:${key}`,
+          version: comp.version,
+          schema: zod.toJSONSchema(comp.schema, { io: "input", unrepresentable: "throw" }),
+        };
+      });
+      const prefabs = Object.entries(def.prefabs ?? {}).map(([id, p]) => ({
+        id,
+        label: p.label,
+        ...(p.description ? { description: p.description } : {}),
+        components: structuredClone(p.components),
+      }));
+      const systems = (def.systems ?? []).map((s) => ({
+        name: s.name,
+        queries: structuredClone(s.queries) as Record<string, string[]>,
+      }));
+      def.onLoad?.(ctx);
+      port.post({ t: "ready", components, prefabs, systems, logs: takeLogs() });
+    } catch (err) {
+      port.post({ t: "fatal", message: describeError(err) });
+    }
+  };
+
+  const runTick = (message: Extract<HostMessage, { t: "tick" }>) => {
+    tick = message.tick;
+    time += message.dt;
+    inputs = message.inputs;
+    for (const [ref, id] of message.created) created.set(ref, id);
+    for (const r of message.rejected) push("warn", [`Comando rechazado (${r.op}): ${r.reason}`]);
+    commands = [];
+    const errors: string[] = [];
+    const start = now();
+    worldOpen = true;
+    for (const system of def?.systems ?? []) {
+      const snapshot = message.views[system.name] ?? {};
+      const results: Record<string, EntityView[]> = {};
+      for (const name of Object.keys(system.queries)) {
+        results[name] = (snapshot[name] ?? []).map((e: EntitySnapshot) => new View(e.id, e.owned, e.c));
+      }
+      try {
+        system.onTick(ctx, results, message.dt);
+      } catch (err) {
+        if (errors.length < 16) errors.push(`${system.name}: ${describeError(err)}`);
+      }
+    }
+    worldOpen = false;
+    const cpuMs = Math.max(0, now() - start);
+    port.post({ t: "result", tick: message.tick, cpuMs, commands, logs: takeLogs(), errors });
+  };
+
+  port.onMessage((message) => {
+    if (message.t === "load") load(message);
+    else if (message.t === "tick") runTick(message);
+    else if (message.t === "unload") {
+      try {
+        def?.onUnload?.(ctx);
+      } catch {
+        // Se ignora: el plugin se va a descargar igualmente.
+      }
+    }
+  });
+}

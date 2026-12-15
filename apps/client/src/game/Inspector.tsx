@@ -12,16 +12,19 @@ import {
   type Shape,
   type World,
 } from "@universe/engine";
+import type { PluginHost } from "@universe/plugin-runtime";
 import { NumberField, TextField, Vec3Field } from "./fields";
+import { PluginFields } from "./PluginFields";
 
 interface Props {
   editor: Editor;
   world: World;
   entity: Entity;
+  host: PluginHost;
 }
 
 /** Propiedades de la entidad seleccionada. Cada cambio pasa por el editor (validado y con deshacer). */
-export function Inspector({ editor, world, entity }: Props) {
+export function Inspector({ editor, world, entity, host }: Props) {
   const name = world.get(entity, Name);
   const t = world.get(entity, Transform);
   const r = world.get(entity, Renderable);
@@ -203,6 +206,8 @@ export function Inspector({ editor, world, entity }: Props) {
           />
         </section>
       )}
+
+      <PluginFields editor={editor} world={world} entity={entity} host={host} safe={safe} />
 
       <div className="inspector-actions">
         <button type="button" onClick={() => editor.focusSelected()} title="F">

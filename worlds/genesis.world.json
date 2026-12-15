@@ -3,10 +3,12 @@
   "formatVersion": 1,
   "id": "genesis",
   "name": "Genesis",
-  "description": "El lienzo inicial del universo: un suelo, un punto de aparición y unas pocas referencias de escala.",
+  "description": "El lienzo inicial del universo: un suelo, un punto de aparición, unas pocas referencias de escala y una plataforma de salto (plugin jump-pads).",
   "engine": "0.1.0",
   "gameMode": "free",
-  "plugins": {},
+  "plugins": {
+    "jump-pads": "1.0.0"
+  },
   "settings": {
     "gravity": [0, -9.81, 0],
     "skyColor": "#0a0d14",
@@ -352,6 +354,58 @@
               "opacity": 1
             },
             "visible": true
+          }
+        }
+      }
+    },
+    {
+      "id": 10,
+      "components": {
+        "core:Name": {
+          "v": 1,
+          "data": {
+            "value": "Plataforma de salto"
+          }
+        },
+        "core:Transform": {
+          "v": 1,
+          "data": {
+            "position": [-2, 0.1, 5],
+            "rotation": [0, 0, 0, 1],
+            "scale": [1, 1, 1]
+          }
+        },
+        "core:Renderable": {
+          "v": 1,
+          "data": {
+            "shape": {
+              "kind": "cylinder",
+              "height": 0.2,
+              "diameter": 1.8
+            },
+            "material": {
+              "color": "#2fe0b0",
+              "style": "standard",
+              "opacity": 1
+            },
+            "visible": true
+          }
+        },
+        "core:PhysicsBody": {
+          "v": 1,
+          "data": {
+            "motion": "static",
+            "shape": "cylinder",
+            "mass": 0,
+            "friction": 0.5,
+            "restitution": 0
+          }
+        },
+        "jump-pads:JumpPad": {
+          "v": 1,
+          "data": {
+            "force": 10,
+            "cooldown": 0.5
           }
         }
       }

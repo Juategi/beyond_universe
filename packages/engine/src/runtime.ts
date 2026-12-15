@@ -11,6 +11,7 @@ import {
   PlayerControlled,
   Renderable,
   Transform,
+  type Vec3,
 } from "./components/core.js";
 import type { ComponentRegistry, Entity } from "./ecs/component.js";
 import { Scheduler } from "./ecs/scheduler.js";
@@ -65,6 +66,7 @@ export class Runtime {
   #running = false;
   #mode: RuntimeMode = "play";
   #localPlayer: Entity | null = null;
+  readonly #characters: CharacterSystem;
 
   constructor(options: RuntimeOptions) {
     const doc = parseWorldDocument(options.world);
@@ -86,8 +88,9 @@ export class Runtime {
     this.loadReport = loadWorldDocument(doc, this.world);
 
     if (options.input) this.scheduler.add(new LocalInputSystem(options.input, () => this.camera.yaw));
+    this.#characters = new CharacterSystem(this.physics, doc.settings, this.world);
     this.scheduler
-      .add(new CharacterSystem(this.physics, doc.settings, this.world))
+      .add(this.#characters)
       .add(new PhysicsSystem(this.physics, this.bridge, this.world))
       .add(this.camera)
       .add(this.bridge);
@@ -125,6 +128,21 @@ export class Runtime {
     this.scheduler.paused = mode === "edit";
     this.camera.freeFly = mode === "edit";
     this.camera.target = mode === "play" ? this.#localPlayer : null;
+  }
+
+  /**
+   * Suma un cambio de velocidad (m/s) a un personaje o a un cuerpo dinámico, independiente de la masa.
+   * Devuelve `false` si la entidad no es ninguna de las dos cosas.
+   */
+  addVelocity(entity: Entity, deltaV: Vec3): boolean {
+    return (
+      this.#characters.addVelocity(this.world, entity, deltaV) || this.physics.addVelocity(entity, deltaV)
+    );
+  }
+
+  /** Aplica un impulso (N·s) a un cuerpo dinámico. Los personajes no tienen masa: usa `addVelocity`. */
+  applyImpulse(entity: Entity, impulse: Vec3): boolean {
+    return this.physics.applyImpulse(entity, impulse);
   }
 
   get localPlayer(): Entity | null {

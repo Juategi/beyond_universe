@@ -36,7 +36,8 @@ const findByName = (rt: Runtime, value: string) =>
 describe("runtime headless (NullEngine + Havok)", () => {
   it("carga genesis, crea mallas y cuerpos físicos", () => {
     const rt = boot();
-    expect(rt.loadReport.orphaned).toEqual([]);
+    // Sin el plugin jump-pads, el dato de la plataforma de salto se conserva como huérfano.
+    expect(rt.loadReport.orphaned.map((o) => o.component)).toEqual(["jump-pads:JumpPad"]);
     rt.step(1);
     expect(rt.bridge.nodeCount).toBe(rt.world.query(Name).length - 1); // todo menos el punto de aparición
     for (const e of rt.world.query(PhysicsBody)) expect(rt.physics.hasBody(e)).toBe(true);
@@ -134,5 +135,36 @@ describe("runtime headless (NullEngine + Havok)", () => {
     const saved = rt.save();
     expect(saved.entities.length).toBe(genesis.entities.length);
     expect(saved.id).toBe("genesis");
+  });
+
+  it("addVelocity lanza a un personaje apoyado y a un cuerpo dinámico", () => {
+    const rt = boot();
+    const player = rt.spawnPlayer();
+    const crate = findByName(rt, "Caja");
+    rt.step(300);
+    expect(rt.physics.getCharacter(player)?.checkSupport(1 / 60).supported).toBe(true);
+    const y0 = rt.world.require(player, Transform).position[1];
+    const c0 = rt.world.require(crate, Transform).position[1];
+
+    expect(rt.addVelocity(player, [0, 12, 0])).toBe(true);
+    expect(rt.addVelocity(crate, [0, 8, 0])).toBe(true);
+    let peak = y0;
+    let cratePeak = c0;
+    for (let i = 0; i < 90; i++) {
+      rt.step(1);
+      peak = Math.max(peak, rt.world.require(player, Transform).position[1]);
+      cratePeak = Math.max(cratePeak, rt.world.require(crate, Transform).position[1]);
+    }
+    // v²/2g: 12 m/s → ~7,3 m; un salto normal (6 m/s) se queda en ~1,8 m.
+    expect(peak - y0).toBeGreaterThan(6);
+    expect(cratePeak - c0).toBeGreaterThan(2.5);
+  });
+
+  it("addVelocity y applyImpulse no afectan a cuerpos estáticos ni a entidades sin física", () => {
+    const rt = boot();
+    rt.step(1);
+    expect(rt.addVelocity(findByName(rt, "Bloque de referencia"), [0, 5, 0])).toBe(false);
+    expect(rt.applyImpulse(findByName(rt, "Suelo"), [0, 5, 0])).toBe(false);
+    expect(rt.addVelocity(9999, [0, 5, 0])).toBe(false);
   });
 });

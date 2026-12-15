@@ -8,6 +8,7 @@ Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los j
 - Arquitectura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Decisiones: [docs/adr/](docs/adr/)
 - Guía para agentes de IA: [AGENTS.md](AGENTS.md)
+- Escribir plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
 
 ## Requisitos
 
@@ -37,5 +38,5 @@ node apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.exa
 
 ## Estado
 
-**Fase 2 completada**: mundos editables y guardado local. PLAY entra en Genesis; Tab alterna entre jugar y editar. Consulta la sección «Estado por fase» de
+**Fase 3 completada**: sistema de plugins. PLAY entra en Genesis, Tab alterna entre jugar y editar, y la plataforma de salto de Genesis la mueve el plugin `jump-pads`, aislado en su propio worker. Para escribir un plugin: [docs/PLUGINS.md](docs/PLUGINS.md). Consulta la sección «Estado por fase» de
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para ver qué funciona y qué está pendiente.

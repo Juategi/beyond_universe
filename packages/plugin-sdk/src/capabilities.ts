@@ -4,7 +4,8 @@
  */
 export const CAPABILITIES = {
   "world.read": "Consultar entidades y componentes.",
-  "world.write:own": "Crear, modificar y borrar solo las entidades creadas por el propio plugin.",
+  "world.write:own":
+    "Crear entidades propias y modificar las propias o las que llevan un componente del plugin.",
   "world.write:any": "Modificar cualquier entidad (solo Game Modes, revisión reforzada).",
   "physics.impulse": "Aplicar impulsos a cuerpos físicos.",
   "physics.query": "Hacer raycasts y consultas de solapamiento.",

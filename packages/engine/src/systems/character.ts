@@ -33,6 +33,10 @@ export class CharacterSystem implements System {
   readonly phase = "fixed" as const;
   readonly order = SystemOrder.gameplay;
   readonly #unsubscribe: (() => void)[];
+  /** Cambios de velocidad externos (plataformas de salto, explosiones…) pendientes de aplicar. */
+  readonly #pending = new Map<Entity, Vec3>();
+  /** Personajes lanzados hacia arriba: siguen en el aire mientras suban, aunque el suelo aún esté cerca. */
+  readonly #launched = new Set<Entity>();
 
   constructor(
     private readonly physics: PhysicsPort,
@@ -40,9 +44,24 @@ export class CharacterSystem implements System {
     world: World,
   ) {
     this.#unsubscribe = [
-      world.onRemoved(CharacterController, (e) => physics.removeCharacter(e)),
+      world.onRemoved(CharacterController, (e) => {
+        physics.removeCharacter(e);
+        this.#pending.delete(e);
+        this.#launched.delete(e);
+      }),
       world.onAdded(Transform, (e, t) => physics.getCharacter(e)?.setPosition(t.position)),
     ];
+  }
+
+  /**
+   * Suma un cambio de velocidad (m/s) a un personaje en el siguiente tick. Se aplica después de la
+   * entrada del jugador, así que un impulso hacia arriba despega al personaje aunque esté apoyado.
+   */
+  addVelocity(world: World, entity: Entity, deltaV: Vec3): boolean {
+    if (!world.has(entity, CharacterController)) return false;
+    const prev = this.#pending.get(entity) ?? [0, 0, 0];
+    this.#pending.set(entity, [prev[0] + deltaV[0], prev[1] + deltaV[1], prev[2] + deltaV[2]]);
+    return true;
   }
 
   update(world: World, dt: number): void {
@@ -65,8 +84,9 @@ export class CharacterSystem implements System {
 
       const support = character.checkSupport(dt);
       const current = character.getVelocity();
+      if (this.#launched.has(entity) && current[1] <= 0) this.#launched.delete(entity);
       let velocity: Vec3;
-      if (support.supported) {
+      if (support.supported && !this.#launched.has(entity)) {
         velocity = [desired[0], input.jump ? cfg.jumpSpeed : 0, desired[2]];
       } else {
         const k = cfg.airControl;
@@ -75,6 +95,12 @@ export class CharacterSystem implements System {
           current[1] + gravity[1] * dt,
           current[2] + (desired[2] - current[2]) * k * dt * 10,
         ];
+      }
+      const extra = this.#pending.get(entity);
+      if (extra) {
+        velocity = [velocity[0] + extra[0], velocity[1] + extra[1], velocity[2] + extra[2]];
+        this.#pending.delete(entity);
+        if (extra[1] > 0) this.#launched.add(entity);
       }
       character.setVelocity(velocity);
       character.integrate(dt, support, gravity);
@@ -92,6 +118,7 @@ export class CharacterSystem implements System {
     if (!character) return;
     character.setPosition(spawn);
     character.setVelocity([0, 0, 0]);
+    this.#launched.delete(entity);
     world.require(entity, Transform).position = spawn;
   }
 

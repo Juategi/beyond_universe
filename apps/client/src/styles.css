@@ -293,7 +293,7 @@ h1 {
   flex-direction: row;
   align-items: center;
   gap: 4px;
-  flex: 0;
+  flex: 0 0 auto;
   padding-bottom: 6px;
 }
 .field input,
@@ -389,4 +389,85 @@ h1 {
     top: auto;
     max-height: 45%;
   }
+}
+
+/* ---------- plugins ---------- */
+.dialog.wide {
+  width: min(720px, calc(100% - 32px));
+}
+.plugins,
+.caps {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 12px;
+}
+.plugins > li {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(124, 243, 208, 0.1);
+  font-size: 12px;
+}
+.plugins p {
+  margin: 4px 0;
+}
+.plugin-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.plugin-head button {
+  margin-left: auto;
+}
+.badge {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+.badge.status-active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.badge.status-warning {
+  color: #f3d27c;
+  border-color: #f3d27c;
+}
+.badge.status-disabled,
+.badge.status-crashed,
+.badge.status-failed {
+  color: #ff8a8a;
+  border-color: #ff8a8a;
+}
+.caps li {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 1px 0;
+}
+.caps li.denied {
+  text-decoration: line-through;
+}
+.plugin-log {
+  font-size: 10px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 6px;
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  max-height: 120px;
+  overflow-y: auto;
+}
+.hud button.link {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.palette-plugins {
+  margin-top: 4px;
+  grid-template-columns: 1fr;
+}
+.panel-left .segmented button {
+  flex: 1;
+  padding: 5px 4px;
 }

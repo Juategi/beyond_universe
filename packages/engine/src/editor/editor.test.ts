@@ -34,6 +34,34 @@ const byName = (rt: Runtime, value: string) =>
   rt.world.query(Name).find((e) => rt.world.require(e, Name).value === value)!;
 
 describe("Editor", () => {
+  it("coloca prefabs validando todos sus componentes", () => {
+    const { rt, editor } = boot();
+    const e = editor.placePrefab(
+      {
+        label: "Pilar",
+        components: {
+          "core:Transform": { position: [0, 2, 0] },
+          "core:Renderable": { shape: { kind: "cylinder", height: 4, diameter: 0.5 } },
+        },
+      },
+      [3, 2, 3],
+    );
+    expect(rt.world.require(e, Transform).position).toEqual([3, 2, 3]);
+    expect(rt.world.require(e, Name).value).toMatch(/^Pilar \d+$/);
+    expect(editor.state.selected).toBe(e);
+    editor.undo();
+    expect(rt.world.exists(e)).toBe(false);
+
+    const before = rt.world.entityCount;
+    expect(() =>
+      editor.placePrefab({ label: "Malo", components: { "core:Renderable": { shape: { kind: "nada" } } } }),
+    ).toThrow();
+    expect(() => editor.placePrefab({ label: "Raro", components: { "x:Desconocido": {} } })).toThrow(
+      /desconocido/,
+    );
+    expect(rt.world.entityCount).toBe(before);
+  });
+
   it("coloca primitivas con malla y cuerpo físico, y las selecciona", () => {
     const { rt, editor } = boot();
     const e = editor.place("box", [10, 0.5, -10]);
@@ -159,7 +187,7 @@ describe("ida y vuelta: editar → guardar → recargar", () => {
 
     const loaded = await store.load("genesis");
     const second = boot(loaded);
-    expect(second.rt.loadReport.orphaned).toEqual([]);
+    expect(second.rt.loadReport.orphaned.map((o) => o.component)).toEqual(["jump-pads:JumpPad"]);
     expect(second.rt.save()).toEqual(saved);
     expect(second.rt.world.require(box, Renderable).material.color).toBe("#ff8800");
   });

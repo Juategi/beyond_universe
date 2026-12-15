@@ -1,2 +1,5 @@
 export * from "./permissions.js";
-// El host de sandbox (Web Workers / isolated-vm) y los presupuestos de tick llegan en la Fase 3.
+export * from "./protocol.js";
+export * from "./schema.js";
+export * from "./resolve.js";
+export * from "./host.js";

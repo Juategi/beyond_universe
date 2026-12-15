@@ -1,4 +1,5 @@
 import type { Editor, EditorState, GizmoMode, PlaceableKind, World } from "@universe/engine";
+import type { PluginHost } from "@universe/plugin-runtime";
 import { Inspector } from "./Inspector";
 
 const PALETTE: { kind: PlaceableKind; label: string }[] = [
@@ -15,7 +16,15 @@ const GIZMOS: { mode: GizmoMode; label: string; key: string }[] = [
   { mode: "scale", label: "Escalar", key: "3" },
 ];
 
-export function EditorPanel({ editor, world, state }: { editor: Editor; world: World; state: EditorState }) {
+interface Props {
+  editor: Editor;
+  world: World;
+  state: EditorState;
+  host: PluginHost;
+}
+
+export function EditorPanel({ editor, world, state, host }: Props) {
+  const prefabs = host.prefabs;
   return (
     <>
       <aside className="panel panel-left">
@@ -27,6 +36,26 @@ export function EditorPanel({ editor, world, state }: { editor: Editor; world: W
             </button>
           ))}
         </div>
+        {prefabs.length > 0 && (
+          <div className="palette palette-plugins">
+            {prefabs.map((p) => (
+              <button
+                key={`${p.pluginId}:${p.id}`}
+                type="button"
+                title={`${p.description ?? ""} (plugin ${p.pluginId})`.trim()}
+                onClick={() => {
+                  try {
+                    editor.placePrefab(p);
+                  } catch (err) {
+                    window.alert(`No se pudo colocar: ${(err as Error).message}`);
+                  }
+                }}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+        )}
         <h2>Herramienta</h2>
         <div className="segmented">
           {GIZMOS.map((g) => (
@@ -53,6 +82,7 @@ export function EditorPanel({ editor, world, state }: { editor: Editor; world: W
             editor={editor}
             world={world}
             entity={state.selected}
+            host={host}
           />
         ) : (
           <p className="muted">Selecciona un objeto con el ratón o añade uno nuevo.</p>

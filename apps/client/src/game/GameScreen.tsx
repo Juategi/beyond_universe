@@ -1,10 +1,12 @@
 import havokWasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import genesisSeed from "@universe/worlds/genesis.world.json";
 import {
+  createCoreRegistry,
   createHeadlessRenderer,
   createRenderer,
   createRuntime,
   Editor,
+  ENGINE_VERSION,
   isTypingTarget,
   KeyboardInput,
   loadHavok,
@@ -16,10 +18,13 @@ import {
   type RuntimeMode,
   type WorldDocument,
 } from "@universe/engine";
+import { PluginHost, resolvePlugins, type ResolveIssue } from "@universe/plugin-runtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { z } from "zod";
 import { EditorPanel } from "./EditorPanel";
 import { HistoryDialog } from "./HistoryDialog";
+import { createBrowserSandbox, PLUGIN_CATALOG } from "./plugins";
+import { PluginsDialog } from "./PluginsDialog";
 import { getLocalStore } from "./store";
 
 interface Props {
@@ -56,8 +61,19 @@ export default function GameScreen({ onExit }: Props) {
     persistent ? null : "Sin IndexedDB: lo que guardes se perderá al cerrar.",
   );
   const [historyOpen, setHistoryOpen] = useState(false);
-  /** Motor y editor activos (estado para el render; las refs se usan en manejadores de eventos). */
-  const [session, setSession] = useState<{ runtime: Runtime; editor: Editor } | null>(null);
+  const [pluginsOpen, setPluginsOpen] = useState(false);
+  /** Motor, editor y plugins activos (estado para el render; las refs se usan en manejadores de eventos). */
+  const [session, setSession] = useState<{
+    runtime: Runtime;
+    editor: Editor;
+    host: PluginHost;
+    issues: ResolveIssue[];
+  } | null>(null);
+  const [, setPluginsVersion] = useState(0);
+  /** Tras recargar el mundo por un cambio de plugins, el editor debe marcarse como no guardado. */
+  const unsavedAfterReload = useRef(false);
+  /** Aviso que debe mostrarse junto a los de carga tras recargar el mundo. */
+  const reloadNotice = useRef<string | null>(null);
   const modeRef = useRef(mode);
   useEffect(() => {
     modeRef.current = mode;
@@ -87,40 +103,65 @@ export default function GameScreen({ onExit }: Props) {
 
     (async () => {
       setStatus({ kind: "loading" });
+      // Los plugins se cargan antes que el mundo: sus componentes deben estar registrados al leerlo.
+      const resolution = resolvePlugins(doc.plugins, PLUGIN_CATALOG, ENGINE_VERSION);
+      const host = new PluginHost({
+        createSandbox: createBrowserSandbox,
+        onChange: () => setPluginsVersion((v) => v + 1),
+      });
       const [renderer, havok] = await Promise.all([
         NULL_RENDERER ? Promise.resolve(createHeadlessRenderer()) : createRenderer(canvas),
         getHavok(),
+        host.load(resolution.load),
       ]);
-      if (cancelled) return renderer.dispose();
+      if (cancelled) {
+        host.dispose();
+        return renderer.dispose();
+      }
+      const registry = createCoreRegistry();
+      host.registerComponents(registry);
       const keyboard = new KeyboardInput(window);
-      const runtime = createRuntime({ renderer, havok, world: doc, canvas, input: keyboard });
+      const runtime = createRuntime({
+        renderer,
+        havok,
+        world: { ...doc, plugins: resolution.lock },
+        canvas,
+        input: keyboard,
+        registry,
+      });
+      host.attach(runtime);
       const editor = new Editor(runtime, { canvas });
+      if (unsavedAfterReload.current) {
+        unsavedAfterReload.current = false;
+        editor.markUnsaved();
+      }
       runtime.spawnPlayer();
       runtime.setMode(modeRef.current);
       if (modeRef.current === "edit") editor.enable();
       runtime.start();
       runtimeRef.current = runtime;
       editorRef.current = editor;
-      setSession({ runtime, editor });
-      // Acceso de depuración en desarrollo: window.__universe.runtime / .editor
+      setSession({ runtime, editor, host, issues: resolution.issues });
+      // Acceso de depuración en desarrollo: window.__universe.runtime / .editor / .host
       if (import.meta.env.DEV)
-        (window as unknown as Record<string, unknown>).__universe = { runtime, editor };
+        (window as unknown as Record<string, unknown>).__universe = { runtime, editor, host };
       setEditorState(editor.state);
       const unsubscribe = editor.subscribe(setEditorState);
       setStatus({ kind: "running", backend: renderer.backend });
       const { orphaned, migrated } = runtime.loadReport;
-      if (orphaned.length || migrated.length) {
-        setNotice(
-          [
-            migrated.length ? `${migrated.length} componentes migrados a la versión actual` : "",
-            orphaned.length
-              ? `${orphaned.length} componentes conservados sin usar (plugin ausente o versión desconocida)`
-              : "",
-          ]
-            .filter(Boolean)
-            .join(" · "),
-        );
-      }
+      const failed = host.plugins().filter((p) => p.status === "failed");
+      const pluginWarnings = resolution.issues.filter((i) => i.level === "warning");
+      const messages = [
+        migrated.length ? `${migrated.length} componentes migrados a la versión actual` : "",
+        orphaned.length
+          ? `${orphaned.length} componentes conservados sin usar (plugin ausente o versión desconocida)`
+          : "",
+        failed.length ? `Plugins que no se pudieron cargar: ${failed.map((p) => p.id).join(", ")}` : "",
+        pluginWarnings.length ? `Plugins no disponibles: ${pluginWarnings.map((i) => i.id).join(", ")}` : "",
+      ].filter(Boolean);
+      if (reloadNotice.current) messages.unshift(reloadNotice.current);
+      reloadNotice.current = null;
+      if (messages.length) setNotice(messages.join(" · "));
 
       const onResize = () => renderer.engine.resize();
       window.addEventListener("resize", onResize);
@@ -134,6 +175,7 @@ export default function GameScreen({ onExit }: Props) {
         unsubscribe();
         editor.dispose();
         keyboard.dispose();
+        host.dispose();
         runtime.dispose();
         renderer.dispose();
         runtimeRef.current = editorRef.current = null;
@@ -231,6 +273,22 @@ export default function GameScreen({ onExit }: Props) {
 
   const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store]);
 
+  /** Activa o quita un plugin del mundo: recarga el mundo con el estado actual y el nuevo lockfile. */
+  const togglePlugin = useCallback((id: string, enable: boolean) => {
+    const runtime = runtimeRef.current;
+    if (!runtime) return;
+    const current = runtime.save();
+    const plugins = { ...current.plugins };
+    const entry = PLUGIN_CATALOG.find((c) => c.manifest.id === id);
+    if (enable && entry) plugins[id] = entry.manifest.version;
+    else delete plugins[id];
+    unsavedAfterReload.current = true;
+    reloadNotice.current = enable
+      ? `Plugin ${id} activado en este mundo. Guarda para conservar el cambio.`
+      : `Plugin ${id} quitado. Sus datos se conservan; guarda para conservar el cambio.`;
+    setDoc({ ...current, plugins });
+  }, []);
+
   const exit = useCallback(() => {
     if (confirmDiscard()) onExit();
   }, [confirmDiscard, onExit]);
@@ -238,7 +296,7 @@ export default function GameScreen({ onExit }: Props) {
   // Atajos de teclado.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (isTypingTarget(e.target) || historyOpen) return;
+      if (isTypingTarget(e.target) || historyOpen || pluginsOpen) return;
       const editor = editorRef.current;
       const ctrl = e.ctrlKey || e.metaKey;
       if (e.code === "Tab") {
@@ -270,7 +328,7 @@ export default function GameScreen({ onExit }: Props) {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [save, exit, historyOpen]);
+  }, [save, exit, historyOpen, pluginsOpen]);
 
   // Avisar al cerrar la pestaña con cambios sin guardar.
   useEffect(() => {
@@ -342,6 +400,11 @@ export default function GameScreen({ onExit }: Props) {
             <button type="button" onClick={() => setHistoryOpen(true)}>
               Historial
             </button>
+            <button type="button" disabled={!running} onClick={() => setPluginsOpen(true)}>
+              Plugins
+              {session ? ` (${session.host.plugins().filter((p) => p.status === "active").length})` : ""}
+              {session?.host.plugins().some((p) => p.status !== "active") ? " !" : ""}
+            </button>
             <button type="button" disabled={!running} onClick={exportWorld}>
               Exportar
             </button>
@@ -383,7 +446,12 @@ export default function GameScreen({ onExit }: Props) {
         )}
 
         {mode === "edit" && running && session && editorState && (
-          <EditorPanel editor={session.editor} world={session.runtime.world} state={editorState} />
+          <EditorPanel
+            editor={session.editor}
+            world={session.runtime.world}
+            state={editorState}
+            host={session.host}
+          />
         )}
 
         <div className="hud-bottom">
@@ -399,6 +467,25 @@ export default function GameScreen({ onExit }: Props) {
           )}
         </div>
       </div>
+      {pluginsOpen && session && (
+        <PluginsDialog
+          host={session.host}
+          lock={session.runtime.meta.plugins}
+          issues={session.issues}
+          onToggle={(id, enable) => {
+            setPluginsOpen(false);
+            const canUndo = editorRef.current?.state.canUndo ?? false;
+            if (
+              !canUndo ||
+              window.confirm(
+                "Se recargará el mundo conservando los cambios actuales, pero el historial de deshacer empezará de cero. ¿Seguir?",
+              )
+            )
+              togglePlugin(id, enable);
+          }}
+          onClose={() => setPluginsOpen(false)}
+        />
+      )}
       {historyOpen && (
         <HistoryDialog
           load={loadRevisions}

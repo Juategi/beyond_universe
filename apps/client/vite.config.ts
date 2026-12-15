@@ -12,6 +12,6 @@ export default defineConfig({
     // El chunk del juego (~2,6 MB, ~630 kB gzip, casi todo Babylon) solo se descarga al entrar en PLAY;
     // el menú carga sin él. Reducirlo (imports .pure, un solo backend) está anotado como pendiente.
     // Los shaders de WebGL/WebGPU van en chunks propios que Babylon pide bajo demanda.
-    chunkSizeWarningLimit: 2800,
+    chunkSizeWarningLimit: 3000,
   },
 });

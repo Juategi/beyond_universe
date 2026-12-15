@@ -1,6 +1,6 @@
 # ADR 0003 — Plugins basados en datos, con capacidades y sandbox
 
-- Estado: aceptada (implementación en la Fase 3)
+- Estado: aceptada; implementada en la Fase 3 (detalles en [ADR 0007](0007-sandbox-de-plugins.md))
 - Fecha: 2026-12-15
 
 ## Decisión

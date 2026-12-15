@@ -1,0 +1,23 @@
+{
+  "name": "@universe/plugin-jump-pads",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Plataformas de salto colocables que lanzan a jugadores y objetos.",
+  "exports": {
+    "./plugin.json": "./plugin.json",
+    "./dist/index.js": "./dist/index.js",
+    "./dist/meta.json": "./dist/meta.json"
+  },
+  "scripts": {
+    "build": "universe-plugin build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@universe/plugin-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@universe/plugin-tools": "workspace:*"
+  }
+}

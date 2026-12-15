@@ -29,6 +29,10 @@ export interface PhysicsPort {
   addBody(entity: Entity, node: TransformNode, body: ComponentData<typeof PhysicsBody>): void;
   removeBody(entity: Entity): void;
   hasBody(entity: Entity): boolean;
+  /** Aplica un impulso (N·s) en el centro de masas de un cuerpo dinámico. `false` si no hay cuerpo dinámico. */
+  applyImpulse(entity: Entity, impulse: Vec3): boolean;
+  /** Suma un cambio de velocidad (m/s) a un cuerpo dinámico, sea cual sea su masa. `false` si no hay cuerpo dinámico. */
+  addVelocity(entity: Entity, deltaV: Vec3): boolean;
   createCharacter(entity: Entity, position: Vec3, shape: { height: number; radius: number }): CharacterHandle;
   getCharacter(entity: Entity): CharacterHandle | undefined;
   removeCharacter(entity: Entity): void;

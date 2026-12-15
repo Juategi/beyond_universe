@@ -10,23 +10,26 @@ apps/platform          → gobernanza (Fastify): cuentas, propuestas, votos, API
 apps/dedicated-server  → servidor de juego autohosteable (CLI + server.yaml). Lo operan los jugadores.
 
 packages/engine        → ECS, scheduler de paso fijo, formato de mundo, render Babylon, física Havok, personaje, cámara, entrada.
-packages/plugin-sdk    → capacidades y manifiesto de plugins; API de plugins en la Fase 3.
-packages/plugin-runtime→ decisión de permisos; sandbox en la Fase 3.
+packages/plugin-sdk    → API para autores de plugins: definePlugin, component, capacidades, manifiesto, tipos del núcleo.
+packages/plugin-runtime→ host de plugins (sandbox por worker, validación de comandos, presupuestos, lockfile).
+packages/plugin-tools  → CLI `universe-plugin build`: valida plugin.json, empaqueta y calcula la huella.
 packages/protocol      → versión de protocolo y esquema de server.yaml.
 packages/shared        → versión del universo, compatibilidad semver, esquemas comunes.
 packages/contrib       → reglas de rutas por categoría de propuesta; git/CI en la Fase 7.
 ```
 
 worlds/ → paquete @universe/worlds con los mundos semilla (genesis.world.json).
+plugins/jump-pads → plugin de ejemplo (plataformas de salto). Guía para autores: [PLUGINS.md](PLUGINS.md).
 
 Grafo de dependencias:
 
 ```
 client ─► engine ─► @babylonjs/core, havok, loaders, materials
-client ─► worlds
+client ─► plugin-runtime ─► engine, plugin-sdk, shared
+client ─► worlds, plugins/jump-pads (bundle + manifiesto)
+plugins/* ─► plugin-sdk (y plugin-tools para construir)
 platform ─► shared
 dedicated-server ─► protocol ─► shared
-plugin-runtime ─► plugin-sdk
 contrib (sin dependencias internas)
 ```
 
@@ -35,7 +38,7 @@ contrib (sin dependencias internas)
 ```
            ┌───────────────── Scheduler ─────────────────┐
 frame(dt): │ pre: LocalInputSystem (teclado + yaw cámara) │
-           │ fixed ×N (1/60 s): CharacterSystem → PhysicsSystem
+           │ fixed ×N (1/60 s): plugins:apply → CharacterSystem → PhysicsSystem → plugins:dispatch
            │ frame: FollowCamera → RenderBridge           │
            └──────────────────────────────────────────────┘
 World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babylon
@@ -149,3 +152,53 @@ Limitaciones conocidas:
 - Sin sombras ni postproceso: no son necesarios para demostrar la arquitectura.
 - De momento hay un único espacio de mundo local («genesis»): importar un mundo con otro id lo carga en ese espacio. El selector de mundos llega en la Fase 5.
 - Guardar en modo juego guarda también el estado de la simulación (p. ej. dónde quedó la caja dinámica). El indicador de cambios sin guardar solo cuenta las ediciones.
+
+### Fase 3 — Sistema de plugins ✅
+
+Funciona:
+
+- **SDK** (`@universe/plugin-sdk`): `definePlugin`, `component` (Zod), `defineSystem` con consultas por nombre, prefabs para el editor, `PluginContext` (mundo, física, entrada, log), `CapabilityError` y tipos de los componentes del núcleo.
+- **Sandbox**: un Web Worker por plugin en el cliente y `worker_threads` en Node para tests. El código es un bundle CommonJS con un `require` que solo resuelve el SDK y Zod. Se quitan del ámbito global la red, el almacenamiento y los workers.
+- **Host** (`PluginHost`):
+  - Carga en paralelo con huella de integridad.
+  - Componentes en el espacio de nombres del plugin, con esquemas JSON validados (subconjunto seguro).
+  - Instantánea por tick con solo las consultas declaradas y lote de comandos aplicado en el tick siguiente.
+  - Cada comando se valida contra capacidades, propiedad de la entidad, esquema, límite de entidades y rango.
+- **Vigilancia**: bucle infinito en `onTick` (1 s) u `onLoad` (3 s) → el plugin se detiene y el mundo sigue. Presupuesto por tick superado de forma continuada → aviso y luego desactivación. Errores continuados o mensajes no válidos → desactivación.
+- **Lockfile** en el campo `plugins` del mundo: versiones exactas, actualización a compatibles más nuevas con aviso. Lo que no se carga queda como huérfano.
+- **`universe-plugin build`**: rechaza imports de Node o de paquetes, valida el manifiesto y escribe `dist/meta.json` con la huella.
+- **Plugin `jump-pads`**: componente `jump-pads:JumpPad`, prefab «Plataforma de salto» y sistema que lanza a personajes y objetos dinámicos. No hay código suyo en el motor.
+- Motor:
+  - `Runtime.addVelocity` y `applyImpulse`; los personajes lanzados siguen en el aire mientras suben.
+  - `Editor.placePrefab` y `markUnsaved`.
+  - `world.write:own` cubre las entidades creadas por el plugin y las que llevan alguno de sus componentes.
+- Cliente:
+  - Catálogo de plugins oficiales y Genesis con una plataforma de salto.
+  - Prefabs de plugins en la paleta y formularios generados desde el esquema en el inspector, con «Añadir componente de plugin» y datos huérfanos visibles.
+  - Diálogo **Plugins** con estado, capacidades, consumo por tick, rechazos y registro, y activar o quitar plugins del mundo sin perder datos.
+- Tests (131 en total: 62 del motor y 37 del runtime de plugins):
+  - jump-pads de extremo a extremo (worker + motor headless).
+  - Capacidades denegadas, tanto en el SDK como con comandos falsificados enviados a mano.
+  - `world.write:own` frente a `world.write:any`.
+  - Bucle infinito en `onTick` y `onLoad`, presupuesto, errores, integridad, imports prohibidos y esquemas no admitidos.
+  - Tipos del SDK sincronizados con el motor y CLI de build.
+
+Verificación en el navegador integrado (`?renderer=null`):
+
+- jump-pads se carga en un Web Worker real y lanza al jugador hasta ~6 m, con ~0,005 ms por tick.
+- Colocar el prefab y editar la fuerza desde el formulario generado.
+- Quitar el plugin del mundo: los datos de las plataformas se conservan como huérfanos. Volver a activarlo: funcionan con los valores editados.
+
+Pendiente:
+
+- CSP para los workers de plugins y plugins de servidores de terceros (9).
+- Migraciones de componentes de plugins.
+- Capacidades `ui.panel` y `ui.hud` (4), `physics.query`, `storage.world`, `net.broadcast` y `players.read` (9). Se pueden declarar, pero aún no tienen API.
+- Plugins de la comunidad (7).
+
+Limitaciones conocidas:
+
+- El chunk del juego pesa ~2,9 MB (antes 2,6 MB; ahora incluye el host de plugins y el catálogo) y el worker de plugins, ~400 kB (casi todo Zod). El worker se descarga una vez y se reutiliza para cada plugin. El aviso de tamaño de Vite está en 3 MB.
+- Cambiar los plugins de un mundo lo recarga: se conservan los cambios, pero el historial de deshacer empieza de cero y el jugador vuelve al punto de aparición.
+
+Más detalles y límites del sandbox en [ADR 0007](adr/0007-sandbox-de-plugins.md).

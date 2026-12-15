@@ -133,6 +133,25 @@ export class HavokPhysics implements PhysicsPort {
     return this.#bodies.has(entity);
   }
 
+  applyImpulse(entity: Entity, impulse: Vec3): boolean {
+    const body = this.#dynamicBody(entity);
+    if (!body) return false;
+    body.applyImpulse(toV(impulse), body.getObjectCenterWorld());
+    return true;
+  }
+
+  addVelocity(entity: Entity, deltaV: Vec3): boolean {
+    const body = this.#dynamicBody(entity);
+    if (!body) return false;
+    body.setLinearVelocity(body.getLinearVelocity().addInPlace(toV(deltaV)));
+    return true;
+  }
+
+  #dynamicBody(entity: Entity) {
+    const body = this.#bodies.get(entity)?.body;
+    return body && body.getMotionType() === PhysicsMotionType.DYNAMIC ? body : undefined;
+  }
+
   createCharacter(
     entity: Entity,
     position: Vec3,
