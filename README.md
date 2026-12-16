@@ -7,7 +7,8 @@ Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los j
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)
 - Arquitectura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - Decisiones: [docs/adr/](docs/adr/)
-- Guía para agentes de IA: [AGENTS.md](AGENTS.md)
+- Qué es cada parte del proyecto y cómo trabajar en él: [AGENTS.md](AGENTS.md)
+- Progreso y fase actual: [PROGRESO.md](PROGRESO.md)
 - Escribir plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
 
 ## Requisitos
