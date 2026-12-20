@@ -1,41 +1,61 @@
-import { lazy, Suspense, useCallback, useState } from "react";
-import { WORLDS, type WorldEntry } from "./worlds";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { SettingsScreen } from "./menu/SettingsScreen";
+import { WorldsScreen } from "./menu/WorldsScreen";
+import { loadSettings, type Settings } from "./settings";
 
 // El motor (Babylon + Havok) se descarga solo al entrar en un mundo.
 const GameScreen = lazy(() => import("./game/GameScreen"));
 
-interface MenuItem {
-  id: "play" | "community" | "contribute" | "settings";
+export interface MenuItem {
+  id: string;
   label: string;
-  /** Fase en la que se completa. */
-  phase: number;
-  enabled: boolean;
   note: string;
+  /** Fase del plan en la que se implementa, si aún está pendiente. */
+  pendingPhase?: number;
+  onSelect?: () => void;
 }
 
-const MENU: MenuItem[] = [
-  {
-    id: "play",
-    label: "PLAY",
-    phase: 5,
-    enabled: true,
-    note: "modo libre o carrera · selector de mundos en fase 5",
-  },
-  { id: "community", label: "COMMUNITY", phase: 6, enabled: false, note: "pendiente · fase 6" },
-  { id: "contribute", label: "CONTRIBUTE", phase: 8, enabled: false, note: "pendiente · fase 8" },
-  { id: "settings", label: "SETTINGS", phase: 5, enabled: false, note: "pendiente · fase 5" },
-];
+type Screen =
+  | { kind: "menu" }
+  | { kind: "play" }
+  | { kind: "worlds" }
+  | { kind: "settings" }
+  | { kind: "game"; worldId: string };
 
-type Screen = { kind: "menu" } | { kind: "play-menu" } | { kind: "game"; world: WorldEntry };
+/** Ruta de migas que se muestra bajo el título. */
+const TRAIL: Record<Exclude<Screen["kind"], "game">, string[]> = {
+  menu: [],
+  play: ["PLAY"],
+  worlds: ["PLAY", "MUNDOS LOCALES"],
+  settings: ["SETTINGS"],
+};
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ kind: "menu" });
-  const toMenu = useCallback(() => setScreen({ kind: "menu" }), []);
+  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const go = useCallback((next: Screen) => setScreen(next), []);
+
+  // Escape vuelve atrás en los menús (dentro de un mundo lo gestiona la pantalla de juego).
+  useEffect(() => {
+    if (screen.kind === "menu" || screen.kind === "game") return;
+    const back: Screen = screen.kind === "worlds" ? { kind: "play" } : { kind: "menu" };
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+      if (e.code === "Escape" && !typing) setScreen(back);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [screen.kind]);
 
   if (screen.kind === "game") {
     return (
       <Suspense fallback={<div className="loading">Cargando el motor…</div>}>
-        <GameScreen key={screen.world.id} world={screen.world} onExit={toMenu} />
+        <GameScreen
+          key={screen.worldId}
+          worldId={screen.worldId}
+          settings={settings}
+          onExit={() => go({ kind: "worlds" })}
+        />
       </Suspense>
     );
   }
@@ -45,48 +65,84 @@ export function App() {
       <header>
         <h1>UNIVERSE</h1>
         <p className="tagline">Un universo que todavía se está construyendo.</p>
+        {TRAIL[screen.kind].length > 0 && (
+          <p className="trail" aria-label="Estás en">
+            {["UNIVERSE", ...TRAIL[screen.kind]].join(" / ")}
+          </p>
+        )}
       </header>
-      {screen.kind === "play-menu" ? (
-        <PlayMenu onPick={(world) => setScreen({ kind: "game", world })} onBack={toMenu} />
-      ) : (
-        <nav className="menu" aria-label="Menú principal">
-          {MENU.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              disabled={!item.enabled}
-              title={item.enabled ? undefined : `Pendiente: se implementa en la Fase ${item.phase}`}
-              onClick={item.id === "play" ? () => setScreen({ kind: "play-menu" }) : undefined}
-            >
-              {item.label}
-              <span className="note">{item.note}</span>
-            </button>
-          ))}
-        </nav>
-      )}
-      <footer className="status">Fase 4 · Game Modes</footer>
+      <main className="menu-body">
+        {screen.kind === "menu" && (
+          <MainMenu onPlay={() => go({ kind: "play" })} onSettings={() => go({ kind: "settings" })} />
+        )}
+        {screen.kind === "play" && (
+          <PlayMenu onLocal={() => go({ kind: "worlds" })} onBack={() => go({ kind: "menu" })} />
+        )}
+        {screen.kind === "worlds" && (
+          <WorldsScreen
+            onPlay={(worldId) => go({ kind: "game", worldId })}
+            onBack={() => go({ kind: "play" })}
+          />
+        )}
+        {screen.kind === "settings" && (
+          <SettingsScreen settings={settings} onChange={setSettings} onBack={() => go({ kind: "menu" })} />
+        )}
+      </main>
+      <footer className="status">
+        Fase 5 · Shell de interfaz · lo marcado como «pendiente» aún no existe
+      </footer>
     </div>
   );
 }
 
-/** PLAY: elegir modo libre o carrera. Mundos locales, servidores y exploración llegan en las fases 5 y 9. */
-export function PlayMenu({ onPick, onBack }: { onPick: (world: WorldEntry) => void; onBack: () => void }) {
+/** Lista de opciones de menú. Las pendientes se ven desactivadas y dicen en qué fase llegan. */
+export function MenuList({ label, items }: { label: string; items: MenuItem[] }) {
   return (
-    <nav className="menu" aria-label="Jugar">
-      {WORLDS.map((world) => (
-        <button key={world.id} type="button" onClick={() => onPick(world)} title={world.description}>
-          {world.label}
-          <span className="note">{world.mode}</span>
-        </button>
-      ))}
-      <button type="button" disabled title="Pendiente: se implementa en la Fase 9">
-        SERVIDOR
-        <span className="note">pendiente · fase 9</span>
-      </button>
-      <button type="button" className="back" onClick={onBack}>
-        VOLVER
-        <span className="note">menú principal</span>
-      </button>
+    <nav className="menu" aria-label={label}>
+      {items.map((item) => {
+        const pending = item.pendingPhase !== undefined;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={item.id === "back" ? "back" : undefined}
+            disabled={pending}
+            title={pending ? `Pendiente: se implementa en la Fase ${item.pendingPhase}` : undefined}
+            onClick={item.onSelect}
+          >
+            {item.label}
+            <span className="note">{pending ? `pendiente · fase ${item.pendingPhase}` : item.note}</span>
+          </button>
+        );
+      })}
     </nav>
+  );
+}
+
+export function MainMenu({ onPlay, onSettings }: { onPlay: () => void; onSettings: () => void }) {
+  return (
+    <MenuList
+      label="Menú principal"
+      items={[
+        { id: "play", label: "PLAY", note: "mundos locales y servidores", onSelect: onPlay },
+        { id: "community", label: "COMMUNITY", note: "propuestas y votaciones", pendingPhase: 6 },
+        { id: "contribute", label: "CONTRIBUTE", note: "contribuir con agentes", pendingPhase: 8 },
+        { id: "settings", label: "SETTINGS", note: "gráficos, cámara y controles", onSelect: onSettings },
+      ]}
+    />
+  );
+}
+
+export function PlayMenu({ onLocal, onBack }: { onLocal: () => void; onBack: () => void }) {
+  return (
+    <MenuList
+      label="Jugar"
+      items={[
+        { id: "local", label: "MUNDOS LOCALES", note: "crear, editar y jugar", onSelect: onLocal },
+        { id: "connect", label: "CONECTAR A SERVIDOR", note: "por dirección", pendingPhase: 9 },
+        { id: "browse", label: "EXPLORAR SERVIDORES", note: "servidores públicos", pendingPhase: 9 },
+        { id: "back", label: "VOLVER", note: "menú principal · Esc", onSelect: onBack },
+      ]}
+    />
   );
 }

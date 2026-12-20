@@ -158,5 +158,5 @@ Separa la lógica pura (geometría, reglas) en funciones y pruébala sin sandbox
 - El campo `plugins` del mundo es su lockfile, con versiones exactas. En EDITAR → **Plugins** se activa o se quita un plugin del mundo. Quitarlo no borra sus datos: se conservan como huérfanos y vuelven a funcionar al activarlo.
 - Los prefabs del plugin aparecen en la paleta del editor y sus componentes, en el inspector (también se pueden añadir a cualquier objeto).
 - El diálogo **Plugins** muestra el estado (activo, aviso, desactivado, detenido o no se pudo cargar), las capacidades, el consumo por tick, los comandos rechazados y el registro.
-- PLAY ofrece **modo libre** (Genesis) y **carrera** (Circuito, con `checkpoint-race`).
+- En PLAY → **MUNDOS LOCALES** están Genesis (modo libre) y Circuito (carrera con `checkpoint-race`), y se pueden crear mundos nuevos a partir de ellos.
 - De momento el cliente solo incluye los plugins oficiales del repositorio (`apps/client/src/game/plugins.ts`). Los plugins de la comunidad llegan con el flujo de propuestas (Fase 7) y los de servidores de terceros, con el multijugador (Fase 9).

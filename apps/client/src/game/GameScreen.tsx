@@ -25,16 +25,20 @@ import { HistoryDialog } from "./HistoryDialog";
 import { createBrowserSandbox, PLUGIN_CATALOG } from "./plugins";
 import { PluginsDialog } from "./PluginsDialog";
 import { MatchOverlay, PluginHud, type SimClock } from "./PluginUi";
-import type { WorldEntry } from "../worlds";
+import type { Settings } from "../settings";
 import { getLocalStore } from "./store";
 
 interface Props {
-  world: WorldEntry;
+  worldId: string;
+  /** Ajustes del jugador (no cambian mientras se está dentro del mundo). */
+  settings: Settings;
   onExit: () => void;
 }
 
 type Status =
-  { kind: "loading" } | { kind: "running"; backend: RendererBackend } | { kind: "error"; message: string };
+  | { kind: "loading" }
+  | { kind: "running"; backend: RendererBackend }
+  | { kind: "error"; message: string; hint?: string };
 
 // Mensajes de validación en español (zod se comparte con el motor: misma instancia).
 z.config(z.locales.es());
@@ -46,9 +50,9 @@ let havokPromise: Promise<HavokModule> | null = null;
 const getHavok = () => (havokPromise ??= loadHavok({ locateFile: () => havokWasmUrl }));
 
 /** Pantalla de juego: ejecuta un mundo, permite editarlo y guardarlo en local. */
-export default function GameScreen({ world, onExit }: Props) {
-  const WORLD_ID = world.id;
-  const { store, persistent } = useMemo(() => getLocalStore(), []);
+export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Props) {
+  const { store, library, persistent } = useMemo(() => getLocalStore(), []);
+  const settingsRef = useRef(settings);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const runtimeRef = useRef<Runtime | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -83,20 +87,34 @@ export default function GameScreen({ world, onExit }: Props) {
     modeRef.current = mode;
   }, [mode]);
 
-  const seed = useCallback(() => parseWorldDocument(world.seed), [world]);
+  /** El mundo salió de una plantilla y se puede volver a su versión original. */
+  const [canReset, setCanReset] = useState(false);
 
-  // 1. Cargar la última revisión guardada (o la semilla).
+  // 1. Cargar la última revisión guardada (o la versión original si nunca se ha guardado).
   useEffect(() => {
-    store.load(WORLD_ID).then(
-      (saved) => setDoc(saved ?? seed()),
-      (err: unknown) => {
-        setNotice(
-          `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga la versión original.`,
-        );
-        setDoc(seed());
-      },
-    );
-  }, [store, seed, WORLD_ID]);
+    let cancelled = false;
+    void library.original(WORLD_ID).then((o) => !cancelled && setCanReset(o !== null));
+    library
+      .document(WORLD_ID)
+      .catch(async (err: unknown) => {
+        const original = await library.original(WORLD_ID);
+        if (!original) throw err;
+        if (!cancelled)
+          setNotice(
+            `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga la versión original.`,
+          );
+        return original;
+      })
+      .then(
+        (loaded) => !cancelled && setDoc(loaded),
+        (err: unknown) =>
+          !cancelled &&
+          setStatus({ kind: "error", message: `no se pudo abrir el mundo (${(err as Error).message})` }),
+      );
+    return () => {
+      cancelled = true;
+    };
+  }, [library, WORLD_ID]);
 
   // 2. Crear motor, mundo y editor para el documento actual.
   useEffect(() => {
@@ -118,8 +136,13 @@ export default function GameScreen({ world, onExit }: Props) {
         onChange: () => setPluginsVersion((v) => v + 1),
         ...(doc.gameMode !== "free" ? { gameMode: { id: doc.gameMode, rules: doc.rules } } : {}),
       });
+      const prefs = settingsRef.current;
       const [renderer, havok] = await Promise.all([
-        NULL_RENDERER ? Promise.resolve(createHeadlessRenderer()) : createRenderer(canvas),
+        NULL_RENDERER
+          ? Promise.resolve(createHeadlessRenderer())
+          : createRenderer(canvas, { preferWebGPU: prefs.renderer === "auto" }).catch((err: unknown) => {
+              throw Object.assign(err instanceof Error ? err : new Error(String(err)), { gpu: true });
+            }),
         getHavok(),
         host.load(toLoad),
       ]);
@@ -127,6 +150,9 @@ export default function GameScreen({ world, onExit }: Props) {
         host.dispose();
         return renderer.dispose();
       }
+      // Resolución de dibujo: menos píxeles que la pantalla para ganar velocidad.
+      if (prefs.resolution !== 1)
+        renderer.engine.setHardwareScalingLevel(renderer.engine.getHardwareScalingLevel() / prefs.resolution);
       const registry = createCoreRegistry();
       host.registerComponents(registry);
       const keyboard = new KeyboardInput(window);
@@ -139,6 +165,7 @@ export default function GameScreen({ world, onExit }: Props) {
         registry,
       });
       host.attach(runtime);
+      runtime.camera.setControls({ sensitivity: prefs.cameraSensitivity, invertY: prefs.invertY });
       const editor = new Editor(runtime, { canvas });
       if (unsavedAfterReload.current) {
         unsavedAfterReload.current = false;
@@ -194,7 +221,15 @@ export default function GameScreen({ world, onExit }: Props) {
         setSession(null);
       };
     })().catch((err: unknown) => {
-      if (!cancelled) setStatus({ kind: "error", message: err instanceof Error ? err.message : String(err) });
+      if (cancelled) return;
+      const gpu = typeof err === "object" && err !== null && "gpu" in err;
+      setStatus({
+        kind: "error",
+        message: err instanceof Error ? err.message : String(err),
+        ...(gpu
+          ? { hint: "Este navegador necesita WebGPU o WebGL2 (puedes elegir WebGL2 en SETTINGS)." }
+          : {}),
+      });
     });
 
     return () => {
@@ -250,17 +285,17 @@ export default function GameScreen({ world, onExit }: Props) {
       if (!confirmDiscard()) return;
       try {
         const imported = parseWorldDocument(JSON.parse(await file.text()));
-        if (imported.id !== WORLD_ID) {
-          setNotice(`Importado «${imported.name}». Hasta la Fase 5 se carga en el espacio de ${world.mode}.`);
-        }
         const next = { ...imported, id: WORLD_ID };
         await store.save(next, `importado de ${file.name}`.slice(0, 80));
+        reloadNotice.current =
+          `Importado «${imported.name}» como nueva revisión de este mundo (las anteriores siguen en el historial). ` +
+          "Para añadirlo como mundo aparte, usa «Importar .world» en MUNDOS LOCALES.";
         setDoc(next);
       } catch (err) {
         setNotice(`No se pudo importar: ${(err as Error).message}`);
       }
     },
-    [store, confirmDiscard, WORLD_ID, world],
+    [store, confirmDiscard, WORLD_ID],
   );
 
   const loadRevision = useCallback(
@@ -276,16 +311,21 @@ export default function GameScreen({ world, onExit }: Props) {
     [store, confirmDiscard, WORLD_ID],
   );
 
-  const resetWorld = useCallback(() => {
+  const resetWorld = useCallback(async () => {
+    const name = runtimeRef.current?.meta.name;
     if (
       !window.confirm(
-        `¿Volver a ${world.mode} original? Las revisiones guardadas se conservan en el historial.`,
+        `¿Volver a la versión original de ${name ?? "este mundo"}? Las revisiones guardadas se conservan en el historial.`,
       )
     )
       return;
-    setDoc(seed());
-    setNotice("Versión original cargada. Guarda para crear una revisión con ella.");
-  }, [seed, world]);
+    const original = await library.original(WORLD_ID, name);
+    if (!original) return;
+    // Queda como no guardado: «Restablecer» no crea una revisión hasta que el jugador guarda.
+    unsavedAfterReload.current = true;
+    reloadNotice.current = "Versión original cargada. Guarda para crear una revisión con ella.";
+    setDoc(original);
+  }, [library, WORLD_ID]);
 
   const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store, WORLD_ID]);
 
@@ -493,7 +533,16 @@ export default function GameScreen({ world, onExit }: Props) {
             <button type="button" onClick={() => fileRef.current?.click()}>
               Importar
             </button>
-            <button type="button" onClick={resetWorld}>
+            <button
+              type="button"
+              disabled={!running || !canReset}
+              title={
+                canReset
+                  ? "Volver a la versión original de la plantilla"
+                  : "Este mundo se importó: no tiene versión original. Usa el historial para volver atrás."
+              }
+              onClick={() => void resetWorld()}
+            >
               Restablecer
             </button>
           </div>
@@ -522,8 +571,12 @@ export default function GameScreen({ world, onExit }: Props) {
         {status.kind === "error" && (
           <p className="hud-center error" role="alert">
             No se pudo iniciar el mundo: {status.message}
-            <br />
-            Este navegador necesita WebGPU o WebGL2.
+            {status.hint && (
+              <>
+                <br />
+                {status.hint}
+              </>
+            )}
           </p>
         )}
 
@@ -558,7 +611,7 @@ export default function GameScreen({ world, onExit }: Props) {
               ? "WASD / flechas · mover   Espacio · saltar   Shift · correr   arrastrar · cámara   Tab · editar"
               : "Edición: la simulación está en pausa · Tab · jugar"}
           </span>
-          {running && (
+          {running && settings.showStats && (
             <span>
               {status.backend} · {stats.fps} fps · tick {stats.ticks}
             </span>

@@ -53,6 +53,7 @@ World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babyl
 - **Entrada**: `PlayerInput` contiene acciones abstractas (`move`, `jump`, `sprint`, `yaw`), no teclas. Es lo que viajará al servidor en multijugador. El teclado usa `KeyboardEvent.code`, así que funciona igual con cualquier distribución de teclado.
 - **Assets**: glTF y GLB con `@babylonjs/loaders`. Solo se admiten rutas relativas a la carpeta de assets o URIs `data:` (`isAllowedAssetUrl`), así que un mundo no puede hacer peticiones a dominios arbitrarios.
 - **Node**: `@universe/engine/node` exporta `loadHavokForNode()` y `FileBackend` para tests, CI y el servidor dedicado.
+- **Entrada ligera**: `@universe/engine/storage` exporta `WorldStore`, los backends y `parseWorldDocument` sin Babylon ni Havok. La usa el menú del cliente.
 - **Migraciones**: `defineComponent(..., { version, migrations: { [n]: v_n → v_n+1 } })`. Al cargar, los datos antiguos se migran en memoria; si falta un paso o la versión es más nueva, el componente queda huérfano. El formato del documento tiene su propia cadena (`upgradeWorldDocument`), y un documento de formato más nuevo se rechaza con un mensaje claro.
 - **Almacén de mundos** (`WorldStore`): revisiones inmutables (cada guardado crea una nueva y se conservan las 20 últimas) sobre un backend clave-valor: `MemoryBackend`, `IndexedDBBackend` (navegador) y `FileBackend` (Node, escritura atómica). El servidor dedicado añadirá SQLite en la Fase 9.
 - **Editor** (`Editor`): seleccionar, colocar (cubo, esfera, cilindro, cápsula, punto de aparición), mover, rotar y escalar con gizmos, duplicar, borrar y editar componentes. Todo con deshacer/rehacer (`EditHistory`, instantáneas por entidad) y control de cambios sin guardar. El editor solo modifica el ECS: el render y la física se reconstruyen solos (reemplazar `Transform` o `PhysicsBody` rehace el cuerpo físico).
@@ -152,7 +153,7 @@ Limitaciones conocidas:
 - El chunk del juego pesa ~2,6 MB (~630 kB gzip), casi todo Babylon, más el WASM de Havok (~2 MB, ~670 kB gzip). Solo se descargan al pulsar PLAY; el menú no los carga. Queda pendiente reducirlo con imports `.pure` de Babylon 9 o con un único backend de render.
 - Tras un salto, el personaje queda apoyado hasta 7 cm más abajo que en reposo, dentro del margen de contacto del controlador de Havok. Es invisible a simple vista.
 - Sin sombras ni postproceso: no son necesarios para demostrar la arquitectura.
-- De momento hay un único espacio de mundo local («genesis»): importar un mundo con otro id lo carga en ese espacio. El selector de mundos llega en la Fase 5.
+- ~~De momento hay un único espacio de mundo local («genesis»).~~ Resuelto en la Fase 5 con la biblioteca de mundos.
 - Guardar en modo juego guarda también el estado de la simulación (p. ej. dónde quedó la caja dinámica). El indicador de cambios sin guardar solo cuenta las ediciones.
 
 ### Fase 3 — Sistema de plugins ✅
@@ -257,6 +258,43 @@ Pendiente:
 
 - Pantallas con entrada de texto y posiciones de UI a elección del plugin.
 - Partidas multijugador reales (9).
-- Selector de mundos y SETTINGS (5).
+- ~~Selector de mundos y SETTINGS (5).~~ Hecho en la Fase 5.
 
 Más detalles en [ADR 0008](adr/0008-game-modes-y-ui-declarativa.md).
+
+### Fase 5 — Shell de interfaz ✅
+
+Funciona:
+
+- **Menú principal** con PLAY y SETTINGS activos. COMMUNITY (Fase 6) y CONTRIBUTE (Fase 8) están desactivados, con su fase y una cinta de obra.
+- **Navegación**: ruta de migas bajo el título, y Escape vuelve atrás en los menús.
+- **PLAY** tiene tres opciones: **MUNDOS LOCALES**, y **CONECTAR A SERVIDOR** y **EXPLORAR SERVIDORES**, estas dos marcadas como pendientes (Fase 9).
+- **Mundos locales** (`WorldLibrary`, [ADR 0010](adr/0010-biblioteca-de-mundos-locales.md)):
+  - La lista une los mundos guardados con los mundos semilla aún sin guardar.
+  - Crear desde una plantilla, renombrar, duplicar, exportar e importar `.world` (siempre como mundo nuevo).
+  - Papelera con restaurar y «Eliminar para siempre» con confirmación.
+  - Cada cambio crea una revisión; ninguno sobrescribe.
+  - Al salir de un mundo se vuelve a la lista.
+  - Un mundo importado no tiene versión original: «Restablecer» queda desactivado.
+- **SETTINGS** (`localStorage`, validado con Zod; un valor dañado vuelve al de serie sin perder el resto):
+  - Gráficos: renderizado automático (WebGPU o WebGL2) o WebGL2 forzado, resolución al 100, 75 o 50 % y mostrar u ocultar FPS.
+  - Cámara: sensibilidad (`FollowCamera.setControls`) e invertir el eje vertical.
+  - Lista de controles.
+  - Cambiar las teclas y el audio quedan marcados como pendientes.
+- **Motor**: entrada `@universe/engine/storage` (sin Babylon) y `FollowCamera.setControls`.
+- **Repositorio**: `.gitattributes` fija los finales de línea en LF. Sin él, Git en Windows los convertía a CRLF y `pnpm check` fallaba en Prettier.
+- **Tests**: 185 unitarios (69 del motor y 26 del cliente: biblioteca, ajustes y menús) y 8 e2e con Playwright (`pnpm e2e`):
+  - Recorren todo el menú y comprueban lo pendiente.
+  - Crear, renombrar, duplicar, papelera, restaurar y eliminar, sobreviviendo a recargar.
+  - Importar archivos válidos y no válidos.
+  - Jugar, guardar y volver a la lista.
+  - Restablecer.
+  - Los ajustes se guardan y se aplican.
+
+Verificación en el navegador integrado (`?renderer=null`): crear, jugar, guardar, papelera, restaurar y SETTINGS, sin errores en consola.
+
+Pendiente:
+
+- Conectar a un servidor y explorar servidores (9).
+- Reasignar teclas y audio.
+- Los e2e no forman parte de `pnpm check`: necesitan Chromium (`pnpm --filter @universe/client e2e:install`). La CI los ejecutará en la Fase 7.

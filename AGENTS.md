@@ -26,7 +26,7 @@ Documentos de referencia:
 | [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–10 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | La arquitectura vigente y qué funciona en cada fase         |
 | [docs/PLUGINS.md](docs/PLUGINS.md)           | Guía para escribir plugins y Game Modes                     |
-| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0009)                        |
+| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0010)                        |
 | [PROGRESO.md](PROGRESO.md)                   | Fase actual, lo hecho, lo pendiente y los límites conocidos |
 
 ## 2. Quién opera qué
@@ -101,7 +101,7 @@ El núcleo del juego. No sabe nada de plugins concretos ni de mecánicas: solo e
   - Metadatos, `settings` (gravedad, cielo, luces, `killZ`), `gameMode`, `rules` y `plugins`. Este último es el lockfile del mundo, con versiones exactas.
   - Entidades con `{ v, data }` por componente.
   - Al cargar se migra lo que se puede y lo demás queda como huérfano. Los errores se explican en español.
-- **Persistencia** (`src/storage/`): `WorldStore` guarda cada versión como **revisión inmutable** (se conservan 20) sobre un backend clave-valor: memoria, IndexedDB (navegador) o archivos con escritura atómica (Node y escritorio; `@universe/engine/node`).
+- **Persistencia** (`src/storage/`): `WorldStore` guarda cada versión como **revisión inmutable** (se conservan 20) sobre un backend clave-valor: memoria, IndexedDB (navegador) o archivos con escritura atómica (Node y escritorio; `@universe/engine/node`). La entrada `@universe/engine/storage` exporta el almacén y `parseWorldDocument` sin Babylon, para el menú del cliente; un test impide que arrastre Babylon.
 - **Render** (`src/babylon/`): `RenderBridge` crea y actualiza mallas de Babylon a partir de los componentes. Los modelos glTF solo se admiten con rutas relativas o URIs `data:` (`isAllowedAssetUrl`).
 - **Física** (`src/physics/`): Havok detrás de la interfaz `PhysicsPort`.
   - El paso lo da el scheduler, no `scene.render()`, para que cliente y servidor simulen igual.
@@ -109,7 +109,7 @@ El núcleo del juego. No sabe nada de plugins concretos ni de mecánicas: solo e
 - **Sistemas** (`src/systems/`):
   - `CharacterSystem`: personaje con `PhysicsCharacterController` (caminar, correr, saltar, control en el aire, vuelta al punto de aparición por debajo de `killZ`).
   - `PhysicsSystem`.
-  - `FollowCamera`: tercera persona en juego, cámara libre en edición.
+  - `FollowCamera`: tercera persona en juego, cámara libre en edición. `setControls` aplica la sensibilidad y la inversión del eje vertical elegidas en SETTINGS.
   - `LocalInputSystem`.
 - **Entrada** (`src/input/`): acciones abstractas (`move`, `jump`, `sprint`, `yaw`) en el recurso `PlayerInputs`, nunca teclas. Es lo que viajará al servidor en multijugador.
 - **Runtime** (`src/runtime.ts`): une todo lo anterior. `createRuntime({ renderer, havok, world, registry? })`, `spawnPlayer`, `setMode("play" | "edit")`, `step(n)` (tests y servidor), `start()` (bucle del navegador) y `save()`.
@@ -192,8 +192,13 @@ Carrera por anillos de control.
 
 Vite + React. El motor se descarga solo al entrar en un mundo.
 
-- **Menú principal**: PLAY (activo); COMMUNITY, CONTRIBUTE y SETTINGS, desactivados y marcados como pendientes.
-- **PLAY** ofrece MODO LIBRE (Genesis) y CARRERA (Circuito); SERVIDOR está pendiente. Cada mundo se guarda en su propio espacio local (`src/worlds.ts`).
+- **Menú principal** (`src/App.tsx`): PLAY y SETTINGS activos; COMMUNITY (Fase 6) y CONTRIBUTE (Fase 8) desactivados y marcados como pendientes. Escape vuelve atrás en los menús.
+- **PLAY**: MUNDOS LOCALES; CONECTAR A SERVIDOR y EXPLORAR SERVIDORES están pendientes (Fase 9).
+- **Mundos locales** (`src/menu/WorldsScreen.tsx`, `src/library/`, ADR 0010):
+  - `WorldLibrary` une los mundos guardados con los mundos semilla (`src/library/templates.ts`) que aún no se han guardado.
+  - Crear desde una plantilla, renombrar, duplicar, exportar, importar (siempre como mundo nuevo) y papelera. Cada cambio es una revisión nueva.
+  - Solo se borra para siempre desde la papelera y con confirmación.
+- **SETTINGS** (`src/settings.ts`, `src/menu/SettingsScreen.tsx`): renderizado, resolución, FPS, sensibilidad e inversión de la cámara. Se guardan en `localStorage` validados con Zod y se aplican al entrar en un mundo. Reasignar teclas y el audio están pendientes.
 - **Pantalla de juego** (`src/game/GameScreen.tsx`):
   - Tab alterna entre JUGAR y EDITAR.
   - Guardar (Ctrl+S) crea revisiones en IndexedDB.
@@ -285,6 +290,7 @@ Requisitos: Node.js ≥ 22.12, pnpm 10 (lo fija `packageManager`; con corepack: 
 pnpm install
 pnpm dev                                # cliente :5173, plataforma :3000, servidor dedicado :7777
 pnpm check                              # lint + formato + typecheck + tests + build (lo que ejecuta la CI)
+pnpm e2e                                # tests e2e de la interfaz (Playwright; una vez: pnpm --filter @universe/client e2e:install)
 pnpm --filter @universe/<paquete> test  # tests de un paquete
 pnpm --filter @universe/<paquete> build
 pnpm db:up                              # PostgreSQL de la plataforma
@@ -320,7 +326,9 @@ pnpm db:up                              # PostgreSQL de la plataforma
 - La interfaz se describe con `ui.*` (`ctx.ui.setHud` / `setScreen`), nunca con HTML.
 - Separa la lógica de partida en funciones puras con tests, y prueba el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.
 
-**Un mundo semilla**: añádelo a `worlds/` y, si debe aparecer en PLAY, a `apps/client/src/worlds.ts` (el selector de mundos llega en la Fase 5).
+**Un mundo semilla**: añádelo a `worlds/` y, para que aparezca en MUNDOS LOCALES y como plantilla, a `apps/client/src/library/templates.ts`.
+
+**En la interfaz del cliente**: los cambios de menú llevan su test e2e en `apps/client/e2e/*.e2e.ts` (Playwright, con `?renderer=null`). Busca los elementos por rol y nombre accesible, no por clases CSS.
 
 ## 10. Convenciones
 

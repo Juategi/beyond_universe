@@ -2,34 +2,36 @@
 
 Estado del desarrollo de Universe: en qué fase estamos, qué se ha hecho en cada una, cómo se ha verificado y qué queda pendiente. La descripción de cada parte del proyecto está en [AGENTS.md](AGENTS.md), y el plan completo en [docs/PLAN.md](docs/PLAN.md).
 
-Última actualización: 16 de diciembre de 2026.
+Última actualización: 20 de diciembre de 2026.
 
 ## Resumen
 
-- **Fase actual: terminada la Fase 4 (Game Modes). La siguiente es la Fase 5 (shell de interfaz: menú completo y selector de mundos).**
-- 5 de las 11 fases del plan (0–10) están completas.
-- `pnpm check` (lint, formato, typecheck, tests y build) pasa entero: **156 tests** en 12 paquetes.
-- Rama `main`, 5 commits, sin publicar en ningún remoto.
+- **Fase actual: terminada la Fase 5 (shell de interfaz). La siguiente es la Fase 6 (plataforma: cuentas Steam, propuestas y votación).**
+- 6 de las 11 fases del plan (0–10) están completas.
+- `pnpm check` (lint, formato, typecheck, tests y build) pasa entero: **185 tests** en 12 paquetes. Además, **8 tests e2e** con Playwright (`pnpm e2e`).
+- Remoto en GitHub (`Juategi/beyond_universe`). La Fase 5 está en la rama `fase-5/shell-interfaz`.
 - Hoy se puede:
-  - Entrar desde PLAY en modo libre (Genesis) o en una carrera (Circuito).
+  - Gestionar mundos locales desde PLAY → MUNDOS LOCALES: crear desde una plantilla, renombrar, duplicar, importar, exportar y papelera.
+  - Jugar en modo libre (Genesis) o en una carrera (Circuito), y en cualquier mundo creado a partir de ellos.
   - Moverse con física real y editar el mundo con deshacer y rehacer.
   - Guardar revisiones en el navegador.
   - Usar plugins aislados en workers (plataformas de salto).
   - Jugar una carrera con cuenta atrás, cronómetro y pantalla de victoria.
+  - Ajustar gráficos y cámara en SETTINGS.
 
-| Fase | Nombre                                     | Estado               | Commit    |
-| ---- | ------------------------------------------ | -------------------- | --------- |
-| 0    | Andamiaje del monorepo                     | ✅ Completada        | `d3a0d7e` |
-| 1    | Núcleo del motor                           | ✅ Completada        | `d3a0d7e` |
-| 2    | Mundos editables y persistencia local      | ✅ Completada        | `5aec16e` |
-| 3    | Sistema de plugins                         | ✅ Completada        | `840e6b0` |
-| 4    | Game Modes                                 | ✅ Completada        | `3f20dc8` |
-| 5    | Shell de interfaz                          | ⏭️ Siguiente         | —         |
-| 6    | Plataforma: cuentas, propuestas y votación | Pendiente            | —         |
-| 7    | Flujo Git, CI y releases                   | Pendiente            | —         |
-| 8    | API para agentes                           | Pendiente            | —         |
-| 9    | Servidor dedicado autohosteable            | Pendiente (solo CLI) | —         |
-| 10   | Escritorio (Electron + Steam)              | Pendiente            | —         |
+| Fase | Nombre                                     | Estado               | Commit                       |
+| ---- | ------------------------------------------ | -------------------- | ---------------------------- |
+| 0    | Andamiaje del monorepo                     | ✅ Completada        | `d3a0d7e`                    |
+| 1    | Núcleo del motor                           | ✅ Completada        | `d3a0d7e`                    |
+| 2    | Mundos editables y persistencia local      | ✅ Completada        | `5aec16e`                    |
+| 3    | Sistema de plugins                         | ✅ Completada        | `840e6b0`                    |
+| 4    | Game Modes                                 | ✅ Completada        | `3f20dc8`                    |
+| 5    | Shell de interfaz                          | ✅ Completada        | rama `fase-5/shell-interfaz` |
+| 6    | Plataforma: cuentas, propuestas y votación | ⏭️ Siguiente         | —                            |
+| 7    | Flujo Git, CI y releases                   | Pendiente            | —                            |
+| 8    | API para agentes                           | Pendiente            | —                            |
+| 9    | Servidor dedicado autohosteable            | Pendiente (solo CLI) | —                            |
+| 10   | Escritorio (Electron + Steam)              | Pendiente            | —                            |
 
 Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo con Steam** (ADR 0009).
 
@@ -46,6 +48,7 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 | Un worker por plugin, ticks asíncronos con un tick de latencia, validación de cada comando en el host | ADR 0007           |
 | Game Modes como plugins con ciclo de partida; UI declarativa sin HTML del plugin                      | ADR 0008           |
 | Cuentas solo con Steam (SteamID64); agentes sin cuenta propia; sin login de desarrollo                | ADR 0009           |
+| Biblioteca de mundos locales sobre `WorldStore`; borrar exige papelera y confirmación                 | ADR 0010           |
 
 ## Detalle por fase
 
@@ -142,32 +145,61 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
   - `admins` y `whitelist` usan SteamID64.
   - `auth: none` no se permite en servidores públicos ni con admins o whitelist.
 
+### Fase 5 — Shell de interfaz ✅ (rama `fase-5/shell-interfaz`)
+
+- **Menú principal**:
+  - PLAY y SETTINGS activos.
+  - COMMUNITY (Fase 6) y CONTRIBUTE (Fase 8) desactivados, con su fase y una cinta de obra.
+  - Ruta de migas bajo el título; Escape vuelve atrás.
+- **PLAY**: MUNDOS LOCALES; CONECTAR A SERVIDOR y EXPLORAR SERVIDORES pendientes (Fase 9).
+- **Mundos locales** (`WorldLibrary`, ADR 0010):
+  - La lista une los mundos guardados con los mundos semilla todavía sin guardar. Los espacios `genesis` y `circuito` de antes siguen ahí, sin migración.
+  - Crear desde una plantilla (id único sacado del nombre), renombrar, duplicar, exportar e importar `.world` (siempre como mundo nuevo). Cada cambio crea una revisión nueva.
+  - Papelera: oculta sin borrar; se puede restaurar o exportar. «Eliminar para siempre» solo desde la papelera y con confirmación.
+  - Al salir de un mundo se vuelve a la lista.
+  - «Restablecer» vuelve a la plantilla de origen; en un mundo importado queda desactivado.
+- **SETTINGS** (en `localStorage`, validados con Zod):
+  - Renderizado (automático o WebGL2), resolución (100, 75 o 50 %) y mostrar u ocultar FPS.
+  - Sensibilidad e inversión del eje vertical de la cámara.
+  - Lista de controles.
+  - Reasignar teclas y audio: pendientes.
+- **Motor**:
+  - Entrada `@universe/engine/storage` sin Babylon: el menú lista mundos sin descargar el motor (un test lo garantiza).
+  - `FollowCamera.setControls`.
+- **Tests e2e** con Playwright (`apps/client/e2e`) sobre el build de producción y con `?renderer=null`: recorren todo el menú, el ciclo completo de los mundos, la importación, jugar y guardar, Restablecer y SETTINGS.
+- **Errores encontrados y corregidos**:
+  - En Windows, Git convertía los finales de línea a CRLF y `pnpm check` fallaba en Prettier en todos los archivos. `.gitattributes` fija LF.
+  - El control de sensibilidad no tenía nombre accesible: la etiqueta se asociaba al `<output>`. Lo detectó el test e2e.
+  - Dentro de un mundo, «Restablecer» no dejaba el mundo como no guardado; ahora sí.
+
 ## Tests
 
-| Paquete                              | Tests   | Qué cubren                                                                                                                              |
-| ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `@universe/engine`                   | 64      | ECS, scheduler, migraciones, formato de mundo, almacén (3 backends), runtime headless con física, editor, assets                        |
-| `@universe/plugin-runtime`           | 50      | jump-pads y checkpoint-race de extremo a extremo, capacidades denegadas, aislamiento, Game Modes, UI, esquemas, lockfile, tipos del SDK |
-| `@universe/plugin-sdk`               | 8       | API de plugins y Game Modes, manifiesto                                                                                                 |
-| `@universe/gamemode-checkpoint-race` | 6       | Lógica pura de la carrera                                                                                                               |
-| `@universe/protocol`                 | 6       | `server.yaml` (incluidas las reglas de Steam) e información pública                                                                     |
-| `@universe/contrib`                  | 5       | Rutas permitidas por categoría de propuesta                                                                                             |
-| `@universe/shared`                   | 4       | Versiones y compatibilidad semver                                                                                                       |
-| `@universe/plugin-tools`             | 3       | Build de plugins e imports prohibidos                                                                                                   |
-| `@universe/plugin-jump-pads`         | 3       | Geometría de las plataformas                                                                                                            |
-| `@universe/dedicated-server`         | 3       | Configuración, `/health` e `/info`                                                                                                      |
-| `@universe/platform`                 | 2       | `/health` y OpenAPI                                                                                                                     |
-| `@universe/client`                   | 2       | Menú principal y menú PLAY                                                                                                              |
-| **Total**                            | **156** |                                                                                                                                         |
+| Paquete                              | Tests   | Qué cubren                                                                                                                                     |
+| ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@universe/engine`                   | 69      | ECS, scheduler, migraciones, formato de mundo, almacén (3 backends y entrada sin Babylon), runtime headless con física, editor, cámara, assets |
+| `@universe/plugin-runtime`           | 50      | jump-pads y checkpoint-race de extremo a extremo, capacidades denegadas, aislamiento, Game Modes, UI, esquemas, lockfile, tipos del SDK        |
+| `@universe/plugin-sdk`               | 8       | API de plugins y Game Modes, manifiesto                                                                                                        |
+| `@universe/gamemode-checkpoint-race` | 6       | Lógica pura de la carrera                                                                                                                      |
+| `@universe/protocol`                 | 6       | `server.yaml` (incluidas las reglas de Steam) e información pública                                                                            |
+| `@universe/contrib`                  | 5       | Rutas permitidas por categoría de propuesta                                                                                                    |
+| `@universe/shared`                   | 4       | Versiones y compatibilidad semver                                                                                                              |
+| `@universe/plugin-tools`             | 3       | Build de plugins e imports prohibidos                                                                                                          |
+| `@universe/plugin-jump-pads`         | 3       | Geometría de las plataformas                                                                                                                   |
+| `@universe/dedicated-server`         | 3       | Configuración, `/health` e `/info`                                                                                                             |
+| `@universe/platform`                 | 2       | `/health` y OpenAPI                                                                                                                            |
+| `@universe/client`                   | 26      | Biblioteca de mundos (crear, renombrar, duplicar, importar, papelera), ajustes, menú principal, PLAY y SETTINGS                                |
+| **Total**                            | **185** |                                                                                                                                                |
+| `@universe/client` (e2e, Playwright) | 8       | Todo el menú, ciclo de vida de los mundos sobreviviendo a recargar, importar, jugar y guardar, Restablecer y SETTINGS                          |
 
 ## Cómo se ha verificado
 
-- Cada fase terminó con `pnpm check` en verde antes del commit.
+- Cada fase terminó con `pnpm check` en verde antes del commit. Desde la Fase 5 también con `pnpm e2e`.
 - Las pruebas de interfaz se hicieron en el navegador integrado de desarrollo con `?renderer=null`, porque ese navegador no tiene GPU:
   - Editar, guardar, recargar, importar y exportar.
   - Plugins en Web Workers reales: el jugador sube unos 6 m con unos 0,005 ms por tick.
   - Activar y quitar plugins sin perder datos.
   - La carrera completa con victoria y tiempo límite, «Repetir», y el cambio entre modo libre y carrera.
+  - Fase 5: crear un mundo, jugarlo, guardarlo, llevarlo a la papelera y restaurarlo, y SETTINGS, sin errores en consola.
 - La física (saltos, colisiones, la ruta de la plataforma de salto a la plataforma alta) está probada en Node con Havok real.
 
 **No verificado todavía: el render en una GPU real.** Faltan por probar el aspecto de las escenas, la manipulación con gizmos, la selección con clic y jugar con el teclado. Se prueban con `pnpm dev` → http://localhost:5173.
@@ -176,7 +208,7 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 
 - **Tamaño de descarga**: el chunk del juego pesa ~2,9 MB (casi todo Babylon), más el WASM de Havok (~2 MB) y el worker de plugins (~400 kB, casi todo Zod). Solo se descargan al entrar en un mundo. Queda pendiente reducirlo (imports `.pure` de Babylon, un único backend de render).
 - **Mundos y guardado**:
-  - Solo hay dos espacios de mundo locales, Genesis y Circuito; importar un mundo lo carga en el espacio actual. El selector llega en la Fase 5.
+  - Los mundos de la papelera siguen ocupando espacio hasta eliminarlos definitivamente.
   - Guardar en modo juego guarda también el estado de la simulación.
   - Cambiar los plugins o el modo de un mundo lo recarga: se conservan los cambios, pero el historial de deshacer empieza de cero.
 - **Seguridad de los plugins**:
@@ -188,23 +220,31 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
   - Las entidades creadas por plugins no se guardan con el mundo (llegará `storage.world`).
   - Las migraciones de componentes de plugins aún no existen.
   - Las capacidades `physics.query`, `storage.world` y `net.broadcast` se pueden declarar, pero aún no tienen API.
+- **Interfaz**:
+  - Los ajustes se aplican al entrar en un mundo, no mientras se juega.
+  - Los tests e2e no forman parte de `pnpm check`, porque necesitan Chromium (`pnpm --filter @universe/client e2e:install`). La CI los ejecutará en la Fase 7.
 - **Detalles menores**:
   - Tras un salto, el personaje puede quedar hasta 7 cm más abajo que en reposo (margen de contacto de Havok; invisible a simple vista).
   - No hay sombras ni postproceso.
 
-## Siguiente: Fase 5 — Shell de interfaz
+## Siguiente: Fase 6 — Plataforma
 
 Según el plan:
 
-- Menú PLAY / COMMUNITY / CONTRIBUTE / SETTINGS con estética de «universo en construcción».
-- PLAY con tres opciones: mundos locales (un selector de mundos en lugar de los dos espacios fijos actuales), conectar a un servidor por dirección y explorar servidores públicos. Las dos últimas quedan marcadas como pendientes hasta la Fase 9.
-- SETTINGS (el plan no detalla su contenido; se concretará al empezar la fase).
-- Todo lo que aún no funcione se marca explícitamente como «pendiente».
-- **Hecho cuando**: los tests e2e (Playwright) navegan por todo el menú.
+- Fastify + Drizzle + PostgreSQL.
+- Inicio de sesión solo con Steam (OpenID 2.0), con un simulador de Steam para tests y desarrollo local que la plataforma rechaza en producción.
+- Tokens de identidad firmados (Ed25519) con el SteamID como sujeto.
+- Propuestas y votación configurable (`governance.yaml`, una cuenta de Steam = un voto) con OpenAPI.
+- COMMUNITY conectada en el cliente.
+- **Hecho cuando**: hay tests de integración de todas las reglas de voto.
+
+Decisiones abiertas antes de empezar:
+
+- Cómo comprobar `minAccountAgeDays` si el perfil de Steam es privado: hace falta una clave de la Steam Web API.
+- Sesión del cliente web con cookies o con bearer tokens (el cliente va en `:5173` y la plataforma en `:3000`).
 
 Después:
 
-- **Fase 6 — Plataforma**: base de datos, inicio de sesión con Steam (simulador en tests), propuestas y votación configurable (una cuenta de Steam = un voto). COMMUNITY queda conectada.
 - **Fase 7 — Git, CI y releases**: ramas por propuesta, pipeline en contenedores sin red, previews jugables en local, merge y releases firmadas.
 - **Fase 8 — API para agentes**: tokens de agente con scopes, REST + MCP y CONTRIBUTE conectada.
 - **Fase 9 — Servidor dedicado**: Colyseus, simulación autoritativa, plugins en `isolated-vm`, SQLite y backups, y directorio de servidores públicos.

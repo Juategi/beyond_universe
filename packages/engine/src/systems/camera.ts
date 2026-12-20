@@ -8,6 +8,14 @@ import type { World } from "../ecs/world.js";
 import { LOCAL_PLAYER, PlayerInputs } from "../input/actions.js";
 import { moveDirection } from "./character.js";
 
+/** Valor de serie de `angularSensibility` en `ArcRotateCamera` (más alto = giro más lento). */
+const BASE_ANGULAR_SENSIBILITY = 1000;
+
+export interface CameraControls {
+  sensitivity: number;
+  invertY: boolean;
+}
+
 /**
  * Cámara en tercera persona que sigue a una entidad. El jugador la orbita arrastrando el ratón
  * y hace zoom con la rueda. Expone `yaw` para que «adelante» sea hacia donde mira la cámara.
@@ -34,6 +42,18 @@ export class FollowCamera implements System {
     this.camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
     if (canvas) this.camera.attachControl(canvas, true);
     scene.activeCamera = this.camera;
+  }
+
+  /**
+   * Ajustes de control de la cámara elegidos por el jugador.
+   * `sensitivity` multiplica la velocidad de giro con el ratón (1 = la de serie); `invertY` invierte el eje vertical.
+   */
+  setControls({ sensitivity, invertY }: CameraControls): void {
+    if (!(sensitivity > 0) || !Number.isFinite(sensitivity))
+      throw new RangeError(`Sensibilidad de cámara no válida: ${sensitivity}`);
+    const base = BASE_ANGULAR_SENSIBILITY / sensitivity;
+    this.camera.angularSensibilityX = base;
+    this.camera.angularSensibilityY = invertY ? -base : base;
   }
 
   /** Orientación horizontal de la vista (0 = mirando hacia +Z). */
