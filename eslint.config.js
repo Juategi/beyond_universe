@@ -13,6 +13,7 @@ export default tseslint.config(
       "**/coverage/**",
       "**/data/**",
       "**/test-results/**",
+      "**/.claude/**",
     ],
   },
   js.configs.recommended,
