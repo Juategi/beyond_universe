@@ -6,7 +6,7 @@ En Windows x64, abre `Universe.exe` y conserva junto a él el resto de la carpet
 
 El juego abre directamente al personaje. Usa WASD o las flechas, mantén Mayús para correr y pulsa Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, editor, objetos interactivos ni audio. La escena usa un perfil independiente en `%APPDATA%/Universe/movement` y no abre los mundos guardados.
 
-La tecla P abre las propuestas. Se leen de GitHub y necesitan conexión. Para votar, define `UNIVERSE_PLATFORM` en el entorno con el origen de la plataforma. Usa HTTPS excepto en localhost o 127.0.0.1. El acceso con Steam se abre en una ventana separada y los enlaces a GitHub, en el navegador del sistema. [ADR 0016](adr/0016-propuestas-por-pull-request.md).
+La tecla P abre las propuestas. Se leen de GitHub y necesitan conexión. Para votar, define `UNIVERSE_PLATFORM` en el entorno con el origen del servidor de votos, por ejemplo `http://localhost:5170` en el despliegue local. Usa HTTPS excepto en localhost o 127.0.0.1. El acceso con Steam se abre en una ventana separada y los enlaces a GitHub, en el navegador del sistema. [ADR 0016](adr/0016-propuestas-por-pull-request.md).
 
 Desde el repositorio con Node 24 y pnpm 10 ejecuta `pnpm install` y después `pnpm desktop`. Para crear una carpeta nueva en `dist/Universe-win32-x64-*/`, usa `pnpm desktop:package` en Windows x64. Las carpetas anteriores se conservan.
 

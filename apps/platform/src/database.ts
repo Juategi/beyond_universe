@@ -14,7 +14,7 @@ export async function migrate(db: Database) {
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(8612934)`);
     await tx.execute(sql`create table if not exists migrations (version integer primary key)`);
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2]) {
       if ((await rows(tx, sql`select 1 from migrations where version=${version}`)).length) continue;
       const source = await readFile(new URL(`../migrations/00${version}.sql`, import.meta.url), "utf8");
       // Una sentencia por consulta preparada, conservando el cuerpo de PL/pgSQL.

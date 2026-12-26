@@ -30,18 +30,19 @@ Documentos de referencia:
 | [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–12 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | La arquitectura vigente y qué funciona en cada fase         |
 | [docs/PLUGINS.md](docs/PLUGINS.md)           | Guía para escribir plugins y Game Modes                     |
-| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0016)                        |
+| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0017)                        |
 | [PROGRESO.md](PROGRESO.md)                   | Fase actual, lo hecho, lo pendiente y los límites conocidos |
 
 ## 2. Quién opera qué
 
-| Pieza                                                                                   | Quién la opera | Estado                                        |
-| --------------------------------------------------------------------------------------- | -------------- | --------------------------------------------- |
-| Plataforma de gobernanza (cuentas Steam, propuestas, votos, API de agentes, directorio) | El proyecto    | Steam, votación, agentes y directorio         |
-| Repositorio, propuestas y CI                                                            | El proyecto    | Pull requests de GitHub (ADR 0016)            |
-| Directorio de servidores públicos (solo un listado)                                     | El proyecto    | Latido autenticado y caducidad en 60 segundos |
-| Servidores de juego y sus mundos                                                        | Los jugadores  | Colyseus, Havok, plugins aislados y SQLite    |
-| Mundos de un jugador                                                                    | El jugador     | IndexedDB en web y archivos en escritorio     |
+| Pieza                                                                | Quién la opera | Estado                                        |
+| -------------------------------------------------------------------- | -------------- | --------------------------------------------- |
+| Servidor de votos (acceso con Steam y votos de las pull requests)    | El proyecto    | En otro repositorio (ADR 0017)                |
+| Plataforma de las fases 6–8 (propuestas, API de agentes, directorio) | El proyecto    | Solo en `workshop`, sin desplegar             |
+| Repositorio, propuestas y CI                                         | El proyecto    | Pull requests de GitHub (ADR 0016)            |
+| Directorio de servidores públicos (solo un listado)                  | El proyecto    | Latido autenticado y caducidad en 60 segundos |
+| Servidores de juego y sus mundos                                     | Los jugadores  | Colyseus, Havok, plugins aislados y SQLite    |
+| Mundos de un jugador                                                 | El jugador     | IndexedDB en web y archivos en escritorio     |
 
 El coste de infraestructura del proyecto no crece con el número de jugadores, solo con la actividad de la comunidad.
 
@@ -222,7 +223,7 @@ Vite + React. El motor se descarga solo al entrar en un mundo.
 - **UI de plugins** (`PluginUi.tsx`): HUD y pantallas declarativas, más la pantalla final de partida («Repetir», «Seguir explorando», «Menú»).
 - **Propuestas** (`src/proposals/`, ADR 0016), dentro del juego y sin pasar por el menú:
   - `Proposals.tsx` muestra el tablón de pull requests con un voto por persona, y la pestaña para copiar el prompt.
-  - `board.ts` pide los datos a la plataforma y, si no responde, lee GitHub sin votos.
+  - `board.ts` pide los datos al servidor de votos y, si no responde, lee GitHub sin votos. El servidor está en [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes) (ADR 0017). `e2e/votes.mjs` es uno ficticio para las pruebas y el desarrollo.
   - `agent-prompt.md` es el prompt para los agentes. Un test comprueba que coincide con la plantilla y con `check-pr.mjs`.
 - **Depuración**:
   - `?renderer=null` usa `NullEngine` para probar la interfaz sin GPU.
@@ -230,10 +231,9 @@ Vite + React. El motor se descarga solo al entrar en un mundo.
 
 ### 4.9 `apps/platform` — la plataforma de gobernanza
 
-Fastify con OpenAPI.
+Fastify con OpenAPI. Solo se usa en `workshop` y no se despliega. Los votos del tablón no pasan por aquí.
 
 - Steam OpenID, sesión HttpOnly, identidad Ed25519, propuestas, votos y tokens de agente con permisos en PostgreSQL. `pnpm db:up` prepara la base local. Las migraciones se aplican al arrancar.
-- `GET /api/pulls` y `POST /api/pulls/:number/vote` (`src/pulls.ts`) sirven el tablón del juego. Las propuestas se leen de GitHub y los votos se guardan en `pull_votes`.
 - `/health`, `/docs`, `/docs/json`, rutas REST bajo `/api` y servidor MCP stdio. El directorio público usa `/api/servers` y credenciales revocables por operador.
 - Para trabajar en propuestas lee [docs/AGENT_API.md](docs/AGENT_API.md). La publicación usa un repositorio bare independiente. No apuntes `UNIVERSE_REPO` al directorio de desarrollo.
 
@@ -373,13 +373,13 @@ pnpm integration                        # Git temporal, Docker sin red y Chromiu
 
 Las propuestas son pull requests de GitHub hacia `main`. Los pasos, el formato del título y las secciones obligatorias están en [CONTRIBUTING.md](CONTRIBUTING.md). Antes de publicar ejecuta `pnpm check` y `node packages/contrib/bin/check-pr.mjs "Título" descripcion.md`. No modifiques la rama `vanilla`.
 
-| Paso                                            | Estado                                                    |
-| ----------------------------------------------- | --------------------------------------------------------- |
-| Prompt para agentes, copiable desde el juego    | Implementado                                              |
-| Comprobación del título y la descripción        | Implementado (`check-pr.mjs`, también en GitHub Actions)  |
-| Tablón en el juego con un voto por persona y PR | Implementado                                              |
-| Plataforma en línea que guarde los votos        | **Pendiente**. Sin ella el tablón se puede leer, no votar |
-| Integración de las más votadas                  | Manual, por un mantenedor y desde GitHub                  |
+| Paso                                            | Estado                                                   |
+| ----------------------------------------------- | -------------------------------------------------------- |
+| Prompt para agentes, copiable desde el juego    | Implementado                                             |
+| Comprobación del título y la descripción        | Implementado (`check-pr.mjs`, también en GitHub Actions) |
+| Tablón en el juego con un voto por persona y PR | Implementado                                             |
+| Servidor que guarda los votos                   | En marcha en local. **Pendiente** en la nube             |
+| Integración de las más votadas                  | Manual, por un mantenedor y desde GitHub                 |
 
 ### Flujo anterior (fases 6–8, solo en `workshop`)
 

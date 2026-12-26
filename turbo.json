@@ -30,7 +30,6 @@
         "PLATFORM_PRIVATE_KEY",
         "MAINTAINERS",
         "STEAM_API_KEY",
-        "GITHUB_TOKEN",
         "STEAM_SIMULATOR_ID",
         "UNIVERSE_REPO",
         "ARTIFACTS_DIR",

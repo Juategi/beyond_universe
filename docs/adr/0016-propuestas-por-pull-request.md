@@ -1,6 +1,6 @@
 # ADR 0016 — Propuestas mediante pull requests de GitHub
 
-Aceptado en la fase 13. Sustituye la distribución y el origen de las propuestas del [ADR 0011](0011-gobernanza-y-publicacion.md). La identidad con Steam y las sesiones se mantienen.
+Aceptado en la fase 13. Sustituye la distribución y el origen de las propuestas del [ADR 0011](0011-gobernanza-y-publicacion.md). La identidad con Steam y las sesiones se mantienen. El [ADR 0017](0017-servidor-de-votos-aparte.md) traslada a otro repositorio la plataforma que se describe aquí.
 
 ## Contexto
 

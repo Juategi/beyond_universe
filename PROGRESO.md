@@ -6,7 +6,7 @@ Estado del desarrollo de Universe: en qué fase estamos, qué se ha hecho en cad
 
 ## Resumen
 
-**La fase 13 convierte las pull requests de GitHub en las propuestas del juego.** La tecla P abre un tablón donde cada persona da un voto a las que le gustan y copia un prompt para que su agente prepare la suya. La rama `vanilla` conserva el juego original. **Falta desplegar la plataforma que guarda los votos.** Hasta entonces, el tablón se puede leer pero no votar.
+**La fase 13 convierte las pull requests de GitHub en las propuestas del juego.** La tecla P abre un tablón donde cada persona da un voto a las que le gustan y copia un prompt para que su agente prepare la suya. La rama `vanilla` conserva el juego original. Los votos los guarda un servidor aparte, en el repositorio [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes). **Funciona en local y falta desplegarlo en la nube.** Hasta entonces, el resto de jugadores puede leer el tablón pero no votar.
 
 El resto sigue como en la fase 12. Se puede mover a un personaje humano y girar o acercar la cámara sobre una superficie vacía. El paisaje es decorativo. No hay objetos interactivos, construcción, menús, objetivos, multijugador, música ni sonidos.
 
@@ -30,7 +30,7 @@ El resto sigue como en la fase 12. Se puede mover a un personaje humano y girar 
 | 10   | Escritorio (Electron y Steam OpenID)     | Implementada en local | —                            |
 | 11   | Iluminación, sombras, cielo y materiales | Implementada en local | —                            |
 | 12   | Personaje humano y movimiento            | Implementada en local | —                            |
-| 13   | Propuestas mediante pull requests        | Falta el despliegue   | rama `vanilla`               |
+| 13   | Propuestas mediante pull requests        | Falta la nube         | rama `vanilla`               |
 
 Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo con Steam** (ADR 0009).
 
@@ -54,6 +54,7 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 | Entorno y calidad gráfica por cliente, independientes de la simulación                                | ADR 0014           |
 | Escena de movimiento aislada y mezcla de animaciones del personaje                                    | ADR 0015           |
 | Propuestas como pull requests de GitHub, votos con Steam e integración manual                         | ADR 0016           |
+| Servidor de votos en un repositorio propio, fuera del alcance de las propuestas                       | ADR 0017           |
 
 ## Detalle por fase
 
@@ -223,7 +224,8 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 - **Tablón** en el juego con título, resumen, estado de la CI y votos. Un voto por cuenta de Steam y propuesta, que se puede retirar. Avisa si la propuesta cambió después de recibir votos.
 - **Prompt** copiable con la idea de cada persona. Guía al agente desde la descarga hasta la pull request e insiste en un título y un resumen claros.
 - **Comprobación** del título y la descripción en cada pull request y en local, con plantilla de GitHub y [CONTRIBUTING.md](CONTRIBUTING.md).
-- **Sin plataforma**, el juego lee las propuestas de GitHub y desactiva el voto.
+- **Servidor de votos** en su propio repositorio, con composición de Docker, copias y restauración. El juego se prueba con uno ficticio (`apps/client/e2e/votes.mjs`).
+- **Sin servidor de votos**, el juego lee las propuestas de GitHub y desactiva el voto.
 - **Escritorio**: acceso con Steam, copia al portapapeles y enlaces en el navegador del sistema.
 - **CI**: el primer envío a GitHub falló porque un test daba 300 ms a un plugin para arrancar. Ahora da 2 segundos.
 
@@ -241,10 +243,10 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 | `@universe/plugin-tools`             | 3       | Build de plugins e imports prohibidos                                                                                                                                                         |
 | `@universe/plugin-jump-pads`         | 3       | Geometría de las plataformas                                                                                                                                                                  |
 | `@universe/dedicated-server`         | 9       | Configuración, acceso, aforo, consola, SQLite y aislamiento                                                                                                                                   |
-| `@universe/platform`                 | 24      | Votos de pull requests, directorio, OpenAPI, Steam, identidad, permisos, voto y cierre, revisión, rutas y MCP                                                                                 |
+| `@universe/platform`                 | 18      | Directorio, OpenAPI, Steam, identidad, permisos, voto y cierre, revisión, rutas y MCP                                                                                                         |
 | `@universe/client`                   | 34      | Prompt y tablón, movimiento, animaciones, física, predicción, interpolación y biblioteca de mundos (crear, renombrar, duplicar, importar, papelera), ajustes, menú principal, PLAY y SETTINGS |
 | `@universe/desktop`                  | 7       | Enlaces permitidos, revisiones en archivos, papelera, validación de mensajes, recursos locales y orígenes permitidos                                                                          |
-| **Total**                            | **252** |                                                                                                                                                                                               |
+| **Total**                            | **246** |                                                                                                                                                                                               |
 | `@universe/client` (e2e, Playwright) | 15      | Personaje, votación, copia del prompt y lectura sin plataforma. Regresión de los menús, mundos, multijugador y plataforma en la compilación separada                                          |
 | Escritorio (Playwright)              | 3       | Inicio sin acceso a mundos y sin audio. Tablón, voto y prompt. Regresión de la sala privada en un perfil temporal                                                                             |
 | Gráficos (Electron)                  | 2       | Reposo, marcha, carrera, salto desde parado y en carrera en modo automático y WebGL2                                                                                                          |
@@ -274,7 +276,7 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 
 ## Límites conocidos
 
-- **Votación**. No hay ninguna plataforma desplegada, así que nadie puede votar todavía fuera de un equipo de desarrollo. El acceso con una cuenta real de Steam está sin probar. Sin `STEAM_API_KEY`, o con un perfil privado, una cuenta espera siete días desde su primer acceso para votar.
+- **Votación**. El servidor de votos solo está desplegado en local, así que nadie más puede votar todavía. Faltan el alojamiento y el dominio, y fijar ese origen en el ejecutable de escritorio. El acceso con una cuenta real de Steam está sin probar. Sin `STEAM_API_KEY`, o con un perfil privado, una cuenta espera siete días desde su primer acceso para votar.
 - **Ramas**. `main` y `vanilla` no tienen reglas de protección en GitHub.
 
 El personaje actual tiene un único aspecto estilizado. Se controla con teclado y ratón. El suelo se repite y la escena se reinicia al cerrar.

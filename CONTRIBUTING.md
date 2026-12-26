@@ -35,15 +35,13 @@ Las propuestas se ordenan por votos. Un mantenedor revisa el código de las más
 
 La rama `vanilla` guarda el juego original, sin contribuciones, y no admite cambios. El razonamiento está en el [ADR 0016](docs/adr/0016-propuestas-por-pull-request.md).
 
-## Probar la votación en local
+## Probar el tablón en local
 
-Hacen falta Docker y dos terminales. El simulador de Steam solo funciona en tu equipo.
+El servidor de votos está en otro repositorio y no se modifica con propuestas ([ADR 0017](docs/adr/0017-servidor-de-votos-aparte.md)). Para desarrollar el tablón hay uno ficticio, con dos propuestas inventadas y Steam simulado. No guarda nada.
 
-```powershell
-pnpm db:up
+```sh
 pnpm build
-$env:STEAM_SIMULATOR_ID = "76561198000000001"
-pnpm --filter @universe/platform dev
+pnpm --filter @universe/client votes
 ```
 
-En la otra terminal ejecuta `pnpm dev`, abre http://localhost:5173 y pulsa **P**.
+En otra terminal ejecuta `pnpm dev`, abre http://localhost:5173 y pulsa **P**.

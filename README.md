@@ -19,7 +19,7 @@ Pulsa **P** para ver las propuestas de la comunidad, votarlas o copiar un prompt
 - pnpm 10 (`corepack enable` lo activa a partir de `packageManager` en `package.json`).
   Si Node está instalado en el sistema (`/usr/bin/node`), `corepack enable` necesitaría sudo; en su lugar:
   `corepack enable --install-directory ~/.local/bin pnpm`
-- Git y Docker Linux para probar la publicación. PostgreSQL para la plataforma.
+- Git y Docker Linux para probar la publicación. PostgreSQL para la plataforma de las fases 6–8.
 
 ## Comandos
 

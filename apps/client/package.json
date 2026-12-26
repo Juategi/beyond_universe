@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "votes": "node e2e/votes.mjs",
     "build": "tsc --noEmit && vite build",
     "build:workshop": "vite build --mode workshop --outDir node_modules/.universe-workshop",
     "preview": "vite preview",

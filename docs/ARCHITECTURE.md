@@ -9,7 +9,7 @@ Resumen de la arquitectura vigente. El diseño completo y las fases están en [P
 ```
 apps/client            → cliente web (Vite + React). Babylon solo a través de @universe/engine.
 apps/desktop           → Electron, biblioteca en archivos y servidor privado como proceso hijo de Node.
-apps/platform          → gobernanza (Fastify): cuentas (solo Steam), propuestas, votos, API de agentes, directorio. La operamos nosotros.
+apps/platform          → gobernanza (Fastify): cuentas (solo Steam), propuestas, votos, API de agentes, directorio. Solo en `workshop`, sin desplegar.
 apps/dedicated-server  → servidor de juego autohosteable (CLI + server.yaml). Lo operan los jugadores.
 
 packages/engine        → ECS, scheduler de paso fijo, formato de mundo, render Babylon, física Havok, personaje, cámara, entrada.
@@ -76,12 +76,12 @@ World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babyl
 
 ## Infraestructura
 
-| Pieza                              | Quién la opera                                   |
-| ---------------------------------- | ------------------------------------------------ |
-| Plataforma (PostgreSQL + API)      | El proyecto                                      |
-| Repositorio universo, CI, releases | El proyecto                                      |
-| Directorio de servidores públicos  | El proyecto (solo listado, sin tráfico de juego) |
-| Servidores de juego y sus mundos   | Los jugadores                                    |
+| Pieza                                | Quién la opera                                                            |
+| ------------------------------------ | ------------------------------------------------------------------------- |
+| Servidor de votos (PostgreSQL + API) | El proyecto, desde [su repositorio](adr/0017-servidor-de-votos-aparte.md) |
+| Repositorio universo, CI, releases   | El proyecto                                                               |
+| Directorio de servidores públicos    | El proyecto (solo listado, sin tráfico de juego)                          |
+| Servidores de juego y sus mundos     | Los jugadores                                                             |
 
 ## Estado por fase
 
@@ -353,7 +353,7 @@ Pendiente:
 ### Fase 13 — Propuestas mediante pull requests
 
 - [ADR 0016](adr/0016-propuestas-por-pull-request.md). Las pull requests abiertas hacia `main` son las propuestas. `vanilla` conserva el juego original.
-- `packages/shared/src/pulls.ts` lee GitHub y resume la descripción y la CI. Lo usan la plataforma, con una caché compartida, y el juego cuando la plataforma no responde.
-- `apps/platform/src/pulls.ts` guarda un voto por cuenta de Steam y propuesta, junto con el commit votado.
+- `packages/shared/src/pulls.ts` lee GitHub y resume la descripción y la CI. Lo usa el juego cuando el servidor de votos no responde, y describe las respuestas que espera de él.
+- El servidor de votos está en `Juategi/beyond_universe_votes` ([ADR 0017](adr/0017-servidor-de-votos-aparte.md)). Guarda un voto por cuenta de Steam y propuesta, junto con el commit votado, y sirve también el juego web.
 - `Player.tsx` carga `proposals/Proposals.tsx` al pulsar P. Mientras está abierto, el personaje no recibe acciones.
-- En escritorio, `remote.ts` reenvía `/api` a la plataforma y abre el acceso con Steam. Lo comparten el juego y la aplicación del taller. Los permisos se limitan a escribir texto en el portapapeles.
+- En escritorio, `remote.ts` reenvía `/api` al servidor de votos y abre el acceso con Steam. Lo comparten el juego y la aplicación del taller. Los permisos se limitan a escribir texto en el portapapeles.
