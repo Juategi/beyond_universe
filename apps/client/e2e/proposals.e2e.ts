@@ -7,21 +7,39 @@ async function enter(page: Page) {
   await expect(player(page)).toHaveAttribute("data-motion", "idle", { timeout: 15000 });
 }
 
-test("se lee el tablón, se entra con Steam y se da y retira un voto por propuesta", async ({ page }) => {
+async function openBoard(page: Page) {
   await enter(page);
   await page.keyboard.press("p");
   const board = page.getByRole("dialog", { name: "Propuestas" });
+  return {
+    board,
+    jump: board.getByRole("article", { name: /Doble salto/ }),
+    rain: board.getByRole("article", { name: /Lluvia suave/ }),
+  };
+}
+
+test("se lee el tablón sin iniciar sesión y se cambia el orden", async ({ page }) => {
+  const { board, jump, rain } = await openBoard(page);
   await expect(board.getByRole("heading", { level: 3 })).toHaveText([
     "Doble salto al pulsar Espacio en el aire",
     "Lluvia suave que moja el suelo cada pocos minutos",
   ]);
-  const jump = board.getByRole("article", { name: /Doble salto/ });
-  const rain = board.getByRole("article", { name: /Lluvia suave/ });
   await expect(jump).toContainText("Pruebas fallidas");
   await expect(jump).toContainText("Ha cambiado después de 1 voto");
   await expect(jump).toContainText("<b>Sin</b> cambiar"); // el texto ajeno no se interpreta
   await expect(jump.getByRole("button", { name: "Votar" })).toBeDisabled();
+  await rain.getByText("Descripción completa").click();
+  await expect(rain.getByRole("heading", { name: "Cómo probarlo" })).toBeVisible();
+  await expect(rain.getByRole("link")).toHaveAttribute(
+    "href",
+    "https://github.com/Juategi/beyond_universe/pull/1",
+  );
+  await board.getByRole("button", { name: "Más recientes" }).click();
+  await expect(board.getByRole("heading", { level: 3 }).first()).toContainText("Lluvia");
+});
 
+test("se entra con Steam y se da y retira un voto por propuesta", async ({ page }) => {
+  const { board, jump, rain } = await openBoard(page);
   await board.getByRole("link", { name: "Entrar con el simulador de Steam" }).click();
   await expect(board.getByRole("button", { name: /Cerrar sesión/ })).toBeVisible();
   expect(page.url()).not.toContain("community");
@@ -33,14 +51,6 @@ test("se lee el tablón, se entra con Steam y se da y retira un voto por propues
   await page.getByRole("button", { name: "Propuestas" }).click();
   await jump.getByRole("button", { name: "Retirar mi voto" }).click();
   await expect(jump.getByRole("button", { name: "Votar" })).toContainText("2");
-  await rain.getByText("Descripción completa").click();
-  await expect(rain.getByRole("heading", { name: "Cómo probarlo" })).toBeVisible();
-  await expect(rain.getByRole("link")).toHaveAttribute(
-    "href",
-    "https://github.com/Juategi/beyond_universe/pull/1",
-  );
-  await board.getByRole("button", { name: "Más recientes" }).click();
-  await expect(board.getByRole("heading", { level: 3 }).first()).toContainText("Lluvia");
   await board.getByRole("button", { name: /Cerrar sesión/ }).click();
   await expect(rain.getByRole("button", { name: "Votar" })).toBeDisabled();
 });

@@ -29,13 +29,15 @@ const pulls = [
   ),
 ];
 /** Versión votada por cada cuenta. Un voto de la segunda propuesta es anterior a su último cambio. */
-const votes = new Map([
-  [1, new Map()],
-  [2, new Map([["76561198000000002", "a"]]).set("76561198000000003", "b")],
-]);
-const sessions = new Set();
+const initial = () =>
+  new Map([
+    [1, new Map()],
+    [2, new Map([["76561198000000002", "a"]]).set("76561198000000003", "b")],
+  ]);
+/** Cada sesión tiene sus propios votos. Así un reintento o dos pruebas a la vez no se afectan. */
+const sessions = new Map();
 
-function count({ number, revision }, viewer) {
+function count(votes, { number, revision }, viewer) {
   const own = votes.get(number);
   const outdated = [...own.values()].filter((r) => r !== revision).length;
   return ballot.parse({ votes: own.size, outdated, mine: own.has(viewer) });
@@ -44,6 +46,7 @@ function count({ number, revision }, viewer) {
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url, origin);
   const session = /(?:^|; )universe=([\w-]+)/.exec(req.headers.cookie ?? "")?.[1];
+  const votes = sessions.get(session) ?? initial();
   const viewer = sessions.has(session) ? user : null;
   const send = (status, data, headers = {}) =>
     res
@@ -57,12 +60,12 @@ createServer(async (req, res) => {
         steamId: viewer,
         simulated: true,
         votesFrom: null,
-        pulls: pulls.map((p) => ({ ...p, ...count(p, viewer) })),
+        pulls: pulls.map((p) => ({ ...p, ...count(votes, p, viewer) })),
       }),
     );
   if (req.method === "GET" && pathname === "/api/steam") {
     const token = randomUUID();
-    sessions.add(token);
+    sessions.set(token, initial());
     const cookie = `universe=${token}; Path=/api; HttpOnly; SameSite=Lax`;
     return send(302, null, { "Set-Cookie": cookie, Location: origin + "/?community" });
   }
@@ -79,5 +82,5 @@ createServer(async (req, res) => {
   for await (const chunk of req) body += chunk;
   if (pullVote.parse(JSON.parse(body)).voted) votes.get(item.number).set(viewer, item.revision);
   else votes.get(item.number).delete(viewer);
-  return send(200, count(item, viewer));
+  return send(200, count(votes, item, viewer));
 }).listen(port, "127.0.0.1", () => console.log(`Votos ficticios para ${origin} en el puerto ${port}`));
