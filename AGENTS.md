@@ -86,6 +86,16 @@ platform ─► protocol
 contrib (sin dependencias internas)
 ```
 
+### El servidor de votos está en otro repositorio
+
+Se llama [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes), es privado y pertenece al mantenedor (ADR 0017). Aquí no hay código suyo.
+
+- **Dónde está.** En el equipo del mantenedor, en la carpeta `beyond_universe_votes`, junto a la carpeta principal de este repositorio. Si falta, se descarga con `gh repo clone Juategi/beyond_universe_votes`. Una copia de trabajo de `.claude/worktrees` no la tiene al lado.
+- **Qué contiene.** El acceso con Steam, los votos, su base de datos, la composición de Docker que sirve el juego web y los votos, y las copias de seguridad. Su `README.md` explica cómo arrancarlo, actualizarlo y publicarlo.
+- **Cuándo tocarlo.** Solo si el mantenedor lo pide. Se espera que siempre sea igual. Si trabajas en una propuesta no lo necesitas ni tendrás acceso, y te basta con el servidor ficticio (`pnpm --filter @universe/client votes`).
+- **Si cambia el formato de `/api`.** Actualiza primero ese servidor (`src/github.ts` y `src/votes.ts`) y después este repositorio (`packages/shared/src/pulls.ts` y `apps/client/e2e/votes.mjs`). Allí, `pnpm test:local` comprueba que el juego de `main` se entiende con él.
+- **Despliegue local.** Sirve el juego de `main` en http://localhost:5170. No se actualiza solo. Para publicar un cambio del juego, ejecuta allí `docker compose up -d --build --wait`.
+
 ## 4. Cada parte en detalle
 
 ### 4.1 `packages/engine` — el motor
