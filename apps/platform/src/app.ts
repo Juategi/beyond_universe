@@ -9,10 +9,18 @@ import { connect, type Database } from "./database.js";
 import { Problem } from "./governance.js";
 import { Repository } from "./repository.js";
 import { directoryRoutes } from "./directory.js";
+import { pullRoutes, pullSource, type PullSource } from "./pulls.js";
 import { routes } from "./routes.js";
 
 export async function buildApp(
-  options: { logger?: boolean; db?: Database; cfg?: Settings; repo?: Repository; config?: string } = {},
+  options: {
+    logger?: boolean;
+    db?: Database;
+    cfg?: Settings;
+    repo?: Repository;
+    config?: string;
+    pulls?: PullSource;
+  } = {},
 ): Promise<FastifyInstance> {
   const cfg = options.cfg ?? settings();
   const app = Fastify({
@@ -82,5 +90,6 @@ export async function buildApp(
   await authRoutes(app, connection.db, cfg);
   directoryRoutes(app, connection.db, cfg);
   routes(app, connection.db, cfg, repo, options.config);
+  pullRoutes(app, connection.db, cfg, options.pulls ?? pullSource(cfg.now), options.config);
   return app;
 }

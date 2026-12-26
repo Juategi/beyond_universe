@@ -1,6 +1,8 @@
 # Universe
 
-**Fase 12.** El juego abre directamente una escena vacía con un personaje humano en tercera persona. Usa WASD o las flechas para caminar, Mayús para correr y Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, construcción, objetos interactivos, objetivos ni audio.
+**Fase 13.** El juego abre directamente una escena vacía con un personaje humano en tercera persona. Usa WASD o las flechas para caminar, Mayús para correr y Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, construcción, objetos interactivos, objetivos ni audio. Eso lo deciden quienes lo juegan.
+
+Pulsa **P** para ver las propuestas de la comunidad, votarlas o copiar un prompt con el que tu agente de IA prepara la tuya. Cada propuesta es una pull request. Consulta [cómo proponer un cambio](CONTRIBUTING.md).
 
 - Visión y requisitos: [docs/PROMPT.md](docs/PROMPT.md)
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)
@@ -8,7 +10,7 @@
 - Decisiones: [docs/adr/](docs/adr/)
 - Qué es cada parte del proyecto y cómo trabajar en él: [AGENTS.md](AGENTS.md)
 - Progreso y fase actual: [PROGRESO.md](PROGRESO.md)
-- [Gobernanza, CI local y agentes](docs/AGENT_API.md)
+- [Flujo de propuestas anterior y su API](docs/AGENT_API.md)
 - Escribir plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
 
 ## Requisitos

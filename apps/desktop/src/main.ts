@@ -13,7 +13,8 @@ import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { DiskLibrary } from "./library.js";
 import { EmbeddedHost, addresses } from "./host.js";
-import { asset, home, isLocal, platformOrigin } from "./policy.js";
+import { asset, home, platformOrigin } from "./local.js";
+import { relay, visit } from "./remote.js";
 
 app.setName("Universe");
 const testing = app.commandLine.getSwitchValue("renderer") === "null";
@@ -67,32 +68,7 @@ async function open() {
         return new Response(null, { status: 404 });
       }
     }
-    // Las respuestas de la plataforma son datos. Las navegaciones usan una ventana sin puente.
-    if (platform && isLocal(url) && url.pathname.startsWith("/api/") && request.destination === "") {
-      try {
-        const headers = new Headers();
-        if (request.headers.get("X-Universe") === "1") headers.set("X-Universe", "1");
-        if (request.headers.has("content-type")) headers.set("content-type", "application/json");
-        const res = await community.fetch(platform + url.pathname + url.search, {
-          method: request.method,
-          headers,
-          credentials: "include",
-          redirect: "error",
-          body: request.body ? await request.arrayBuffer() : null,
-        });
-        return new Response(res.body, {
-          status: res.status,
-          headers: {
-            "Content-Type": "application/json",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
-          },
-        });
-      } catch {
-        return new Response(null, { status: 503 });
-      }
-    }
-    return new Response(null, { status: 404 });
+    return relay(platform, community, request);
   });
   const win = new BrowserWindow({
     width: 1280,
@@ -125,45 +101,16 @@ async function open() {
   handle("start", (value) => host.start(value));
   handle("stop", () => host.stop());
 
-  function visit(raw: string, returnToCommunity: boolean) {
-    if (!platform) return;
-    const url = new URL(raw);
-    if (
-      !isLocal(url) ||
-      !/^\/api\/(steam|proposals\/[0-9a-f-]+\/(diff|artifact\/(preview|release)(\.sig)?))$/.test(url.pathname)
-    )
-      return;
-    const remote = new BrowserWindow({
-      parent: win,
-      modal: url.pathname === "/api/steam",
-      show: !testing,
-      width: 940,
-      height: 740,
-      webPreferences: { session: community, sandbox: true, contextIsolation: true, nodeIntegration: false },
-    });
-    const web = remote.webContents;
-    web.setWindowOpenHandler(() => ({ action: "deny" }));
-    function guard(event: { preventDefault(): void }, target: string) {
-      const next = new URL(target);
-      if (next.origin !== platform && next.origin !== "https://steamcommunity.com") event.preventDefault();
-      if (next.origin === platform && next.pathname === "/" && next.searchParams.has("community")) {
-        event.preventDefault();
-        if (returnToCommunity) void win.loadURL(entry + (testing ? "&" : "?") + "community");
-        remote.close();
-      }
-    }
-    web.on("will-navigate", guard);
-    web.on("will-redirect", guard);
-    void remote.loadURL(platform + url.pathname).catch(() => {
-      if (!remote.isDestroyed()) remote.close();
-    });
-  }
+  const remote = { platform, community, parent: win, show: !testing };
   main.on("will-navigate", (event, url) => {
     event.preventDefault();
-    visit(url, true);
+    visit(url, {
+      ...remote,
+      onReturn: () => void win.loadURL(entry + (testing ? "&" : "?") + "community"),
+    });
   });
   main.setWindowOpenHandler(({ url }) => {
-    visit(url, false);
+    visit(url, remote);
     return { action: "deny" };
   });
   main.on("will-prevent-unload", (event) => {

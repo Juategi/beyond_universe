@@ -30,6 +30,53 @@ test("La distribución arranca sin editor, servidor ni acceso a mundos", async (
   }
 });
 
+test("El tablón del escritorio permite entrar con Steam, votar, copiar el prompt y abrir GitHub fuera", async () => {
+  const data = await mkdtemp(join(tmpdir(), "universe-board-"));
+  const cwd = resolve("../desktop");
+  const packed = process.env.UNIVERSE_EXE;
+  const app = await _electron.launch({
+    executablePath: packed ?? createRequire(join(cwd, "package.json"))("electron"),
+    cwd,
+    args: [...(packed ? [] : ["."]), "--renderer=null", "--user-data-dir=" + data],
+    env: { ...process.env, UNIVERSE_PLATFORM: "http://localhost:5181" },
+  });
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole("button", { name: "Propuestas" }).click();
+    const board = page.getByRole("dialog", { name: "Propuestas" });
+    await board.getByRole("link", { name: "Entrar con el simulador de Steam" }).click();
+    await expect(board.getByRole("button", { name: /Cerrar sesión/ })).toBeVisible({ timeout: 15000 });
+    const rain = board.getByRole("article", { name: /Lluvia suave/ });
+    await rain.getByRole("button", { name: "Votar" }).click();
+    await expect(rain.getByRole("button", { name: "Retirar mi voto" })).toContainText("1");
+
+    await app.evaluate(({ shell }) => {
+      const opened: string[] = [];
+      Object.assign(globalThis, { opened });
+      shell.openExternal = async (url) => void opened.push(url);
+    });
+    await rain.getByText("Descripción completa").click();
+    await rain.getByRole("link").click();
+    await expect
+      .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
+      .toEqual(["https://github.com/Juategi/beyond_universe/pull/1"]);
+
+    const previous = await app.evaluate(({ clipboard }) => clipboard.readText());
+    try {
+      await board.getByRole("button", { name: "Crear la mía" }).click();
+      await board.getByRole("button", { name: "Copiar el prompt" }).click();
+      await expect(board.getByRole("status")).toContainText("Copiado");
+      expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain("gh repo fork");
+    } finally {
+      // Es el portapapeles real del equipo.
+      await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previous);
+    }
+  } finally {
+    await app.close();
+    await rm(data, { recursive: true, force: true, maxRetries: 3 });
+  }
+});
+
 test("Regresión del taller. Electron guarda en disco y aloja una carrera con un segundo cliente web", async ({
   page,
 }) => {

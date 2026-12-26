@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   createHeadlessRenderer,
   createRenderer,
+  emptyInput,
+  isTypingTarget,
   KeyboardInput,
   loadHavok,
   type Renderer,
@@ -12,11 +14,41 @@ import wasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { createMovementStage } from "./game/movement";
 import { loadSettings } from "./settings";
 
+// El tablón se descarga al abrirlo. El juego arranca sin consultar la red.
+const Proposals = lazy(() => import("./proposals/Proposals"));
+
 let physics: ReturnType<typeof loadHavok> | undefined;
 
 export function Player() {
   const ref = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState("Cargando el personaje…");
+  // Steam devuelve a esta dirección después de iniciar sesión.
+  const [open, setOpen] = useState(() => new URLSearchParams(location.search).has("community"));
+  const paused = useRef(open);
+  useEffect(() => {
+    paused.current = open;
+    if (!open) ref.current!.focus();
+  }, [open]);
+  useEffect(() => {
+    const url = new URL(location.href);
+    if (url.searchParams.has("community")) {
+      url.searchParams.delete("community");
+      history.replaceState(null, "", url);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (
+        e.code === "KeyP" &&
+        !e.repeat &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !isTypingTarget(e.target)
+      )
+        setOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     const canvas = ref.current!;
     const settings = loadSettings();
@@ -49,7 +81,12 @@ export function Player() {
           );
         const stage = await createMovementStage(
           { renderer, havok, canvas, shadows: settings.shadows, atmosphere: settings.atmosphere },
-          input,
+          {
+            read() {
+              const actions = input.read();
+              return paused.current ? emptyInput() : actions;
+            },
+          },
           human,
         );
         runtime = stage.runtime;
@@ -91,6 +128,14 @@ export function Player() {
         <div role="status" className="loading" style={{ position: "relative" }}>
           {status}
         </div>
+      )}
+      <button type="button" className="proposals-open" aria-keyshortcuts="P" onClick={() => setOpen(true)}>
+        Propuestas <kbd>P</kbd>
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <Proposals onClose={() => setOpen(false)} />
+        </Suspense>
       )}
     </main>
   );

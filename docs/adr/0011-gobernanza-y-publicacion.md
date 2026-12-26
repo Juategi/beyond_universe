@@ -1,6 +1,6 @@
 # ADR 0011 — Sesiones, votaciones y publicación de propuestas
 
-Estado propuesto para las fases 6–8, aplicado en el entorno local el 21 de diciembre de 2026.
+Estado propuesto para las fases 6–8, aplicado en el entorno local el 21 de diciembre de 2026. El [ADR 0016](0016-propuestas-por-pull-request.md) sustituye el origen de las propuestas y su distribución.
 
 ## Identidad y permisos
 

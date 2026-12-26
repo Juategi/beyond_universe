@@ -369,6 +369,12 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 - Abrir una escena individual vacía con cámara en tercera persona. El único control de juego es mover al personaje. Dejar fuera la construcción, los objetos interactivos, los menús, los objetivos y el audio.
 - Mezclar las animaciones de reposo, marcha, carrera y salto con la simulación física y probar el personaje tanto en web como en Windows. Conservar los datos y las pruebas de fases anteriores por separado.
 
+### Fase 13 — Propuestas mediante pull requests
+
+- Usar el repositorio público de GitHub para las propuestas. Conservar el juego original en la rama `vanilla` e integrar en `main` los cambios más votados.
+- Ofrecer dentro del juego el tablón de pull requests abiertas, con un voto por persona y propuesta, y un prompt para que un agente descargue el juego, haga el cambio y publique una propuesta que se entienda de un vistazo.
+- **Hecho cuando**: una pull request real aparece en el juego, dos cuentas de Steam la votan y un mantenedor la integra. Falta desplegar la plataforma para completarlo.
+
 > Las fases 1–4 (motor) y 6 (plataforma) pueden avanzar en paralelo. La 9 depende de 1–4 y de la emisión de tokens de la 6.
 
 ---

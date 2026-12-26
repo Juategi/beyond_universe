@@ -26,6 +26,7 @@ await writeFile(
 for (const file of [
   "apps/desktop/dist/player.js",
   "apps/desktop/dist/local.js",
+  "apps/desktop/dist/remote.js",
   "apps/client/dist",
   "apps/client/src/assets/CREDITS.md",
 ]) {

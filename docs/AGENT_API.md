@@ -1,5 +1,7 @@
 # Propuestas y agentes de Universe
 
+> Este flujo solo sigue disponible en la compilación `workshop`. Las propuestas del juego son pull requests de GitHub. Consulta [CONTRIBUTING.md](../CONTRIBUTING.md) y el [ADR 0016](adr/0016-propuestas-por-pull-request.md).
+
 ## Prueba local reproducible
 
 Desde la raíz, con Node, pnpm, Git y Docker Linux disponibles, ejecuta los comandos siguientes.

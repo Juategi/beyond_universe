@@ -2,6 +2,19 @@ export const home = "universe://app/index.html";
 export function isLocal(url: URL) {
   return url.protocol === "universe:" && url.host === "app" && !url.username && !url.password;
 }
+/** Plataforma opcional para votar. Este archivo se distribuye sin dependencias. */
+export function platformOrigin(value: string | undefined) {
+  if (!value) return;
+  const url = new URL(value);
+  const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+  if (url.origin !== value || !(url.protocol === "https:" || local))
+    throw new Error("UNIVERSE_PLATFORM requiere un origen HTTPS, o HTTP en este equipo.");
+  return value;
+}
+/** Páginas de las propuestas que se abren en el navegador del sistema. */
+export function isRepositoryPage(url: string) {
+  return /^https:\/\/github\.com\/Juategi\/beyond_universe\/(pulls|pull\/[1-9]\d*)$/.test(url);
+}
 const mime: Record<string, string> = {
   html: "text/html",
   js: "text/javascript",

@@ -2,15 +2,17 @@
 
 ## Abrir el juego
 
-En Windows x64, abre `Universe.exe` y conserva junto a él el resto de la carpeta. Es una compilación local de prueba sin firma ni instalador. Incluye Electron y la escena de movimiento. No hace falta servidor, conexión a Internet ni cuenta.
+En Windows x64, abre `Universe.exe` y conserva junto a él el resto de la carpeta. Es una compilación local de prueba sin firma ni instalador. Incluye Electron y el juego. No hace falta servidor, conexión a Internet ni cuenta para jugar.
 
 El juego abre directamente al personaje. Usa WASD o las flechas, mantén Mayús para correr y pulsa Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, editor, objetos interactivos ni audio. La escena usa un perfil independiente en `%APPDATA%/Universe/movement` y no abre los mundos guardados.
+
+La tecla P abre las propuestas. Se leen de GitHub y necesitan conexión. Para votar, define `UNIVERSE_PLATFORM` en el entorno con el origen de la plataforma. Usa HTTPS excepto en localhost o 127.0.0.1. El acceso con Steam se abre en una ventana separada y los enlaces a GitHub, en el navegador del sistema. [ADR 0016](adr/0016-propuestas-por-pull-request.md).
 
 Desde el repositorio con Node 24 y pnpm 10 ejecuta `pnpm install` y después `pnpm desktop`. Para crear una carpeta nueva en `dist/Universe-win32-x64-*/`, usa `pnpm desktop:package` en Windows x64. Las carpetas anteriores se conservan.
 
 Para verificar la escena con renderizado gráfico, ejecuta `pnpm desktop:graphics`. Usa perfiles temporales en modo automático y WebGL2. Las capturas quedan en `apps/client/test-results/` hasta la siguiente prueba de Playwright. Puedes indicar un ejecutable empaquetado con `UNIVERSE_EXE`.
 
-Con Chromium instalado mediante `pnpm --filter @universe/client e2e:install`, `pnpm desktop:test` comprueba el arranque sin acceso a mundos y con el audio silenciado. Por separado prueba la sala privada de fases anteriores. Usa perfiles temporales y comparte puertos con `pnpm e2e`, por lo que las suites se ejecutan por separado. [ADR 0015](adr/0015-personaje.md).
+Con Chromium instalado mediante `pnpm --filter @universe/client e2e:install`, `pnpm desktop:test` comprueba el arranque sin acceso a mundos y con el audio silenciado, y el tablón con el acceso de Steam, el voto y la copia del prompt. Por separado prueba la sala privada de fases anteriores. Usa perfiles temporales y comparte puertos con `pnpm e2e`, por lo que las suites se ejecutan por separado. [ADR 0015](adr/0015-personaje.md).
 
 ## Referencia histórica de las fases 10 y 11
 

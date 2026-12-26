@@ -53,7 +53,8 @@ describe("aislamiento de plugins", () => {
 
   it("un bucle infinito en onLoad hace fallar la carga sin bloquear a los demás", async () => {
     const loop = source("carga-eterna", `{ onLoad() { while (true) {} } }`);
-    const host = await nodeHost({ loadTimeoutMs: 300 });
+    // Margen para que el plugin sano arranque su worker en una máquina de CI lenta.
+    const host = await nodeHost({ loadTimeoutMs: 2000 });
     open.push({ host });
     await host.load([loop, counter]);
     expect(host.plugin("carga-eterna")?.status).toBe("failed");

@@ -2,16 +2,18 @@
 
 Estado del desarrollo de Universe: en qué fase estamos, qué se ha hecho en cada una, cómo se ha verificado y qué queda pendiente. La descripción de cada parte del proyecto está en [AGENTS.md](AGENTS.md), y el plan completo en [docs/PLAN.md](docs/PLAN.md).
 
-Última actualización: 23 de diciembre de 2026.
+Última actualización: 26 de diciembre de 2026.
 
 ## Resumen
 
-**La fase 12 abre directamente un personaje humano en tercera persona.** Solo se puede mover al personaje y girar o acercar la cámara sobre una superficie vacía. El paisaje es decorativo. No hay objetos interactivos, construcción, menús, HUD, objetivos, multijugador, música ni sonidos.
+**La fase 13 convierte las pull requests de GitHub en las propuestas del juego.** La tecla P abre un tablón donde cada persona da un voto a las que le gustan y copia un prompt para que su agente prepare la suya. La rama `vanilla` conserva el juego original. **Falta desplegar la plataforma que guarda los votos.** Hasta entonces, el tablón se puede leer pero no votar.
+
+El resto sigue como en la fase 12. Se puede mover a un personaje humano y girar o acercar la cámara sobre una superficie vacía. El paisaje es decorativo. No hay objetos interactivos, construcción, menús, objetivos, multijugador, música ni sonidos.
 
 - `pnpm dev` abre el cliente web en desarrollo. `pnpm desktop` ejecuta la misma escena en Electron.
 - WASD o flechas para caminar, Mayús para correr y Espacio para saltar. Arrastrar el ratón gira la cámara y la rueda ajusta la distancia.
 - Los mundos guardados se conservan intactos. Las funciones de las fases anteriores se mantienen en el repositorio y se prueban en una compilación separada (`workshop`).
-- Rama de desarrollo `codex/gobernanza-contribuciones`. El repositorio de publicación se configura por separado.
+- `main` recibe las propuestas integradas y `vanilla` conserva el juego base, con el tablón de propuestas incluido y sin contribuciones de la comunidad.
 
 | Fase | Nombre                                   | Estado                | Commit                       |
 | ---- | ---------------------------------------- | --------------------- | ---------------------------- |
@@ -28,6 +30,7 @@ Estado del desarrollo de Universe: en qué fase estamos, qué se ha hecho en cad
 | 10   | Escritorio (Electron y Steam OpenID)     | Implementada en local | —                            |
 | 11   | Iluminación, sombras, cielo y materiales | Implementada en local | —                            |
 | 12   | Personaje humano y movimiento            | Implementada en local | —                            |
+| 13   | Propuestas mediante pull requests        | Falta el despliegue   | rama `vanilla`               |
 
 Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo con Steam** (ADR 0009).
 
@@ -50,6 +53,7 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 | Electron, archivos y proceso hijo de Node para salas privadas                                         | ADR 0013           |
 | Entorno y calidad gráfica por cliente, independientes de la simulación                                | ADR 0014           |
 | Escena de movimiento aislada y mezcla de animaciones del personaje                                    | ADR 0015           |
+| Propuestas como pull requests de GitHub, votos con Steam e integración manual                         | ADR 0016           |
 
 ## Detalle por fase
 
@@ -214,27 +218,36 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 - El [modelo de Quaternius](apps/client/src/assets/CREDITS.md) incluye cinco animaciones. Se mezclan reposo, marcha, carrera y dos saltos según el movimiento. Havok controla la altura y el aterrizaje.
 - El ejecutable de Windows funciona sin servidor y mantiene el sonido silenciado. [ADR 0015](docs/adr/0015-personaje.md).
 
+### Fase 13 — Propuestas mediante pull requests
+
+- **Tablón** en el juego con título, resumen, estado de la CI y votos. Un voto por cuenta de Steam y propuesta, que se puede retirar. Avisa si la propuesta cambió después de recibir votos.
+- **Prompt** copiable con la idea de cada persona. Guía al agente desde la descarga hasta la pull request e insiste en un título y un resumen claros.
+- **Comprobación** del título y la descripción en cada pull request y en local, con plantilla de GitHub y [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Sin plataforma**, el juego lee las propuestas de GitHub y desactiva el voto.
+- **Escritorio**: acceso con Steam, copia al portapapeles y enlaces en el navegador del sistema.
+- **CI**: el primer envío a GitHub falló porque un test daba 300 ms a un plugin para arrancar. Ahora da 2 segundos.
+
 ## Tests
 
-| Paquete                              | Tests   | Qué cubren                                                                                                                                                                   |
-| ------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@universe/engine`                   | 76      | ECS, scheduler, migraciones, formato de mundo, almacén (3 backends y entrada sin Babylon), runtime headless con física, editor, cámara, assets, iluminación y sombras        |
-| `@universe/plugin-runtime`           | 52      | jump-pads y checkpoint-race de extremo a extremo, capacidades denegadas, aislamiento, Game Modes, UI, esquemas, lockfile, tipos del SDK                                      |
-| `@universe/plugin-sdk`               | 8       | API de plugins y Game Modes, manifiesto                                                                                                                                      |
-| `@universe/gamemode-checkpoint-race` | 6       | Lógica pura de la carrera                                                                                                                                                    |
-| `@universe/protocol`                 | 9       | Mensajes de red, `server.yaml` (incluidas las reglas de Steam) e información pública                                                                                         |
-| `@universe/contrib`                  | 5       | Rutas permitidas por categoría de propuesta                                                                                                                                  |
-| `@universe/shared`                   | 4       | Versiones y compatibilidad semver                                                                                                                                            |
-| `@universe/plugin-tools`             | 3       | Build de plugins e imports prohibidos                                                                                                                                        |
-| `@universe/plugin-jump-pads`         | 3       | Geometría de las plataformas                                                                                                                                                 |
-| `@universe/dedicated-server`         | 9       | Configuración, acceso, aforo, consola, SQLite y aislamiento                                                                                                                  |
-| `@universe/platform`                 | 18      | Directorio, OpenAPI, Steam, identidad, permisos, voto y cierre, revisión, rutas y MCP                                                                                        |
-| `@universe/client`                   | 30      | Movimiento, animaciones, física, predicción, interpolación y biblioteca de mundos (crear, renombrar, duplicar, importar, papelera), ajustes, menú principal, PLAY y SETTINGS |
-| `@universe/desktop`                  | 6       | Revisiones en archivos, papelera, validación de mensajes, recursos locales y orígenes permitidos                                                                             |
-| **Total**                            | **229** |                                                                                                                                                                              |
-| `@universe/client` (e2e, Playwright) | 12      | Personaje y ausencia de herramientas. Regresión de los menús, mundos, multijugador y plataforma en la compilación separada                                                   |
-| Escritorio (Playwright)              | 2       | Inicio sin acceso a mundos y sin audio. Regresión de la sala privada en un perfil temporal                                                                                   |
-| Gráficos (Electron)                  | 2       | Reposo, marcha, carrera, salto desde parado y en carrera en modo automático y WebGL2                                                                                         |
+| Paquete                              | Tests   | Qué cubren                                                                                                                                                                                    |
+| ------------------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@universe/engine`                   | 76      | ECS, scheduler, migraciones, formato de mundo, almacén (3 backends y entrada sin Babylon), runtime headless con física, editor, cámara, assets, iluminación y sombras                         |
+| `@universe/plugin-runtime`           | 52      | jump-pads y checkpoint-race de extremo a extremo, capacidades denegadas, aislamiento, Game Modes, UI, esquemas, lockfile, tipos del SDK                                                       |
+| `@universe/plugin-sdk`               | 8       | API de plugins y Game Modes, manifiesto                                                                                                                                                       |
+| `@universe/gamemode-checkpoint-race` | 6       | Lógica pura de la carrera                                                                                                                                                                     |
+| `@universe/protocol`                 | 9       | Mensajes de red, `server.yaml` (incluidas las reglas de Steam) e información pública                                                                                                          |
+| `@universe/contrib`                  | 12      | Texto de las pull requests, plantilla y rutas por categoría                                                                                                                                   |
+| `@universe/shared`                   | 9       | Versiones, compatibilidad semver y lectura de pull requests                                                                                                                                   |
+| `@universe/plugin-tools`             | 3       | Build de plugins e imports prohibidos                                                                                                                                                         |
+| `@universe/plugin-jump-pads`         | 3       | Geometría de las plataformas                                                                                                                                                                  |
+| `@universe/dedicated-server`         | 9       | Configuración, acceso, aforo, consola, SQLite y aislamiento                                                                                                                                   |
+| `@universe/platform`                 | 24      | Votos de pull requests, directorio, OpenAPI, Steam, identidad, permisos, voto y cierre, revisión, rutas y MCP                                                                                 |
+| `@universe/client`                   | 34      | Prompt y tablón, movimiento, animaciones, física, predicción, interpolación y biblioteca de mundos (crear, renombrar, duplicar, importar, papelera), ajustes, menú principal, PLAY y SETTINGS |
+| `@universe/desktop`                  | 7       | Enlaces permitidos, revisiones en archivos, papelera, validación de mensajes, recursos locales y orígenes permitidos                                                                          |
+| **Total**                            | **252** |                                                                                                                                                                                               |
+| `@universe/client` (e2e, Playwright) | 15      | Personaje, votación, copia del prompt y lectura sin plataforma. Regresión de los menús, mundos, multijugador y plataforma en la compilación separada                                          |
+| Escritorio (Playwright)              | 3       | Inicio sin acceso a mundos y sin audio. Tablón, voto y prompt. Regresión de la sala privada en un perfil temporal                                                                             |
+| Gráficos (Electron)                  | 2       | Reposo, marcha, carrera, salto desde parado y en carrera en modo automático y WebGL2                                                                                                          |
 
 ## Cómo se ha verificado
 
@@ -260,6 +273,9 @@ Además de las fases, el commit `95dda5a` fijó que **las cuentas funcionan solo
 - La física (saltos, colisiones, la ruta de la plataforma de salto a la plataforma alta) está probada en Node con Havok real.
 
 ## Límites conocidos
+
+- **Votación**. No hay ninguna plataforma desplegada, así que nadie puede votar todavía fuera de un equipo de desarrollo. El acceso con una cuenta real de Steam está sin probar. Sin `STEAM_API_KEY`, o con un perfil privado, una cuenta espera siete días desde su primer acceso para votar.
+- **Ramas**. `main` y `vanilla` no tienen reglas de protección en GitHub.
 
 El personaje actual tiene un único aspecto estilizado. Se controla con teclado y ratón. El suelo se repite y la escena se reinicia al cerrar.
 
@@ -303,7 +319,7 @@ Decisiones del responsable del proyecto que aún no están confirmadas. Las opci
 | --------------------------------------- | ---- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Qué lleva SETTINGS                      | 5    | Propuesta aplicada, sin confirmar | Hoy: renderizado (automático o WebGL2), resolución, sombras, cielo y niebla, FPS, sensibilidad e inversión de la cámara, y lista de controles. Reasignar teclas y audio, pendientes. Falta confirmar si sobra o falta algo (por ejemplo, idioma o accesibilidad). |
 | Cómo se borran los mundos locales       | 5    | Propuesta aplicada, sin confirmar | Papelera que oculta sin borrar, y «Eliminar para siempre» solo desde ella y con confirmación (ADR 0010). Alternativa: borrar directamente con confirmación y exportación previa.                                                                                  |
-| GitHub o git propio                     | 7    | Propuesta aplicada, sin confirmar | Git independiente con simple-git y Docker sin red según el plan. El workflow de GitHub verifica el repositorio de desarrollo. Queda abierta la alternativa de GitHub App.                                                                                         |
+| GitHub o git propio                     | 7    | Resuelta, GitHub (ADR 0016)       | Git independiente con simple-git y Docker sin red según el plan. El workflow de GitHub verifica el repositorio de desarrollo. Queda abierta la alternativa de GitHub App.                                                                                         |
 | Clave de la Steam Web API               | 6    | Propuesta aplicada, sin confirmar | Opcional. Si la fecha no está disponible se cuenta desde la primera sesión Steam verificada. La espera por defecto es de siete días.                                                                                                                              |
 | Pagar un App ID de Steam (Steam Direct) | 10   | Abierta                           | Sin App ID solo funciona el inicio de sesión con Steam OpenID. Con él llegan los session tickets en escritorio, el navegador de servidores de Steam y Steam Datagram Relay.                                                                                       |
 
@@ -311,6 +327,7 @@ Decisiones del responsable del proyecto que aún no están confirmadas. Las opci
 
 | Commit    | Fecha            | Descripción                                                   |
 | --------- | ---------------- | ------------------------------------------------------------- |
+| `c537e78` | 2026-12-26       | Fases 6 a 12                                                  |
 | `a54f247` | 2026-12-20       | Fase 5, menú, mundos locales y SETTINGS                       |
 | `95dda5a` | 2026-12-15 16:52 | Cuentas solo con Steam                                        |
 | `3f20dc8` | 2026-12-15 16:44 | Fase 4: Game Modes, UI declarativa y carrera checkpoint-race  |

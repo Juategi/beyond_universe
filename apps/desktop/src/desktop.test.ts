@@ -5,7 +5,8 @@ import { join, resolve } from "node:path";
 import { childReply, hostRequest } from "@universe/protocol";
 import { DiskLibrary } from "./library.js";
 import { EmbeddedHost, addresses } from "./host.js";
-import { asset, home, platformOrigin } from "./policy.js";
+import { pullUrl, REPOSITORY } from "@universe/shared";
+import { asset, home, isRepositoryPage, platformOrigin } from "./local.js";
 
 describe("Biblioteca de escritorio", () => {
   let dir: string;
@@ -94,4 +95,16 @@ it("solo admite orígenes HTTPS o locales para la plataforma opcional", () => {
   expect(platformOrigin("https://example.org")).toBe("https://example.org");
   for (const value of ["http://example.org", "https://example.org/x", "file:///tmp/"])
     expect(() => platformOrigin(value)).toThrow();
+});
+it("solo abre en el navegador las propuestas del repositorio", () => {
+  expect(isRepositoryPage(pullUrl(12))).toBe(true);
+  expect(isRepositoryPage(`https://github.com/${REPOSITORY}/pulls`)).toBe(true);
+  for (const url of [
+    "https://github.com/otra/cosa/pull/1",
+    pullUrl(1) + "?x=1",
+    pullUrl(1) + "/../../../login",
+    "https://github.com.example.org/Juategi/beyond_universe/pull/1",
+    "file:///C:/Windows/System32/calc.exe",
+  ])
+    expect(isRepositoryPage(url)).toBe(false);
 });

@@ -927,3 +927,230 @@ h1 {
   color: var(--muted);
   text-transform: uppercase;
 }
+
+/* ---------- propuestas ---------- */
+.proposals-open {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+}
+.proposals-open,
+.proposals :is(button, .button) {
+  font: inherit;
+  font-size: 12px;
+  color: var(--fg);
+  background: rgba(10, 13, 20, 0.75);
+  border: 1px solid var(--line);
+  padding: 7px 12px;
+  cursor: pointer;
+  text-decoration: none;
+}
+.proposals-open:hover,
+.proposals :is(button, .button):hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.proposals-open:focus-visible,
+.proposals :is(button, a, summary, textarea):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.proposals-open kbd {
+  font: inherit;
+  margin-left: 6px;
+  color: var(--accent);
+}
+.proposals {
+  width: min(780px, calc(100% - 24px));
+  height: min(820px, calc(100% - 24px));
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--fg);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.proposals:focus {
+  outline: none;
+}
+.proposals::backdrop {
+  background: rgba(5, 8, 14, 0.6);
+}
+.proposals > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 24px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+.proposals > header > :last-child {
+  margin-left: auto;
+}
+.proposals h2 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.25em;
+}
+.proposals [role="group"] {
+  display: flex;
+}
+.proposals [role="group"] button + button {
+  margin-left: -1px;
+}
+.proposals [role="group"] button[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.proposals section {
+  padding: 16px 24px 32px;
+}
+.proposals p {
+  margin: 0;
+}
+.proposals a:not(.button),
+.proposals summary {
+  color: var(--accent);
+}
+.proposals .account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  color: var(--muted);
+}
+.proposals .order {
+  margin-top: 16px;
+}
+.proposals .primary,
+.proposals .button {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.proposals article {
+  display: flex;
+  gap: 20px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.proposals article > div {
+  flex: 1;
+  min-width: 0;
+}
+.proposals .vote {
+  flex: none;
+  align-self: flex-start;
+  width: 76px;
+  padding: 10px 4px;
+}
+.proposals .vote strong {
+  display: block;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.proposals .vote[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.proposals .vote:disabled {
+  cursor: not-allowed;
+}
+.proposals .vote:disabled span {
+  color: var(--muted);
+}
+.proposals .vote[aria-pressed="true"]:disabled span {
+  color: inherit;
+}
+.proposals h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.proposals .meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 20px;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.proposals .meta .failed {
+  color: var(--error);
+}
+.proposals details {
+  margin-top: 8px;
+}
+.proposals summary {
+  width: fit-content;
+  cursor: pointer;
+}
+.proposals h4 {
+  margin: 16px 0 4px;
+  font-size: 13px;
+}
+.proposals details p {
+  margin: 8px 0 12px;
+  white-space: pre-wrap;
+}
+.proposals .empty {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  padding: 64px 0;
+}
+.proposals .create {
+  display: grid;
+  gap: 20px;
+}
+.proposals label {
+  display: grid;
+  gap: 8px;
+}
+.proposals textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--fg);
+  background: rgba(124, 243, 208, 0.04);
+  border: 1px solid var(--line);
+}
+.proposals textarea::placeholder {
+  color: var(--muted);
+}
+.proposals textarea[readonly] {
+  font-size: 12px;
+  color: var(--muted);
+}
+.proposals .copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+@media (max-width: 560px) {
+  .proposals > header,
+  .proposals section {
+    padding-inline: 16px;
+  }
+  .proposals article {
+    gap: 14px;
+  }
+  .proposals .vote {
+    width: 60px;
+  }
+}

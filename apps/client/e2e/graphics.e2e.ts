@@ -60,7 +60,7 @@ for (const renderer of ["auto", "webgl"]) {
       await page.keyboard.up("s");
       await state("idle");
       await page.screenshot({ path: info.outputPath("front.png") });
-      await expect(page.getByRole("button")).toHaveCount(0);
+      await expect(page.getByRole("button")).toHaveCount(1);
       expect(errors).toEqual([]);
     } finally {
       await app.close();

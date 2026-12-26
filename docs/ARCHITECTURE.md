@@ -2,7 +2,7 @@
 
 Resumen de la arquitectura vigente. El diseño completo y las fases están en [PLAN.md](PLAN.md); las decisiones razonadas, en [adr/](adr/).
 
-> La versión jugable actual es la **fase 12**. El mapa incluye también los subsistemas de las fases anteriores, aislados de la escena de movimiento.
+> La versión jugable actual es la **fase 13**, que añade el tablón de propuestas a la escena de la fase 12. El mapa incluye también los subsistemas de las fases anteriores, aislados de la escena de movimiento.
 
 ## Piezas
 
@@ -18,7 +18,7 @@ packages/plugin-runtime→ host de plugins (sandbox por worker, validación de c
 packages/plugin-tools  → CLI `universe-plugin build`: valida plugin.json, empaqueta y calcula la huella.
 packages/protocol      → versión de protocolo y esquema de server.yaml.
 packages/shared        → versión del universo, compatibilidad semver, esquemas comunes.
-packages/contrib       → reglas de rutas por categoría. La plataforma gestiona Git y Docker.
+packages/contrib       → comprobación del texto de las pull requests y reglas de rutas por categoría. La plataforma gestiona Git y Docker.
 ```
 
 worlds/ → paquete @universe/worlds con los mundos semilla (genesis.world.json).
@@ -349,3 +349,11 @@ Pendiente:
 - `game/movement.ts` crea la superficie y el punto de aparición en memoria. El personaje transitorio recibe el modelo incrustado `human.glb` y un controlador físico. No se monta el editor ni se abre la biblioteca. No hay plugins, pantallas, servicios ni audio en esta escena.
 - A 60 Hz, `Movement` aplica aceleración, frenada y giro a las acciones. Havok resuelve el desplazamiento. `LocomotionAnimator` mezcla las pistas del esqueleto por articulación y sincroniza los dos saltos con el despegue, el vuelo y la llegada al suelo.
 - El ejecutable carga `apps/desktop/src/player.ts` con perfil separado, sin puente nativo y con el audio silenciado. `pnpm desktop:graphics` captura la marcha, la carrera y los saltos en modo automático y WebGL2.
+
+### Fase 13 — Propuestas mediante pull requests
+
+- [ADR 0016](adr/0016-propuestas-por-pull-request.md). Las pull requests abiertas hacia `main` son las propuestas. `vanilla` conserva el juego original.
+- `packages/shared/src/pulls.ts` lee GitHub y resume la descripción y la CI. Lo usan la plataforma, con una caché compartida, y el juego cuando la plataforma no responde.
+- `apps/platform/src/pulls.ts` guarda un voto por cuenta de Steam y propuesta, junto con el commit votado.
+- `Player.tsx` carga `proposals/Proposals.tsx` al pulsar P. Mientras está abierto, el personaje no recibe acciones.
+- En escritorio, `remote.ts` reenvía `/api` a la plataforma y abre el acceso con Steam. Lo comparten el juego y la aplicación del taller. Los permisos se limitan a escribir texto en el portapapeles.

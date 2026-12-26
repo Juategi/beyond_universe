@@ -16,4 +16,43 @@ await db.execute(sql`insert into proposals(id,title,description,author,created,c
  ${timestamp},'content','voting',${timestamp + 3600000},${JSON.stringify(await readRules("content"))})`);
 const { gameRoutes } = await import("./e2e-games.mjs");
 await gameRoutes(app, db, cfg);
+// El juego se sirve en otro origen, con su propia base de datos y propuestas ficticias.
+const game = await testDatabase();
+const pull = (number, title, summary, extra = {}) => ({
+  number,
+  title,
+  summary,
+  description: `## En pocas palabras\n\n${summary}\n\n## Cómo probarlo\n\nAbre el juego y espera un minuto.`,
+  author: "ana",
+  created: timestamp - number * 3600000,
+  revision: "b",
+  checks: "passed",
+  ...extra,
+});
+const pulls = [
+  pull(1, "Lluvia suave que moja el suelo cada pocos minutos", "Llueve durante un rato y el suelo brilla."),
+  pull(
+    2,
+    "Doble salto al pulsar Espacio en el aire",
+    "Permite llegar más alto. <b>Sin</b> cambiar el salto normal.",
+    {
+      checks: "failed",
+    },
+  ),
+];
+await game.db.transaction(async (tx) => {
+  for (const id of ["76561198000000002", "76561198000000003"]) {
+    await tx.execute(sql`insert into accounts values(${id},${timestamp},null)`);
+    await tx.execute(sql`select set_config('universe.human',${id},true)`);
+    await tx.execute(
+      sql`insert into pull_votes values(2,${id},${id.endsWith("2") ? "a" : "b"},${timestamp})`,
+    );
+  }
+});
+const player = await buildApp({
+  db: game.db,
+  cfg: { ...cfg, origin: "http://localhost:5181" },
+  pulls: async () => pulls,
+});
+await player.listen({ host: "127.0.0.1", port: 3182 });
 await app.listen({ host: "127.0.0.1", port: 3180 });

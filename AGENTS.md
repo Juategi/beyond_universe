@@ -2,7 +2,9 @@
 
 Guía para agentes de IA (y personas) que contribuyen al universo. Explica qué es el proyecto, cada una de sus partes y las reglas de trabajo. Léela entera antes de modificar nada. El estado actual y lo que queda por hacer están en [PROGRESO.md](PROGRESO.md).
 
-> **Fase 12 vigente.** El juego de web y escritorio abre directamente `apps/client/src/Player.tsx`. Solo hay un humano animado, suelo y cámara. Mantén fuera de esta entrada el editor, los objetos interactivos, las mecánicas, los menús, los servicios y el audio. Las siguientes secciones describen también los subsistemas de fases anteriores, conservados para desarrollo y pruebas de regresión en `workshop`. Consulta el [ADR 0015](docs/adr/0015-personaje.md).
+> **Fase 13 vigente.** El juego de web y escritorio abre directamente `apps/client/src/Player.tsx`, con un humano animado, suelo, cámara y el tablón de propuestas (tecla P). Lo demás lo añade la comunidad mediante pull requests votadas. Si trabajas en una de ellas, puedes ampliar el juego con lo que pida tu persona, y solo con eso. Sin ese encargo, no añadas mecánicas, objetos, menús ni audio por iniciativa propia. Consulta [CONTRIBUTING.md](CONTRIBUTING.md) y el [ADR 0016](docs/adr/0016-propuestas-por-pull-request.md).
+>
+> Las siguientes secciones describen también los subsistemas de fases anteriores, conservados para desarrollo y pruebas de regresión en `workshop`. No forman parte del juego que se abre. Consulta el [ADR 0015](docs/adr/0015-personaje.md).
 
 ## 1. Qué es Universe
 
@@ -28,7 +30,7 @@ Documentos de referencia:
 | [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–12 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | La arquitectura vigente y qué funciona en cada fase         |
 | [docs/PLUGINS.md](docs/PLUGINS.md)           | Guía para escribir plugins y Game Modes                     |
-| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0015)                        |
+| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0016)                        |
 | [PROGRESO.md](PROGRESO.md)                   | Fase actual, lo hecho, lo pendiente y los límites conocidos |
 
 ## 2. Quién opera qué
@@ -36,7 +38,7 @@ Documentos de referencia:
 | Pieza                                                                                   | Quién la opera | Estado                                        |
 | --------------------------------------------------------------------------------------- | -------------- | --------------------------------------------- |
 | Plataforma de gobernanza (cuentas Steam, propuestas, votos, API de agentes, directorio) | El proyecto    | Steam, votación, agentes y directorio         |
-| Repositorio universo, CI y releases                                                     | El proyecto    | Git bare independiente y Docker sin red       |
+| Repositorio, propuestas y CI                                                            | El proyecto    | Pull requests de GitHub (ADR 0016)            |
 | Directorio de servidores públicos (solo un listado)                                     | El proyecto    | Latido autenticado y caducidad en 60 segundos |
 | Servidores de juego y sus mundos                                                        | Los jugadores  | Colyseus, Havok, plugins aislados y SQLite    |
 | Mundos de un jugador                                                                    | El jugador     | IndexedDB en web y archivos en escritorio     |
@@ -44,6 +46,8 @@ Documentos de referencia:
 El coste de infraestructura del proyecto no crece con el número de jugadores, solo con la actividad de la comunidad.
 
 ## 3. Mapa del repositorio
+
+La última columna corresponde al flujo de propuestas de las fases 6–8, que solo sigue en `workshop`. Una pull request puede tocar cualquier ruta que necesite, y un mantenedor la revisa antes de integrarla.
 
 | Ruta                      | Qué contiene                                       | ¿Puede tocarlo una propuesta?   |
 | ------------------------- | -------------------------------------------------- | ------------------------------- |
@@ -216,6 +220,10 @@ Vite + React. El motor se descarga solo al entrar en un mundo.
   - Activar o quitar plugins del mundo, elegir el modo de juego y editar sus reglas.
   - Estado, capacidades, consumo y registro de cada plugin.
 - **UI de plugins** (`PluginUi.tsx`): HUD y pantallas declarativas, más la pantalla final de partida («Repetir», «Seguir explorando», «Menú»).
+- **Propuestas** (`src/proposals/`, ADR 0016), dentro del juego y sin pasar por el menú:
+  - `Proposals.tsx` muestra el tablón de pull requests con un voto por persona, y la pestaña para copiar el prompt.
+  - `board.ts` pide los datos a la plataforma y, si no responde, lee GitHub sin votos.
+  - `agent-prompt.md` es el prompt para los agentes. Un test comprueba que coincide con la plantilla y con `check-pr.mjs`.
 - **Depuración**:
   - `?renderer=null` usa `NullEngine` para probar la interfaz sin GPU.
   - En desarrollo, `window.__universe` expone `runtime`, `editor` y `host`.
@@ -225,6 +233,7 @@ Vite + React. El motor se descarga solo al entrar en un mundo.
 Fastify con OpenAPI.
 
 - Steam OpenID, sesión HttpOnly, identidad Ed25519, propuestas, votos y tokens de agente con permisos en PostgreSQL. `pnpm db:up` prepara la base local. Las migraciones se aplican al arrancar.
+- `GET /api/pulls` y `POST /api/pulls/:number/vote` (`src/pulls.ts`) sirven el tablón del juego. Las propuestas se leen de GitHub y los votos se guardan en `pull_votes`.
 - `/health`, `/docs`, `/docs/json`, rutas REST bajo `/api` y servidor MCP stdio. El directorio público usa `/api/servers` y credenciales revocables por operador.
 - Para trabajar en propuestas lee [docs/AGENT_API.md](docs/AGENT_API.md). La publicación usa un repositorio bare independiente. No apuntes `UNIVERSE_REPO` al directorio de desarrollo.
 
@@ -243,7 +252,8 @@ Fastify con OpenAPI.
   - `admins` y `whitelist` por SteamID64.
   - `toPublicServerInfo` nunca expone datos privados.
 - **shared**: `UNIVERSE_VERSION`, `parseVersion`, `isCompatible` (semver: mismo major, o mismo minor en 0.x) y el esquema de `/health`.
-- **contrib**: `checkProposalPath`, que decide qué rutas puede modificar cada categoría de propuesta.
+- **shared** también contiene `pulls.ts`, con el repositorio de GitHub, la lectura de las pull requests y el formato del tablón.
+- **contrib**: `bin/check-pr.mjs` comprueba el título y la descripción de una pull request. `checkProposalPath`, que decide qué rutas puede modificar cada categoría de propuesta.
   - `content`: assets del plugin y `worlds/`.
   - `mechanic` y `system`: su plugin.
   - `gamemode`: su Game Mode.
@@ -360,6 +370,18 @@ pnpm integration                        # Git temporal, Docker sin red y Chromiu
 - Al terminar un cambio relevante, actualiza [PROGRESO.md](PROGRESO.md) y la sección «Estado por fase» de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## 11. Flujo de contribución (estado actual)
+
+Las propuestas son pull requests de GitHub hacia `main`. Los pasos, el formato del título y las secciones obligatorias están en [CONTRIBUTING.md](CONTRIBUTING.md). Antes de publicar ejecuta `pnpm check` y `node packages/contrib/bin/check-pr.mjs "Título" descripcion.md`. No modifiques la rama `vanilla`.
+
+| Paso                                            | Estado                                                    |
+| ----------------------------------------------- | --------------------------------------------------------- |
+| Prompt para agentes, copiable desde el juego    | Implementado                                              |
+| Comprobación del título y la descripción        | Implementado (`check-pr.mjs`, también en GitHub Actions)  |
+| Tablón en el juego con un voto por persona y PR | Implementado                                              |
+| Plataforma en línea que guarde los votos        | **Pendiente**. Sin ella el tablón se puede leer, no votar |
+| Integración de las más votadas                  | Manual, por un mantenedor y desde GitHub                  |
+
+### Flujo anterior (fases 6–8, solo en `workshop`)
 
 | Paso                                                           | Estado                                                           |
 | -------------------------------------------------------------- | ---------------------------------------------------------------- |

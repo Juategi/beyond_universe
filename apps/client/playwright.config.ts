@@ -19,6 +19,7 @@ export default defineConfig({
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: [
     {
+      env: { PLATFORM_PORT: "3182" },
       command: "node node_modules/vite/bin/vite.js preview --port 5181 --strictPort",
       url: "http://localhost:5181",
       reuseExistingServer: false,
