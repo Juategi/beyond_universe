@@ -19,34 +19,25 @@ async function toWorlds(page: Page) {
 }
 
 test.describe("menú principal", () => {
-  test("PLAY y SETTINGS funcionan; COMMUNITY y CONTRIBUTE están marcados como pendientes", async ({
-    page,
-  }) => {
+  test("las cuatro secciones principales están disponibles", async ({ page }) => {
     await open(page);
     await expect(page.getByRole("heading", { name: "UNIVERSE" })).toBeVisible();
     await expect(option(mainMenu(page), "PLAY")).toBeEnabled();
     await expect(option(mainMenu(page), "SETTINGS")).toBeEnabled();
-    for (const [label, phase] of [
-      ["COMMUNITY", 6],
-      ["CONTRIBUTE", 8],
-    ] as const) {
-      const button = option(mainMenu(page), label);
-      await expect(button).toBeDisabled();
-      await expect(button).toContainText(`pendiente · fase ${phase}`);
-    }
-    await expect(page.getByRole("contentinfo")).toContainText("Fase 5");
+    for (const label of ["COMMUNITY", "CONTRIBUTE"])
+      await expect(option(mainMenu(page), label)).toBeEnabled();
   });
 
-  test("PLAY: mundos locales; conectar y explorar servidores pendientes; se vuelve con VOLVER y con Esc", async ({
+  test("PLAY: mundos locales; conectar y explorar servidores; se vuelve con VOLVER y con Esc", async ({
     page,
   }) => {
     await open(page);
     await option(mainMenu(page), "PLAY").click();
     await expect(page.getByLabel("Estás en")).toHaveText("UNIVERSE / PLAY");
     await expect(option(playMenu(page), "MUNDOS LOCALES")).toBeEnabled();
+    await expect(playMenu(page).getByRole("button", { name: /HOSTEAR PARTIDA/ })).toHaveCount(0);
     for (const label of ["CONECTAR A SERVIDOR", "EXPLORAR SERVIDORES"]) {
-      await expect(option(playMenu(page), label)).toBeDisabled();
-      await expect(option(playMenu(page), label)).toContainText("pendiente · fase 9");
+      await expect(option(playMenu(page), label)).toBeEnabled();
     }
     await option(playMenu(page), "VOLVER").click();
     await expect(mainMenu(page)).toBeVisible();
@@ -224,6 +215,8 @@ test.describe("SETTINGS", () => {
     await expect(settings.getByText("Cambiar las teclas: pendiente.")).toBeVisible();
 
     await settings.getByLabel("Renderizado").selectOption("webgl");
+    await settings.getByLabel("Sombras dinámicas").selectOption("off");
+    await settings.getByLabel("Cielo panorámico y niebla").uncheck();
     await settings.getByLabel("Resolución").selectOption("0.5");
     await settings.getByLabel("Mostrar FPS y tick de simulación").uncheck();
     await settings.getByRole("slider", { name: "Sensibilidad" }).fill("2");
@@ -233,6 +226,8 @@ test.describe("SETTINGS", () => {
     await page.reload();
     await option(mainMenu(page), "SETTINGS").click();
     await expect(settings.getByLabel("Renderizado")).toHaveValue("webgl");
+    await expect(settings.getByLabel("Sombras dinámicas")).toHaveValue("off");
+    await expect(settings.getByLabel("Cielo panorámico y niebla")).not.toBeChecked();
     await expect(settings.getByLabel("Resolución")).toHaveValue("0.5");
     await expect(settings.getByLabel("Mostrar FPS y tick de simulación")).not.toBeChecked();
     await expect(settings.getByRole("slider", { name: "Sensibilidad" })).toHaveValue("2");
@@ -253,6 +248,8 @@ test.describe("SETTINGS", () => {
     await option(mainMenu(page), "SETTINGS").click();
     await settings.getByRole("button", { name: "Restablecer valores" }).click();
     await expect(settings.getByLabel("Renderizado")).toHaveValue("auto");
+    await expect(settings.getByLabel("Sombras dinámicas")).toHaveValue("high");
+    await expect(settings.getByLabel("Cielo panorámico y niebla")).toBeChecked();
     await expect(settings.getByLabel("Mostrar FPS y tick de simulación")).toBeChecked();
     await expect(settings.getByRole("slider", { name: "Sensibilidad" })).toHaveValue("1");
   });

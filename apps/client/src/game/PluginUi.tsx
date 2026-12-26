@@ -124,6 +124,7 @@ export function MatchOverlay({
   clock,
   onAction,
   onRestart,
+  player = "local",
   onDismiss,
   onExit,
 }: {
@@ -131,7 +132,8 @@ export function MatchOverlay({
   match: MatchState;
   clock: SimClock;
   onAction: (pluginId: string, action: string) => void;
-  onRestart: () => void;
+  player?: string;
+  onRestart?: () => void;
   onDismiss: () => void;
   onExit: () => void;
 }) {
@@ -139,7 +141,7 @@ export function MatchOverlay({
   const ended = match.status === "ended" && match.result;
   if (!screens.length && !ended) return null;
   const result = match.result;
-  const won = result?.winners.includes("local");
+  const won = result?.winners.includes(player);
   return (
     <div className="match-overlay" role="dialog" aria-label={ended ? "Fin de la partida" : "Plugin"}>
       <div className="match-card">
@@ -160,9 +162,11 @@ export function MatchOverlay({
         ))}
         {ended && (
           <div className="match-actions">
-            <button type="button" onClick={onRestart}>
-              Repetir
-            </button>
+            {onRestart && (
+              <button type="button" onClick={onRestart}>
+                Repetir
+              </button>
+            )}
             <button type="button" onClick={onDismiss}>
               Seguir explorando
             </button>

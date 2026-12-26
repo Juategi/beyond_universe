@@ -1,7 +1,6 @@
 # Universe
 
-Un videojuego cuyo propósito es que los jugadores y sus agentes de IA construyan el propio videojuego.
-Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los jugadores**. Cuentas: **solo Steam**.
+**Fase 12.** El juego abre directamente una escena vacía con un personaje humano en tercera persona. Usa WASD o las flechas para caminar, Mayús para correr y Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, construcción, objetos interactivos, objetivos ni audio.
 
 - Visión y requisitos: [docs/PROMPT.md](docs/PROMPT.md)
 - Plan por fases: [docs/PLAN.md](docs/PLAN.md)
@@ -9,15 +8,16 @@ Motor 3D: **Babylon.js**. Multijugador: **servidores privados alojados por los j
 - Decisiones: [docs/adr/](docs/adr/)
 - Qué es cada parte del proyecto y cómo trabajar en él: [AGENTS.md](AGENTS.md)
 - Progreso y fase actual: [PROGRESO.md](PROGRESO.md)
+- [Gobernanza, CI local y agentes](docs/AGENT_API.md)
 - Escribir plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
 
 ## Requisitos
 
-- Node.js ≥ 22.12
+- Node.js 24 recomendado. Para el servidor con SQLite usa al menos 22.13.
 - pnpm 10 (`corepack enable` lo activa a partir de `packageManager` en `package.json`).
   Si Node está instalado en el sistema (`/usr/bin/node`), `corepack enable` necesitaría sudo; en su lugar:
   `corepack enable --install-directory ~/.local/bin pnpm`
-- Docker (solo para la base de datos de la plataforma)
+- Git y Docker Linux para probar la publicación. PostgreSQL para la plataforma.
 
 ## Comandos
 
@@ -27,18 +27,26 @@ pnpm build        # compila todos los paquetes (Turborepo)
 pnpm test         # tests de todos los paquetes
 pnpm check        # lint + formato + typecheck + tests + build
 pnpm e2e          # tests e2e de la interfaz con Playwright (antes, una vez: pnpm --filter @universe/client e2e:install)
-pnpm dev          # cliente (http://localhost:5173 → PLAY), plataforma (:3000) y servidor dedicado (:7777)
-pnpm db:up        # PostgreSQL de la plataforma (todavía no se usa en la Fase 0)
+pnpm db:up        # PostgreSQL local para la plataforma
+pnpm dev          # personaje en http://localhost:5173
+pnpm desktop          # inicia el juego en Electron
+pnpm desktop:test     # prueba el personaje y la regresión del taller
+pnpm desktop:package  # carpeta de distribución para Windows x64
+pnpm server:image    # imagen Docker universe-server:local
+pnpm server:package  # distribución de la CLI
+pnpm ci:image     # prepara las dependencias de la CI sin red
+pnpm integration  # propuesta, preview, voto y publicación en un repositorio temporal
 ```
 
 Servidor dedicado por separado:
 
 ```bash
-pnpm --filter @universe/dedicated-server build
-node apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.example.yaml
+pnpm exec turbo run build --filter=@universe/dedicated-server...
+node --no-node-snapshot apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.example.yaml
 ```
 
 ## Estado
 
-**Fase 5 completada**: shell de interfaz. PLAY → MUNDOS LOCALES lista tus mundos y los mundos semilla (Genesis, modo libre; Circuito, carrera `checkpoint-race`), y permite crear, renombrar, duplicar, importar, exportar y llevar mundos a la papelera. SETTINGS ajusta gráficos y cámara. Dentro de un mundo, Tab alterna entre jugar y editar. Para escribir un plugin: [docs/PLUGINS.md](docs/PLUGINS.md). Consulta la sección «Estado por fase» de
-[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para ver qué funciona y qué está pendiente.
+En Windows x64, abre `Universe.exe` dentro de la carpeta que genera `pnpm desktop:package`. Consulta la [guía de escritorio](docs/DESKTOP.md).
+
+El repositorio conserva el trabajo de fases anteriores, incluidas las herramientas de creación, las cuentas Steam y el multijugador. Las pruebas de regresión usan una compilación aparte. Los mundos guardados quedan intactos. Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [ADR 0015](docs/adr/0015-personaje.md).

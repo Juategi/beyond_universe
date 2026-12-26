@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { createHeadlessRenderer, type Renderer } from "../renderer.js";
+import { World } from "../ecs/world.js";
+import { Transform, createCoreRegistry } from "../components/core.js";
 import { FollowCamera } from "./camera.js";
 
 let renderer: Renderer | undefined;
@@ -9,6 +11,23 @@ function camera(): FollowCamera {
   renderer = createHeadlessRenderer();
   return new FollowCamera(renderer.scene);
 }
+
+it("conserva el zoom y la dirección al seguir al jugador", () => {
+  const follow = camera();
+  const world = new World(createCoreRegistry());
+  follow.target = world.create();
+  const transform = world.add(follow.target, Transform, { position: [0, 1, 0] });
+  const { camera: orbit } = follow;
+  orbit.radius = 6;
+  const { alpha, beta, radius } = orbit;
+  follow.update(world, 1);
+  transform.position = [4, 2, 12];
+  follow.update(world, 1);
+  expect(orbit.target.z).toBeCloseTo(12);
+  expect(orbit.radius).toBe(radius);
+  expect(orbit.alpha).toBe(alpha);
+  expect(orbit.beta).toBe(beta);
+});
 
 describe("FollowCamera.setControls", () => {
   it("la sensibilidad 1 deja el giro de serie y una mayor lo acelera", () => {

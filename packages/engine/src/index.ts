@@ -8,6 +8,7 @@ export * from "./input/actions.js";
 export * from "./physics/port.js";
 export * from "./physics/havok.js";
 export * from "./babylon/assets.js";
+export * from "./babylon/locomotion.js";
 export * from "./babylon/render-bridge.js";
 export * from "./systems/character.js";
 export * from "./systems/camera.js";

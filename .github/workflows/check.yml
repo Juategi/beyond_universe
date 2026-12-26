@@ -1,0 +1,25 @@
+name: Universe
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm --filter @universe/client exec playwright install --with-deps chromium
+      - run: pnpm server:image
+      - run: pnpm e2e
+        env:
+          DOCKER_MULTIPLAYER: "1"
+      - run: pnpm ci:image
+      - run: pnpm integration

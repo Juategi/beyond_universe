@@ -1,5 +1,5 @@
 /**
- * Mensajes entre el host (motor) y el sandbox de un plugin (Web Worker, worker_threads o, en el futuro,
+ * Mensajes entre el host (motor) y el sandbox de un plugin (Web Worker, worker_threads o
  * isolated-vm). El host nunca confía en lo que llega del sandbox: todo se valida con estos esquemas.
  */
 import { z } from "zod";
@@ -20,6 +20,10 @@ const entityRef = z
 const componentName = z.string().max(96);
 const text = z.string().max(2000);
 
+export const broadcastSchema = z.object({
+  plugin: z.string().regex(/^[a-z][a-z0-9-]{1,47}$/),
+  message: z.string().trim().min(1).max(200),
+});
 export const commandSchema = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("create"),
@@ -28,6 +32,7 @@ export const commandSchema = z.discriminatedUnion("op", [
   }),
   z.object({ op: z.literal("set"), entity: entityRef, component: componentName, data: z.unknown() }),
   z.object({ op: z.literal("remove"), entity: entityRef, component: componentName }),
+  z.object({ op: z.literal("broadcast"), message: broadcastSchema.shape.message }),
   z.object({ op: z.literal("destroy"), entity: entityRef }),
   z.object({ op: z.literal("addVelocity"), entity: entityRef, v: vec3 }),
   z.object({ op: z.literal("impulse"), entity: entityRef, v: vec3 }),
@@ -136,7 +141,16 @@ export const guestMessageSchema = z.discriminatedUnion("t", [
     logs: z.array(logEntry).max(50),
     errors: z.array(text).max(16),
     /** Solo si cambió desde el último tick. `null` quita el elemento. */
-    ui: z.object({ hud: z.unknown().optional(), screen: z.unknown().optional() }).optional(),
+    ui: z
+      .object({
+        huds: z
+          .array(z.tuple([z.string().max(64), z.unknown()]))
+          .max(1000)
+          .optional(),
+        hud: z.unknown().optional(),
+        screen: z.unknown().optional(),
+      })
+      .optional(),
     victory: z.unknown().optional(),
   }),
 ]);

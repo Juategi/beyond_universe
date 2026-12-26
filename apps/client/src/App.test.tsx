@@ -7,22 +7,19 @@ import { DEFAULT_SETTINGS } from "./settings";
 const noop = () => {};
 
 describe("App", () => {
-  it("muestra el menú con PLAY y SETTINGS activos; COMMUNITY y CONTRIBUTE pendientes", () => {
+  it("muestra las cuatro secciones activas", () => {
     const html = renderToString(<App />);
     for (const label of ["PLAY", "COMMUNITY", "CONTRIBUTE", "SETTINGS"]) expect(html).toContain(label);
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html).toContain("pendiente · fase 6");
-    expect(html).toContain("pendiente · fase 8");
-    expect(html).toContain("Fase 5");
+    expect(html).not.toContain('disabled=""');
+    expect(html).toContain("propuestas y votaciones");
   });
 
-  it("PLAY ofrece mundos locales; conectar y explorar servidores están pendientes", () => {
-    const html = renderToString(<PlayMenu onLocal={noop} onBack={noop} />);
+  it("PLAY ofrece mundos locales; conectar y explorar servidores están activos", () => {
+    const html = renderToString(<PlayMenu onServers={noop} onLocal={noop} onBack={noop} />);
     expect(html).toContain("MUNDOS LOCALES");
     expect(html).toContain("CONECTAR A SERVIDOR");
     expect(html).toContain("EXPLORAR SERVIDORES");
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html.match(/pendiente · fase 9/g)).toHaveLength(2);
+    expect(html).not.toContain('disabled=""');
   });
 
   it("SETTINGS muestra los ajustes y marca como pendiente lo que no existe", () => {

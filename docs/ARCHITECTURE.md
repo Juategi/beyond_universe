@@ -2,10 +2,13 @@
 
 Resumen de la arquitectura vigente. El diseño completo y las fases están en [PLAN.md](PLAN.md); las decisiones razonadas, en [adr/](adr/).
 
+> La versión jugable actual es la **fase 12**. El mapa incluye también los subsistemas de las fases anteriores, aislados de la escena de movimiento.
+
 ## Piezas
 
 ```
 apps/client            → cliente web (Vite + React). Babylon solo a través de @universe/engine.
+apps/desktop           → Electron, biblioteca en archivos y servidor privado como proceso hijo de Node.
 apps/platform          → gobernanza (Fastify): cuentas (solo Steam), propuestas, votos, API de agentes, directorio. La operamos nosotros.
 apps/dedicated-server  → servidor de juego autohosteable (CLI + server.yaml). Lo operan los jugadores.
 
@@ -15,7 +18,7 @@ packages/plugin-runtime→ host de plugins (sandbox por worker, validación de c
 packages/plugin-tools  → CLI `universe-plugin build`: valida plugin.json, empaqueta y calcula la huella.
 packages/protocol      → versión de protocolo y esquema de server.yaml.
 packages/shared        → versión del universo, compatibilidad semver, esquemas comunes.
-packages/contrib       → reglas de rutas por categoría de propuesta; git/CI en la Fase 7.
+packages/contrib       → reglas de rutas por categoría. La plataforma gestiona Git y Docker.
 ```
 
 worlds/ → paquete @universe/worlds con los mundos semilla (genesis.world.json).
@@ -29,8 +32,10 @@ client ─► engine ─► @babylonjs/core, havok, loaders, materials
 client ─► plugin-runtime ─► engine, plugin-sdk, shared
 client ─► worlds, plugins/jump-pads, gamemodes/checkpoint-race (bundle + manifiesto)
 plugins/*, gamemodes/* ─► plugin-sdk (y plugin-tools para construir)
-platform ─► shared
-dedicated-server ─► protocol ─► shared
+platform ─► shared, contrib, plugin-sdk
+dedicated-server ─► engine, plugin-runtime, plugin-sdk, protocol, shared, Colyseus, isolated-vm
+client ─► protocol, @colyseus/sdk
+platform ─► protocol
 contrib (sin dependencias internas)
 ```
 
@@ -55,7 +60,7 @@ World (ECS) ──onAdded/onRemoved──► RenderBridge ──► mallas Babyl
 - **Node**: `@universe/engine/node` exporta `loadHavokForNode()` y `FileBackend` para tests, CI y el servidor dedicado.
 - **Entrada ligera**: `@universe/engine/storage` exporta `WorldStore`, los backends y `parseWorldDocument` sin Babylon ni Havok. La usa el menú del cliente.
 - **Migraciones**: `defineComponent(..., { version, migrations: { [n]: v_n → v_n+1 } })`. Al cargar, los datos antiguos se migran en memoria; si falta un paso o la versión es más nueva, el componente queda huérfano. El formato del documento tiene su propia cadena (`upgradeWorldDocument`), y un documento de formato más nuevo se rechaza con un mensaje claro.
-- **Almacén de mundos** (`WorldStore`): revisiones inmutables (cada guardado crea una nueva y se conservan las 20 últimas) sobre un backend clave-valor: `MemoryBackend`, `IndexedDBBackend` (navegador) y `FileBackend` (Node, escritura atómica). El servidor dedicado añadirá SQLite en la Fase 9.
+- **Almacén de mundos** (`WorldStore`): revisiones inmutables (cada guardado crea una nueva y se conservan las 20 últimas) sobre un backend clave-valor: `MemoryBackend`, `IndexedDBBackend` (navegador) y `FileBackend` (Node, escritura atómica). El servidor dedicado usa SQLite con copias rotativas.
 - **Editor** (`Editor`): seleccionar, colocar (cubo, esfera, cilindro, cápsula, punto de aparición), mover, rotar y escalar con gizmos, duplicar, borrar y editar componentes. Todo con deshacer/rehacer (`EditHistory`, instantáneas por entidad) y control de cambios sin guardar. El editor solo modifica el ECS: el render y la física se reconstruyen solos (reemplazar `Transform` o `PhysicsBody` rehace el cuerpo físico).
 - **Modos del runtime**: `play` (simulación en marcha, cámara sigue al jugador) y `edit` (simulación en pausa, cámara libre con WASD).
 
@@ -116,7 +121,7 @@ Funciona:
   - Carga de glTF.
   - Política de URLs de assets.
 
-Verificación: se ha comprobado en el navegador integrado de desarrollo que PLAY carga el motor y el WASM de Havok y que, al no haber GPU disponible, muestra el error de forma controlada. **El render en una GPU real está pendiente de comprobar manualmente** (`pnpm dev` → http://localhost:5173 → PLAY).
+Verificación: se ha comprobado en el navegador integrado de desarrollo que PLAY carga el motor y el WASM de Havok y que, al no haber GPU disponible, muestra el error de forma controlada. Las pruebas gráficas de la fase 11 cubren el renderizado en escritorio.
 
 ### Fase 2 — Mundos editables y persistencia local ✅
 
@@ -144,7 +149,7 @@ Verificación en el navegador integrado (con `?renderer=null`, porque no hay GPU
 - Al recargar se mantiene lo guardado.
 - Historial, Restablecer e importación (válida e inválida).
 
-**La manipulación con gizmos y la selección con clic necesitan GPU y no se han podido probar aquí.**
+En la fase 11 se verificaron la selección con clic, el desplazamiento vertical con el gizmo y deshacer.
 
 Pendiente (por fase): sandbox y plugin de ejemplo (3); Game Modes (4); menú funcional (5); base de datos, propuestas y votos (6); git y CI (7); API de agentes (8); multijugador real con Colyseus, SQLite y directorio (9); Electron (10).
 
@@ -152,7 +157,7 @@ Limitaciones conocidas:
 
 - El chunk del juego pesa ~2,6 MB (~630 kB gzip), casi todo Babylon, más el WASM de Havok (~2 MB, ~670 kB gzip). Solo se descargan al pulsar PLAY; el menú no los carga. Queda pendiente reducirlo con imports `.pure` de Babylon 9 o con un único backend de render.
 - Tras un salto, el personaje queda apoyado hasta 7 cm más abajo que en reposo, dentro del margen de contacto del controlador de Havok. Es invisible a simple vista.
-- Sin sombras ni postproceso: no son necesarios para demostrar la arquitectura.
+- Las sombras llegaron en la fase 11. El postproceso sigue pendiente.
 - ~~De momento hay un único espacio de mundo local («genesis»).~~ Resuelto en la Fase 5 con la biblioteca de mundos.
 - Guardar en modo juego guarda también el estado de la simulación (p. ej. dónde quedó la caja dinámica). El indicador de cambios sin guardar solo cuenta las ediciones.
 
@@ -252,7 +257,7 @@ Verificación en el navegador integrado (`?renderer=null`):
 - Aplicar un tiempo límite de 2 s termina en «FIN DE LA PARTIDA».
 - Cambiar a modo libre conserva los anillos como datos huérfanos, y volver a la carrera los recupera.
 
-**Sin GPU no se ha podido comprobar el aspecto real de los anillos ni jugar la carrera con el teclado.** La ruta de la plataforma de salto sí está probada con física real en los tests.
+La fase 11 comprueba el aspecto de los anillos y el paso por el primero con teclado. La ruta de la plataforma de salto sí está probada con física real en los tests.
 
 Pendiente:
 
@@ -295,6 +300,52 @@ Verificación en el navegador integrado (`?renderer=null`): crear, jugar, guarda
 
 Pendiente:
 
-- Conectar a un servidor y explorar servidores (9).
 - Reasignar teclas y audio.
-- Los e2e no forman parte de `pnpm check`: necesitan Chromium (`pnpm --filter @universe/client e2e:install`). La CI los ejecutará en la Fase 7.
+- Los e2e no forman parte de `pnpm check`: necesitan Chromium (`pnpm --filter @universe/client e2e:install`). El workflow los ejecuta por separado desde la Fase 7.
+
+### Fase 6 — Gobernanza y COMMUNITY
+
+- Fastify publica el contrato en `/docs/json`. Drizzle aplica las migraciones de PostgreSQL y ejecuta las consultas parametrizadas. PGlite permite ejecutar las mismas pruebas con una base efímera.
+- La identidad web se comprueba por Steam OpenID. La cookie de sesión, el token de juego Ed25519 y las credenciales de agente tienen usos independientes. El simulador solo funciona en local y se rechaza en producción.
+- COMMUNITY incluye propuestas, filtros, historial de aprobaciones, cambios, permisos y resultados. El voto es único por SteamID y propuesta. La política se lee al abrir y se conserva al cierre. La [ADR 0011](adr/0011-gobernanza-y-publicacion.md) describe la política de perfiles privados y la revisión de arquitectura.
+
+### Fase 7 — Git, CI y publicación local
+
+- El servicio de repositorio usa Git bare independiente, ramas de propuesta, rutas restringidas, un clon temporal por operación y comprobación de la revisión. Para plugins nuevos genera el paquete y actualiza el lockfile. El cliente descubre los bundles compilados y las nuevas semillas.
+- La CI ejecuta las comprobaciones y la compilación en contenedores distintos, sin red y con recursos limitados. El cliente puede abrir una preview firmada en un origen local independiente mediante `pnpm preview:package`.
+- Tras la aprobación, un mantenedor inicia el rebase y una segunda validación antes de publicar main, etiqueta y paquete firmado. La plataforma no publica en el remoto de desarrollo. [Guía de configuración y pruebas](AGENT_API.md).
+
+### Fase 8 — CONTRIBUTE y agentes
+
+- CONTRIBUTE ofrece borradores, seguimiento, concesión y revocación de permisos. Los permisos distinguen creación, escritura, repetición de pruebas y solicitud de integración. Las acciones conservan el titular y el identificador de agente.
+- [REST y MCP por stdio](AGENT_API.md) permiten leer el código y la documentación del repositorio de publicación. El [ejemplo](../examples/agent-demo/index.mjs) añade un prefab de baliza con un test y obtiene una preview.
+- Pendientes de validación externa el acceso con una cuenta Steam real y el workflow en GitHub.
+
+### Fase 9 — Servidor dedicado y multijugador
+
+- [ADR 0012](adr/0012-servidor-autohosteado.md). Una sala Colyseus por mundo y proceso con NullEngine, Havok y un aislamiento V8 por plugin. El host valida los comandos y dirige el HUD de carrera al jugador correspondiente.
+- PLAY admite dirección, código y exploración del directorio. Tras revisar los permisos, el cliente solicita una reserva y envía acciones. Interpola las réplicas y anticipa el desplazamiento horizontal propio. El editor local queda separado.
+- La plataforma emite identidades Ed25519 ligadas al origen del servidor. Los operadores gestionan claves del directorio con Steam. Un desafío verifica que el servidor responde antes de incluirlo en el listado durante 60 segundos.
+- SQLite guarda revisiones, copias y vetos. [Guía de alojamiento](SELF_HOSTING.md) con CLI, Docker, comandos de administración y restauración.
+- Dos contextos Chromium jugaron en la misma sala de Circuito con Steam simulado.
+
+### Fase 10 — Escritorio
+
+- [ADR 0013](adr/0013-escritorio.md). Electron carga el cliente compilado y ofrece un puente limitado al marco local. La biblioteca usa WorldStore en archivos con revisiones atómicas.
+- PLAY → HOSTEAR PARTIDA abre una sala privada en loopback o una IPv4 de red local. El servidor dedicado ejecuta los plugins en un proceso de Node separado. Las copias multijugador se identifican por la huella del documento de partida y persisten en SQLite.
+- El anfitrión y otro cliente Chromium entraron en Circuito con contraseña. La prueba verifica los dos jugadores, el cierre y la conservación del mundo individual.
+- La [guía de escritorio](DESKTOP.md) cubre el paquete para Windows x64 y Steam OpenID con plataforma configurada. Quedan pendientes el App ID, los tickets, el navegador de Steam y Steam Datagram Relay.
+
+### Fase 11 — Iluminación, sombras y materiales
+
+- El [ADR 0014](adr/0014-entorno-visual.md) describe la separación entre las preferencias visuales y los datos del mundo. En local y en red, el cliente aplica los ajustes de sombras, cielo y niebla al crear el runtime.
+- `babylon/environment.ts` coordina la luz ambiental, la luz solar y el contraluz. `sky.ts` genera una panorámica determinista. `RenderBridge` registra los objetos que proyectan sombras y `MaterialCache` comparte las texturas de paneles, retículas y cilindros.
+- La cámara conserva la órbita al desplazarse. El editor registra el módulo de intersección de rayos de Babylon para seleccionar las mallas con el puntero.
+- En esta fase las pruebas gráficas cubrían la edición en Genesis y la carrera de Circuito. El escenario jugable y las pruebas gráficas cambiaron en la fase 12.
+
+### Fase 12 — Personaje humano y movimiento
+
+- `main.tsx` carga `Player.tsx` en web y escritorio. Solo la compilación separada `workshop` carga `App.tsx` para regresión. [ADR 0015](adr/0015-personaje.md).
+- `game/movement.ts` crea la superficie y el punto de aparición en memoria. El personaje transitorio recibe el modelo incrustado `human.glb` y un controlador físico. No se monta el editor ni se abre la biblioteca. No hay plugins, pantallas, servicios ni audio en esta escena.
+- A 60 Hz, `Movement` aplica aceleración, frenada y giro a las acciones. Havok resuelve el desplazamiento. `LocomotionAnimator` mezcla las pistas del esqueleto por articulación y sincroniza los dos saltos con el despegue, el vuelo y la llegada al suelo.
+- El ejecutable carga `apps/desktop/src/player.ts` con perfil separado, sin puente nativo y con el audio silenciado. `pnpm desktop:graphics` captura la marcha, la carrera y los saltos en modo automático y WebGL2.

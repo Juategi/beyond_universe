@@ -84,6 +84,18 @@ describe("Game Mode checkpoint-race en el mundo Circuito", () => {
     expect(match.result!.time!).toBeLessThan(103 / 60);
   });
 
+  it("cada jugador ve su siguiente anillo y al salir deja de recibir HUD", async () => {
+    const { host, runtime } = await boot({ ...circuito.rules, countdown: 0 });
+    const other = runtime.spawnPlayer("P2");
+    await run(runtime, host, 5);
+    teleport(runtime, other, RINGS[0]!);
+    await run(runtime, host, 8);
+    expect(JSON.stringify(host.ui("P2"))).toContain("Anillo 2/4");
+    expect(JSON.stringify(host.ui())).toContain("Anillo 1/4");
+    runtime.world.destroy(other);
+    await run(runtime, host, 4);
+    expect(JSON.stringify(host.ui("P2"))).not.toContain("Anillo 2/4");
+  });
   it("si se agota el tiempo límite, la partida termina sin ganador", async () => {
     const { host, runtime } = await boot({ laps: 1, countdown: 0, timeLimit: 1 });
     await run(runtime, host, 75);

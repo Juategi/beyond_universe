@@ -1,9 +1,5 @@
-import {
-  parseWorldDocument,
-  type KeyValueBackend,
-  type WorldDocument,
-  type WorldStore,
-} from "@universe/engine/storage";
+import { parseWorldDocument, type KeyValueBackend, type WorldDocument } from "@universe/engine/storage";
+import type { LocalWorldStore } from "../desktop";
 import { z } from "zod";
 import { TEMPLATES, type WorldTemplate } from "./templates";
 
@@ -78,8 +74,8 @@ export class WorldLibrary {
   readonly #templates: WorldTemplate[];
 
   constructor(
-    private readonly store: WorldStore,
-    private readonly backend: KeyValueBackend,
+    private readonly store: LocalWorldStore,
+    private readonly backend: Pick<KeyValueBackend, "get" | "set">,
     options: { now?: () => Date; templates?: WorldTemplate[] } = {},
   ) {
     this.#now = options.now ?? (() => new Date());

@@ -44,6 +44,13 @@ function triangleGltf(): string {
 }
 
 describe("AssetLoader", () => {
+  it("en red rechaza también modelos relativos y embebidos", () => {
+    const r = createHeadlessRenderer();
+    const loader = new AssetLoader(r.scene, { allowModels: false });
+    for (const url of ["modelo.glb", triangleGltf()])
+      expect(() => loader.resolve(url)).toThrow(/desactivados/);
+    r.dispose();
+  });
   it("instancia un modelo glTF bajo el nodo de la entidad", async () => {
     const r = createHeadlessRenderer();
     const loader = new AssetLoader(r.scene);

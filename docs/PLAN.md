@@ -360,6 +360,15 @@ Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actu
 - Electron con servidor embebido («Hostear partida»), guardado en archivos y pasos documentados para Steam (App ID, session tickets, navegador de servidores de Steam, Steam Datagram Relay).
 - **Hecho cuando**: desde la app de escritorio se hostea una partida y otro cliente se une.
 
+### Fase 11 — Calidad visual (ampliación del plan original)
+- Iluminación, sombras dinámicas, cielo, niebla y materiales en el cliente local y de red. Mantener la compatibilidad con los mundos guardados y el servidor sin GPU.
+- Se verifica en Genesis y Circuito con WebGPU y WebGL2, incluyendo la selección del editor y el movimiento con teclado.
+
+### Fase 12 — Personaje humano y movimiento
+
+- Abrir una escena individual vacía con cámara en tercera persona. El único control de juego es mover al personaje. Dejar fuera la construcción, los objetos interactivos, los menús, los objetivos y el audio.
+- Mezclar las animaciones de reposo, marcha, carrera y salto con la simulación física y probar el personaje tanto en web como en Windows. Conservar los datos y las pruebas de fases anteriores por separado.
+
 > Las fases 1–4 (motor) y 6 (plataforma) pueden avanzar en paralelo. La 9 depende de 1–4 y de la emisión de tokens de la 6.
 
 ---

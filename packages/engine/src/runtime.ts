@@ -1,7 +1,4 @@
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight.js";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color.js";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { setupEnvironment, type ShadowQuality } from "./babylon/environment.js";
 import { AssetLoader, type AssetLoaderOptions } from "./babylon/assets.js";
 import { RenderBridge } from "./babylon/render-bridge.js";
 import {
@@ -47,6 +44,8 @@ export interface RuntimeOptions {
   assets?: AssetLoaderOptions;
   registry?: ComponentRegistry;
   fixedDt?: number;
+  shadows?: ShadowQuality;
+  atmosphere?: boolean;
 }
 
 /**
@@ -63,6 +62,7 @@ export class Runtime {
   readonly meta: WorldMeta;
   readonly #renderer: Renderer;
   readonly #assets: AssetLoader;
+  readonly #environment: ReturnType<typeof setupEnvironment>;
   #running = false;
   #mode: RuntimeMode = "play";
   #localPlayer: Entity | null = null;
@@ -79,10 +79,21 @@ export class Runtime {
     this.world.setResource(PlayerInputs, new Map());
     this.scheduler = new Scheduler(this.world, options.fixedDt ? { fixedDt: options.fixedDt } : {});
 
-    setupEnvironment(options.renderer, doc);
+    this.#environment = setupEnvironment(
+      options.renderer,
+      doc.settings,
+      options.shadows ?? "high",
+      options.atmosphere ?? true,
+    );
     this.physics = new HavokPhysics(scene, options.havok, doc.settings.gravity);
     this.#assets = new AssetLoader(scene, options.assets);
-    this.bridge = new RenderBridge(this.world, scene, this.#assets);
+    this.bridge = new RenderBridge(
+      this.world,
+      scene,
+      this.#assets,
+      this.#environment.shadows,
+      options.renderer.backend !== "null",
+    );
     this.camera = new FollowCamera(scene, options.canvas);
 
     this.loadReport = loadWorldDocument(doc, this.world);
@@ -195,23 +206,10 @@ export class Runtime {
     this.scheduler.dispose();
     this.physics.dispose();
     this.#assets.dispose();
+    this.#environment.dispose();
   }
 }
 
 export function createRuntime(options: RuntimeOptions): Runtime {
   return new Runtime(options);
-}
-
-function setupEnvironment(renderer: Renderer, doc: WorldDocument): void {
-  const { scene } = renderer;
-  const sky = Color3.FromHexString(doc.settings.skyColor);
-  scene.clearColor = new Color4(sky.r, sky.g, sky.b, 1);
-  scene.ambientColor = new Color3(0.2, 0.22, 0.28);
-
-  const hemi = new HemisphericLight("ambient", new Vector3(0.2, 1, 0.1), scene);
-  hemi.intensity = doc.settings.ambientIntensity;
-  hemi.groundColor = new Color3(0.12, 0.13, 0.18);
-
-  const sun = new DirectionalLight("sun", new Vector3(-0.4, -1, -0.3), scene);
-  sun.intensity = doc.settings.sunIntensity;
 }

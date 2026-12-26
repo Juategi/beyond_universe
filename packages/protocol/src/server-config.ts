@@ -22,10 +22,15 @@ export const serverConfigSchema = z
     password: z.string().min(4).max(128).nullable().default(null),
     maxPlayers: z.number().int().min(1).max(1000).default(16),
     tickRate: z.number().int().min(10).max(120).default(30),
-    world: z.string().min(1).default("genesis"),
+    world: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,63}$/)
+      .default("genesis"),
     gameMode: z.string().min(1).default("free"),
     universeVersion: z.string().regex(/^\d+\.\d+\.\d+/),
-    plugins: z.record(z.string(), z.string()).default({}),
+    plugins: z
+      .record(z.string().regex(/^[a-z][a-z0-9-]{0,63}$/), z.string().regex(/^\d+\.\d+\.\d+$/))
+      .default({}),
     allowUnofficialPlugins: z.boolean().default(false),
     /**
      * steam: identidad de Steam (token firmado por la plataforma con el SteamID como sujeto, o ticket de Steam).
@@ -33,16 +38,18 @@ export const serverConfigSchema = z
      */
     auth: z.enum(["steam", "none"]).default("steam"),
     /** SteamID64 de los administradores. */
+    bans: z.array(steamId64).default([]),
     admins: z.array(steamId64).default([]),
     /** Si no está vacía, solo pueden entrar estos SteamID64. */
     whitelist: z.array(steamId64).default([]),
     backups: z
       .object({
-        everyMinutes: z.number().int().min(1).default(30),
+        everyMinutes: z.number().int().min(1).max(35000).default(30),
         keep: z.number().int().min(1).default(20),
       })
       .default({ everyMinutes: 30, keep: 20 }),
   })
+  .strict()
   .superRefine((cfg, ctx) => {
     if (cfg.visibility === "public" && cfg.auth === "none") {
       ctx.addIssue({
@@ -51,11 +58,11 @@ export const serverConfigSchema = z
         message: "Un servidor público necesita identidad de Steam (auth: steam).",
       });
     }
-    if (cfg.auth === "none" && (cfg.admins.length || cfg.whitelist.length)) {
+    if (cfg.auth === "none" && (cfg.bans.length || cfg.admins.length || cfg.whitelist.length)) {
       ctx.addIssue({
         code: "custom",
         path: ["auth"],
-        message: "admins y whitelist usan SteamID64: necesitan auth: steam.",
+        message: "bans, admins y whitelist usan SteamID64: necesitan auth: steam.",
       });
     }
   });

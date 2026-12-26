@@ -39,18 +39,18 @@ La carpeta se llama igual que el `id` del plugin.
 
 ## Capacidades
 
-| Capacidad            | API                                                                                                                                                     | Estado             |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `world.read`         | Las consultas devuelven cualquier entidad (sin ella, solo las propias)                                                                                  | Implementada       |
-| `world.write:own`    | `ctx.world.create / set / remove / destroy` sobre entidades creadas por el plugin; `set / remove` también sobre las que llevan un componente del plugin | Implementada       |
-| `world.write:any`    | Lo mismo sobre cualquier entidad (solo Game Modes)                                                                                                      | Implementada       |
-| `physics.impulse`    | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                        | Implementada       |
-| `input.read`         | `ctx.input.get(playerId)`                                                                                                                               | Implementada       |
-| `physics.query`      | Raycasts                                                                                                                                                | Pendiente          |
-| `ui.hud`, `ui.panel` | `ctx.ui.setHud(node)`, `ctx.ui.setScreen(node)` (UI declarativa)                                                                                        | Implementada       |
-| `storage.world`      | Datos persistentes del plugin                                                                                                                           | Pendiente          |
-| `players.read`       | `ctx.players.list()` y avisos de entrada y salida en Game Modes                                                                                         | Implementada       |
-| `net.broadcast`      | Eventos a los jugadores de la sala                                                                                                                      | Pendiente (Fase 9) |
+| Capacidad            | API                                                                                                                                                     | Estado       |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| `world.read`         | Las consultas devuelven cualquier entidad (sin ella, solo las propias)                                                                                  | Implementada |
+| `world.write:own`    | `ctx.world.create / set / remove / destroy` sobre entidades creadas por el plugin; `set / remove` también sobre las que llevan un componente del plugin | Implementada |
+| `world.write:any`    | Lo mismo sobre cualquier entidad (solo Game Modes)                                                                                                      | Implementada |
+| `physics.impulse`    | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                        | Implementada |
+| `input.read`         | `ctx.input.get(playerId)`                                                                                                                               | Implementada |
+| `physics.query`      | Raycasts                                                                                                                                                | Pendiente    |
+| `ui.hud`, `ui.panel` | `ctx.ui.setHud(node, playerId?)`, `ctx.ui.setScreen(node)` (UI declarativa)                                                                             | Implementada |
+| `storage.world`      | Datos persistentes del plugin                                                                                                                           | Pendiente    |
+| `players.read`       | `ctx.players.list()` y avisos de entrada y salida en Game Modes                                                                                         | Implementada |
+| `net.broadcast`      | `ctx.net.broadcast("Salida")` muestra un aviso de texto a todos los jugadores. Hasta 200 caracteres y un aviso por segundo por plugin.                  | Implementada |
 
 ## Código
 
@@ -159,4 +159,4 @@ Separa la lógica pura (geometría, reglas) en funciones y pruébala sin sandbox
 - Los prefabs del plugin aparecen en la paleta del editor y sus componentes, en el inspector (también se pueden añadir a cualquier objeto).
 - El diálogo **Plugins** muestra el estado (activo, aviso, desactivado, detenido o no se pudo cargar), las capacidades, el consumo por tick, los comandos rechazados y el registro.
 - En PLAY → **MUNDOS LOCALES** están Genesis (modo libre) y Circuito (carrera con `checkpoint-race`), y se pueden crear mundos nuevos a partir de ellos.
-- De momento el cliente solo incluye los plugins oficiales del repositorio (`apps/client/src/game/plugins.ts`). Los plugins de la comunidad llegan con el flujo de propuestas (Fase 7) y los de servidores de terceros, con el multijugador (Fase 9).
+- En multijugador los plugins se ejecutan en el servidor. La pantalla previa muestra versiones, huellas y capacidades. `ctx.ui.setHud(node, playerId)` permite que cada jugador vea su propio marcador. Consulta la [guía del operador](SELF_HOSTING.md).

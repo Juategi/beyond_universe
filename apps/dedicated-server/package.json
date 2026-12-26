@@ -8,13 +8,26 @@
     "universe-server": "dist/cli.js"
   },
   "scripts": {
-    "dev": "tsx watch src/cli.ts --config server.example.yaml",
+    "dev": "tsx watch --no-node-snapshot src/cli.ts --config server.example.yaml",
     "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/cli.js",
+    "start": "node --no-node-snapshot dist/cli.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --execArgv=--no-node-snapshot"
   },
   "dependencies": {
+    "@colyseus/core": "0.17.56",
+    "@colyseus/ws-transport": "0.17.13",
+    "@colyseus/sdk": "0.17.43",
+    "@colyseus/schema": "^4.0.7",
+    "@universe/engine": "workspace:*",
+    "@universe/plugin-runtime": "workspace:*",
+    "@universe/plugin-sdk": "workspace:*",
+    "@universe/gamemode-checkpoint-race": "workspace:*",
+    "@universe/plugin-jump-pads": "workspace:*",
+    "@universe/worlds": "workspace:*",
+    "isolated-vm": "6.1.2",
+    "esbuild": "^0.28.2",
+    "zod": "^4.6.7",
     "@universe/protocol": "workspace:*",
     "@universe/shared": "workspace:*",
     "yaml": "^2.9.1"

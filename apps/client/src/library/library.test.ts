@@ -2,6 +2,7 @@ import { MemoryBackend, WorldStore } from "@universe/engine/storage";
 import genesis from "@universe/worlds/genesis.world.json";
 import { beforeEach, describe, expect, it } from "vitest";
 import { LibraryError, normalizeName, slugify, WorldLibrary } from "./library";
+import { TEMPLATES } from "./templates";
 
 let backend: MemoryBackend;
 let store: WorldStore;
@@ -36,7 +37,7 @@ describe("nombres e ids", () => {
 describe("WorldLibrary", () => {
   it("sin nada guardado muestra los mundos semilla como originales", async () => {
     const { worlds, trash } = await library.list();
-    expect(worlds.map((w) => [w.id, w.saved, w.gameMode])).toEqual([
+    expect(worlds.slice(0, 2).map((w) => [w.id, w.saved, w.gameMode])).toEqual([
       ["genesis", false, "free"],
       ["circuito", false, "checkpoint-race"],
     ]);
@@ -112,7 +113,7 @@ describe("WorldLibrary", () => {
 
   it("explica en español un archivo que no es un mundo", async () => {
     await expect(library.importWorld({ hola: 1 }, "x.world")).rejects.toThrow();
-    expect(await ids()).toEqual(["genesis", "circuito"]);
+    expect(await ids()).toEqual(TEMPLATES.map((t) => t.id));
   });
 
   it("la papelera oculta sin borrar, y se puede restaurar", async () => {
@@ -146,7 +147,7 @@ describe("WorldLibrary", () => {
   it("si se borra un mundo semilla guardado, su original vuelve a aparecer", async () => {
     await store.save(await library.document("circuito"));
     await library.trash("circuito");
-    expect(await ids()).toEqual(["genesis"]);
+    expect(await ids()).toEqual(TEMPLATES.map((t) => t.id).filter((id) => id !== "circuito"));
     await library.purge("circuito");
     expect((await library.list()).worlds.find((w) => w.id === "circuito")?.saved).toBe(false);
   });

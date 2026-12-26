@@ -137,6 +137,7 @@ export function startGuest(port: GuestPort): void {
   const knownPlayers = new Map<string, PlayerInfo>();
   /** Game Mode activo: reglas ya validadas y estado de la partida. */
   let mode: { rules: unknown; started: boolean; ended: boolean } | null = null;
+  const huds = new Map<string, UiNode | null>();
   const pendingUi: { hud?: UiNode | null; screen?: UiNode | null } = {};
   const sentUi = { hud: "null", screen: "null" };
   const created = new Map<number, number>();
@@ -221,9 +222,19 @@ export function startGuest(port: GuestPort): void {
         return players.map((p) => ({ ...p }));
       },
     },
+    net: {
+      broadcast(message) {
+        need("net.broadcast");
+        commands.push({ op: "broadcast", message });
+      },
+    },
     ui: {
-      setHud(node) {
+      setHud(node, player) {
         need("ui.hud");
+        if (player !== undefined) {
+          huds.set(player, structuredClone(node));
+          return;
+        }
         pendingUi.hud = node === null ? null : structuredClone(node);
       },
       setScreen(node) {
@@ -243,7 +254,11 @@ export function startGuest(port: GuestPort): void {
   };
 
   const takeUi = () => {
-    const out: { hud?: UiNode | null; screen?: UiNode | null } = {};
+    const out: { hud?: UiNode | null; screen?: UiNode | null; huds?: [string, UiNode | null][] } = {};
+    if (huds.size) {
+      out.huds = [...huds];
+      huds.clear();
+    }
     for (const slot of ["hud", "screen"] as const) {
       if (!(slot in pendingUi)) continue;
       const value = pendingUi[slot] ?? null;

@@ -1,7 +1,7 @@
 /**
  * Sandbox con `worker_threads` para Node (tests, CI y herramientas). Aísla bloqueos y bucles infinitos
  * y limita la memoria, pero NO es una barrera de seguridad frente a código hostil: en Node el plugin
- * podría alcanzar APIs del sistema. El servidor dedicado usará `isolated-vm` (Fase 9).
+ * podría alcanzar APIs del sistema. El servidor dedicado usa `isolated-vm` (ADR 0012).
  */
 import { Worker } from "node:worker_threads";
 import type { PluginManifest } from "@universe/plugin-sdk";

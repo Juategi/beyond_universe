@@ -2,9 +2,13 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { SettingsScreen } from "./menu/SettingsScreen";
 import { WorldsScreen } from "./menu/WorldsScreen";
 import { loadSettings, type Settings } from "./settings";
+import { desktop } from "./desktop";
 
 // El motor (Babylon + Havok) se descarga solo al entrar en un mundo.
+const HostScreen = lazy(() => import("./menu/HostScreen"));
+const ServersScreen = lazy(() => import("./menu/ServersScreen"));
 const GameScreen = lazy(() => import("./game/GameScreen"));
+const CommunityScreen = lazy(() => import("./menu/CommunityScreen"));
 
 export interface MenuItem {
   id: string;
@@ -19,28 +23,46 @@ type Screen =
   | { kind: "menu" }
   | { kind: "play" }
   | { kind: "worlds" }
+  | { kind: "host" }
+  | { kind: "connect" | "browse" }
   | { kind: "settings" }
+  | { kind: "community" | "contribute" }
   | { kind: "game"; worldId: string };
 
 /** Ruta de migas que se muestra bajo el título. */
 const TRAIL: Record<Exclude<Screen["kind"], "game">, string[]> = {
   menu: [],
   play: ["PLAY"],
+  host: ["PLAY", "HOSTEAR PARTIDA"],
+  connect: ["PLAY", "CONECTAR A SERVIDOR"],
+  browse: ["PLAY", "EXPLORAR SERVIDORES"],
   worlds: ["PLAY", "MUNDOS LOCALES"],
   settings: ["SETTINGS"],
+  community: ["COMMUNITY"],
+  contribute: ["CONTRIBUTE"],
 };
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>({ kind: "menu" });
+  const [screen, setScreen] = useState<Screen>(() => ({
+    kind:
+      typeof window !== "undefined" && new URLSearchParams(location.search).has("community")
+        ? "community"
+        : "menu",
+  }));
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const go = useCallback((next: Screen) => setScreen(next), []);
 
   // Escape vuelve atrás en los menús (dentro de un mundo lo gestiona la pantalla de juego).
   useEffect(() => {
-    if (screen.kind === "menu" || screen.kind === "game") return;
-    const back: Screen = screen.kind === "worlds" ? { kind: "play" } : { kind: "menu" };
+    if (screen.kind === "menu" || screen.kind === "game" || screen.kind === "host") return;
+    const back: Screen = ["connect", "browse", "worlds"].includes(screen.kind)
+      ? { kind: "play" }
+      : { kind: "menu" };
     const onKey = (e: KeyboardEvent) => {
-      const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement;
+      const typing =
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLSelectElement ||
+        e.target instanceof HTMLTextAreaElement;
       if (e.code === "Escape" && !typing) setScreen(back);
     };
     window.addEventListener("keydown", onKey);
@@ -73,10 +95,43 @@ export function App() {
       </header>
       <main className="menu-body">
         {screen.kind === "menu" && (
-          <MainMenu onPlay={() => go({ kind: "play" })} onSettings={() => go({ kind: "settings" })} />
+          <MainMenu
+            onPlay={() => go({ kind: "play" })}
+            onSettings={() => go({ kind: "settings" })}
+            onCommunity={() => go({ kind: "community" })}
+            onContribute={() => go({ kind: "contribute" })}
+          />
+        )}
+        {(screen.kind === "community" || screen.kind === "contribute") && (
+          <Suspense fallback={<p>Cargando la comunidad…</p>}>
+            <CommunityScreen
+              contribute={screen.kind === "contribute"}
+              onToggle={() => go({ kind: screen.kind === "community" ? "contribute" : "community" })}
+              onBack={() => go({ kind: "menu" })}
+            />
+          </Suspense>
         )}
         {screen.kind === "play" && (
-          <PlayMenu onLocal={() => go({ kind: "worlds" })} onBack={() => go({ kind: "menu" })} />
+          <PlayMenu
+            onHost={() => go({ kind: "host" })}
+            onServers={(kind) => go({ kind })}
+            onLocal={() => go({ kind: "worlds" })}
+            onBack={() => go({ kind: "menu" })}
+          />
+        )}
+        {screen.kind === "host" && desktop && (
+          <Suspense fallback={<p>Cargando mundos…</p>}>
+            <HostScreen bridge={desktop} settings={settings} back={() => go({ kind: "play" })} />
+          </Suspense>
+        )}
+        {(screen.kind === "connect" || screen.kind === "browse") && (
+          <Suspense fallback={<p>Cargando servidores…</p>}>
+            <ServersScreen
+              browse={screen.kind === "browse"}
+              settings={settings}
+              back={() => go({ kind: "play" })}
+            />
+          </Suspense>
         )}
         {screen.kind === "worlds" && (
           <WorldsScreen
@@ -89,7 +144,9 @@ export function App() {
         )}
       </main>
       <footer className="status">
-        Fase 5 · Shell de interfaz · lo marcado como «pendiente» aún no existe
+        {desktop
+          ? "Escritorio · Integración nativa de Steam pendiente"
+          : "Multijugador en servidores de la comunidad"}
       </footer>
     </div>
   );
@@ -119,28 +176,68 @@ export function MenuList({ label, items }: { label: string; items: MenuItem[] })
   );
 }
 
-export function MainMenu({ onPlay, onSettings }: { onPlay: () => void; onSettings: () => void }) {
+export function MainMenu({
+  onPlay,
+  onSettings,
+  onCommunity,
+  onContribute,
+}: {
+  onPlay: () => void;
+  onSettings: () => void;
+  onCommunity: () => void;
+  onContribute: () => void;
+}) {
   return (
     <MenuList
       label="Menú principal"
       items={[
         { id: "play", label: "PLAY", note: "mundos locales y servidores", onSelect: onPlay },
-        { id: "community", label: "COMMUNITY", note: "propuestas y votaciones", pendingPhase: 6 },
-        { id: "contribute", label: "CONTRIBUTE", note: "contribuir con agentes", pendingPhase: 8 },
+        { id: "community", label: "COMMUNITY", note: "propuestas y votaciones", onSelect: onCommunity },
+        { id: "contribute", label: "CONTRIBUTE", note: "contribuir con agentes", onSelect: onContribute },
         { id: "settings", label: "SETTINGS", note: "gráficos, cámara y controles", onSelect: onSettings },
       ]}
     />
   );
 }
 
-export function PlayMenu({ onLocal, onBack }: { onLocal: () => void; onBack: () => void }) {
+export function PlayMenu({
+  onLocal,
+  onHost,
+  onServers,
+  onBack,
+}: {
+  onServers: (kind: "connect" | "browse") => void;
+  onLocal: () => void;
+  onHost?: () => void;
+  onBack: () => void;
+}) {
   return (
     <MenuList
       label="Jugar"
       items={[
         { id: "local", label: "MUNDOS LOCALES", note: "crear, editar y jugar", onSelect: onLocal },
-        { id: "connect", label: "CONECTAR A SERVIDOR", note: "por dirección", pendingPhase: 9 },
-        { id: "browse", label: "EXPLORAR SERVIDORES", note: "servidores públicos", pendingPhase: 9 },
+        ...(desktop && onHost
+          ? [
+              {
+                id: "host",
+                label: "HOSTEAR PARTIDA",
+                note: "en este equipo o por red local",
+                onSelect: onHost,
+              },
+            ]
+          : []),
+        {
+          id: "connect",
+          label: "CONECTAR A SERVIDOR",
+          note: "por dirección",
+          onSelect: () => onServers("connect"),
+        },
+        {
+          id: "browse",
+          label: "EXPLORAR SERVIDORES",
+          note: "servidores públicos",
+          onSelect: () => onServers("browse"),
+        },
         { id: "back", label: "VOLVER", note: "menú principal · Esc", onSelect: onBack },
       ]}
     />

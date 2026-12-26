@@ -28,10 +28,13 @@ export class FollowCamera implements System {
   target: Entity | null = null;
   /** Sin objetivo: la entrada de movimiento desplaza el punto que mira la cámara (modo edición). */
   freeFly = false;
+  targetOffset = 0.6;
   #smoothed: Vector3 | null = null;
 
   constructor(scene: Scene, canvas?: HTMLCanvasElement) {
-    this.camera = new ArcRotateCamera("camera", -Math.PI / 2, 1.15, 9, new Vector3(0, 1, 0), scene);
+    this.camera = new ArcRotateCamera("camera", -Math.PI / 2, 1.43, 9, new Vector3(0, 1, 0), scene);
+    // Al seguir al jugador se traslada la órbita completa, conservando el zoom y la orientación.
+    this.camera.overrideCloneAlphaBetaRadius = true;
     this.camera.lowerRadiusLimit = 3;
     this.camera.upperRadiusLimit = 40;
     this.camera.lowerBetaLimit = 0.15;
@@ -68,7 +71,7 @@ export class FollowCamera implements System {
     }
     const t = world.get(this.target, Transform);
     if (!t) return;
-    const goal = new Vector3(t.position[0], t.position[1] + 0.6, t.position[2]);
+    const goal = new Vector3(t.position[0], t.position[1] + this.targetOffset, t.position[2]);
     if (!this.#smoothed) this.#smoothed = goal.clone();
     const k = 1 - Math.exp(-dt * 14);
     this.#smoothed = Vector3.Lerp(this.#smoothed, goal, k);

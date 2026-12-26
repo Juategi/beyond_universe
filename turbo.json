@@ -9,13 +9,32 @@
       "dependsOn": ["^build"]
     },
     "test": {
+      "passThroughEnv": ["VITEST_MAX_WORKERS"],
       "dependsOn": ["^build"]
     },
     "e2e": {
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "@universe/platform#build", "@universe/dedicated-server#build"],
+      "passThroughEnv": ["DOCKER_MULTIPLAYER"],
       "cache": false
     },
     "dev": {
+      "passThroughEnv": [
+        "CLIENT_ORIGIN",
+        "PLATFORM_PORT",
+        "DATABASE_URL",
+        "DIRECTORY_TOKEN",
+        "DIRECTORY_URL",
+        "SERVER_BIND",
+        "SERVER_ADDRESS",
+        "PLATFORM_PUBLIC_KEY",
+        "PLATFORM_PRIVATE_KEY",
+        "MAINTAINERS",
+        "STEAM_API_KEY",
+        "STEAM_SIMULATOR_ID",
+        "UNIVERSE_REPO",
+        "ARTIFACTS_DIR",
+        "NODE_ENV"
+      ],
       "dependsOn": ["^build"],
       "cache": false,
       "persistent": true

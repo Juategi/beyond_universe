@@ -6,6 +6,8 @@ export const settingsSchema = z.object({
   renderer: z.enum(["auto", "webgl"]).default("auto"),
   /** Fracción de la resolución de pantalla con la que se dibuja (menos = más rápido). */
   resolution: z.union([z.literal(1), z.literal(0.75), z.literal(0.5)]).default(1),
+  shadows: z.enum(["off", "medium", "high"]).default("high"),
+  atmosphere: z.boolean().default(true),
   showStats: z.boolean().default(true),
   /** Multiplica la velocidad de giro de la cámara con el ratón. */
   cameraSensitivity: z.number().min(0.25).max(3).default(1),

@@ -1,8 +1,9 @@
 import { IndexedDBBackend, MemoryBackend, WorldStore, type KeyValueBackend } from "@universe/engine/storage";
+import { desktop, type LocalWorldStore } from "../desktop";
 import { WorldLibrary } from "../library/library";
 
 export interface LocalStore {
-  store: WorldStore;
+  store: LocalWorldStore;
   library: WorldLibrary;
   /** false si IndexedDB no está disponible: lo guardado se pierde al cerrar. */
   persistent: boolean;
@@ -11,11 +12,19 @@ export interface LocalStore {
 let cached: LocalStore | null = null;
 
 /**
- * Almacén local de mundos del jugador (IndexedDB del navegador). Usa la entrada ligera del motor,
+ * Almacén local de mundos del jugador (archivos en escritorio o IndexedDB en web). Usa la entrada ligera del motor,
  * así que el menú puede listar mundos sin descargar Babylon.
  */
 export function getLocalStore(): LocalStore {
   if (cached) return cached;
+  const bridge = desktop;
+  if (bridge) {
+    const library = new WorldLibrary(bridge, {
+      get: () => bridge.getMeta(),
+      set: (_, value) => bridge.setMeta(value),
+    });
+    return (cached = { store: bridge, library, persistent: true });
+  }
   let backend: KeyValueBackend;
   let persistent = true;
   try {

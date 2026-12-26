@@ -87,6 +87,8 @@ export class CharacterSystem implements System {
       if (this.#launched.has(entity) && current[1] <= 0) this.#launched.delete(entity);
       let velocity: Vec3;
       if (support.supported && !this.#launched.has(entity)) {
+        // Havok puede seguir detectando apoyo durante los primeros centímetros del despegue.
+        if (input.jump && cfg.jumpSpeed > 0) this.#launched.add(entity);
         velocity = [desired[0], input.jump ? cfg.jumpSpeed : 0, desired[2]];
       } else {
         const k = cfg.airControl;

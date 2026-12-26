@@ -1,0 +1,27 @@
+{
+  "name": "@universe/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "productName": "Universe",
+  "type": "module",
+  "main": "dist/player.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "start": "node launch.mjs",
+    "test:desktop": "pnpm --filter @universe/client exec playwright test -c playwright.desktop.config.ts",
+    "portable": "node player-package.mjs"
+  },
+  "dependencies": {
+    "@universe/engine": "workspace:*",
+    "@universe/protocol": "workspace:*",
+    "@universe/shared": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@universe/client": "workspace:*",
+    "@universe/dedicated-server": "workspace:*",
+    "electron": "45.8.2"
+  }
+}

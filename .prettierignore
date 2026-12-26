@@ -5,3 +5,6 @@ pnpm-lock.yaml
 docs/PROMPT.md
 docs/PLAN.md
 .claude
+data
+test-results
+playwright-report

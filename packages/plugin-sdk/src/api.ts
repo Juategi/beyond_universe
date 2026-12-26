@@ -111,9 +111,13 @@ export interface PluginContext {
     /** Jugadores conectados. Requiere `players.read`. */
     list(): PlayerInfo[];
   };
+  readonly net: {
+    /** Aviso de texto para toda la sala. Requiere net.broadcast. */
+    broadcast(message: string): void;
+  };
   readonly ui: {
-    /** Elemento fijo del HUD (o `null` para quitarlo). Requiere `ui.hud`. */
-    setHud(node: UiNode | null): void;
+    /** HUD común o para un jugador concreto. `null` quita el elemento. Requiere `ui.hud`. */
+    setHud(node: UiNode | null, player?: string): void;
     /** Pantalla superpuesta (o `null` para cerrarla). Requiere `ui.panel`. */
     setScreen(node: UiNode | null): void;
   };

@@ -44,16 +44,22 @@ export function isTypingTarget(target: EventTarget | null): boolean {
 
 /** Convierte el estado de las teclas en acciones. */
 export class KeyboardInput {
+  #queuedJump = false;
   readonly #pressed = new Set<string>();
   readonly #onDown = (e: KeyboardEvent) => {
     if (isTypingTarget(e.target)) return;
     if (this.#isBound(e.code)) {
+      // Una pulsación breve puede empezar y terminar entre dos pasos de física.
+      if (!e.repeat && this.bindings.jump.includes(e.code)) this.#queuedJump = true;
       this.#pressed.add(e.code);
       e.preventDefault();
     }
   };
   readonly #onUp = (e: KeyboardEvent) => this.#pressed.delete(e.code);
-  readonly #onBlur = () => this.#pressed.clear();
+  readonly #onBlur = () => {
+    this.#queuedJump = false;
+    this.#pressed.clear();
+  };
 
   constructor(
     private readonly target: Window,
@@ -73,7 +79,9 @@ export class KeyboardInput {
       x /= len;
       y /= len;
     }
-    return { move: { x, y }, jump: on("jump"), sprint: on("sprint") };
+    const jump = this.#queuedJump || on("jump");
+    this.#queuedJump = false;
+    return { move: { x, y }, jump, sprint: on("sprint") };
   }
 
   #isBound(code: string): boolean {
@@ -84,6 +92,6 @@ export class KeyboardInput {
     this.target.removeEventListener("keydown", this.#onDown);
     this.target.removeEventListener("keyup", this.#onUp);
     this.target.removeEventListener("blur", this.#onBlur);
-    this.#pressed.clear();
+    this.#onBlur();
   }
 }

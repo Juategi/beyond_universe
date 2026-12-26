@@ -1,4 +1,4 @@
-import type { AssetContainer } from "@babylonjs/core/assetContainer.js";
+import type { AssetContainer, InstantiatedEntries } from "@babylonjs/core/assetContainer.js";
 import { LoadAssetContainerAsync } from "@babylonjs/core/Loading/sceneLoader.js";
 import type { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Scene } from "@babylonjs/core/scene.js";
@@ -24,6 +24,10 @@ function dataUriOptions(url: string): { pluginExtension?: string } {
 export interface AssetLoaderOptions {
   /** Prefijo para rutas relativas, p. ej. "/assets/". */
   baseUrl?: string;
+  /** En red no se cargan modelos de terceros. */
+  allowModels?: boolean;
+  /** Modelos empaquetados por el cliente. El mundo solo guarda su nombre lógico. */
+  embedded?: ReadonlyMap<string, string>;
 }
 
 /** Carga glTF/GLB una vez por URL y crea instancias independientes para cada entidad. */
@@ -33,17 +37,20 @@ export class AssetLoader {
 
   constructor(
     private readonly scene: Scene,
-    options: AssetLoaderOptions = {},
+    private readonly options: AssetLoaderOptions = {},
   ) {
     this.#baseUrl = options.baseUrl ?? "/assets/";
   }
 
   resolve(url: string): string {
+    if (this.options.allowModels === false) throw new Error("Modelos desactivados en esta sesión");
     if (!isAllowedAssetUrl(url)) throw new Error(`URL de asset no permitida: ${url.slice(0, 80)}`);
+    const embedded = this.options.embedded?.get(url);
+    if (embedded?.startsWith("data:model/gltf-binary;base64,")) return embedded;
     return url.startsWith("data:") ? url : this.#baseUrl + url;
   }
 
-  async instantiate(url: string, parent: TransformNode): Promise<void> {
+  async instantiate(url: string, parent: TransformNode): Promise<InstantiatedEntries | undefined> {
     const resolved = this.resolve(url);
     let container = this.#containers.get(resolved);
     if (!container) {
@@ -57,6 +64,11 @@ export class AssetLoader {
       doNotInstantiate: true,
     });
     for (const node of instance.rootNodes) node.parent = parent;
+    parent.onDisposeObservable.addOnce(() => {
+      for (const group of instance.animationGroups) group.dispose();
+      for (const skeleton of instance.skeletons) skeleton.dispose();
+    });
+    return instance;
   }
 
   dispose(): void {

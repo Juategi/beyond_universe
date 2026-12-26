@@ -2,6 +2,8 @@
 
 Guía para agentes de IA (y personas) que contribuyen al universo. Explica qué es el proyecto, cada una de sus partes y las reglas de trabajo. Léela entera antes de modificar nada. El estado actual y lo que queda por hacer están en [PROGRESO.md](PROGRESO.md).
 
+> **Fase 12 vigente.** El juego de web y escritorio abre directamente `apps/client/src/Player.tsx`. Solo hay un humano animado, suelo y cámara. Mantén fuera de esta entrada el editor, los objetos interactivos, las mecánicas, los menús, los servicios y el audio. Las siguientes secciones describen también los subsistemas de fases anteriores, conservados para desarrollo y pruebas de regresión en `workshop`. Consulta el [ADR 0015](docs/adr/0015-personaje.md).
+
 ## 1. Qué es Universe
 
 Universe es un videojuego 3D cuyo propósito es que **los jugadores y sus agentes de IA construyan el propio juego**. El motor ofrece un mundo, un personaje y herramientas. Las mecánicas, los modos de juego y el contenido los añade la comunidad como **plugins** y **Game Modes**, mediante propuestas que se votan.
@@ -23,21 +25,21 @@ Documentos de referencia:
 | Documento                                    | Contenido                                                   |
 | -------------------------------------------- | ----------------------------------------------------------- |
 | [docs/PROMPT.md](docs/PROMPT.md)             | La visión y los requisitos originales del proyecto          |
-| [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–10 |
+| [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–12 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | La arquitectura vigente y qué funciona en cada fase         |
 | [docs/PLUGINS.md](docs/PLUGINS.md)           | Guía para escribir plugins y Game Modes                     |
-| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0010)                        |
+| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0015)                        |
 | [PROGRESO.md](PROGRESO.md)                   | Fase actual, lo hecho, lo pendiente y los límites conocidos |
 
 ## 2. Quién opera qué
 
-| Pieza                                                                                   | Quién la opera | Estado                                                          |
-| --------------------------------------------------------------------------------------- | -------------- | --------------------------------------------------------------- |
-| Plataforma de gobernanza (cuentas Steam, propuestas, votos, API de agentes, directorio) | El proyecto    | Esqueleto (`/health`, OpenAPI)                                  |
-| Repositorio universo, CI y releases                                                     | El proyecto    | Pendiente (Fase 7)                                              |
-| Directorio de servidores públicos (solo un listado)                                     | El proyecto    | Pendiente (Fase 9)                                              |
-| Servidores de juego y sus mundos                                                        | Los jugadores  | CLI con configuración validada; juego en red pendiente (Fase 9) |
-| Mundos de un jugador                                                                    | El jugador     | Funciona (IndexedDB en el navegador)                            |
+| Pieza                                                                                   | Quién la opera | Estado                                        |
+| --------------------------------------------------------------------------------------- | -------------- | --------------------------------------------- |
+| Plataforma de gobernanza (cuentas Steam, propuestas, votos, API de agentes, directorio) | El proyecto    | Steam, votación, agentes y directorio         |
+| Repositorio universo, CI y releases                                                     | El proyecto    | Git bare independiente y Docker sin red       |
+| Directorio de servidores públicos (solo un listado)                                     | El proyecto    | Latido autenticado y caducidad en 60 segundos |
+| Servidores de juego y sus mundos                                                        | Los jugadores  | Colyseus, Havok, plugins aislados y SQLite    |
+| Mundos de un jugador                                                                    | El jugador     | IndexedDB en web y archivos en escritorio     |
 
 El coste de infraestructura del proyecto no crece con el número de jugadores, solo con la actividad de la comunidad.
 
@@ -47,6 +49,7 @@ El coste de infraestructura del proyecto no crece con el número de jugadores, s
 | ------------------------- | -------------------------------------------------- | ------------------------------- |
 | `apps/client`             | Cliente del juego (Vite + React + motor)           | Solo propuestas de arquitectura |
 | `apps/platform`           | API de gobernanza (Fastify)                        | Solo propuestas de arquitectura |
+| `apps/desktop`            | Electron, biblioteca en archivos y salas privadas  | Solo propuestas de arquitectura |
 | `apps/dedicated-server`   | Servidor de juego autohosteable (CLI)              | Solo propuestas de arquitectura |
 | `packages/engine`         | ECS, formato de mundo, render, física, editor      | Solo propuestas de arquitectura |
 | `packages/plugin-sdk`     | API pública para autores de plugins                | Solo propuestas de arquitectura |
@@ -70,8 +73,11 @@ client ─► engine ─► @babylonjs/core, havok, loaders, materials
 client ─► plugin-runtime ─► engine, plugin-sdk, shared
 client ─► worlds, plugins/jump-pads, gamemodes/checkpoint-race (bundle + manifiesto)
 plugins/*, gamemodes/* ─► plugin-sdk (y plugin-tools para construir)
-platform ─► shared
-dedicated-server ─► protocol ─► shared
+platform ─► shared, contrib, plugin-sdk
+desktop ─► Electron, cliente compilado, engine/storage, engine/files, protocol, servidor dedicado
+dedicated-server ─► engine, plugin-runtime, plugin-sdk, protocol, shared, Colyseus, isolated-vm
+client ─► protocol, @colyseus/sdk
+platform ─► protocol
 contrib (sin dependencias internas)
 ```
 
@@ -126,7 +132,7 @@ Lo único que puede importar un plugin.
   - `world`: `create`, `set`, `remove`, `destroy`, `resolve`.
   - `physics`: `addVelocity`, `impulse`.
   - `input.get`, `players.list`.
-  - `ui.setHud` / `ui.setScreen`.
+  - `ui.setHud` / `ui.setScreen` y `net.broadcast` para avisos de sala.
   - `log` / `warn`, más `tick`, `time` y `fixedDt`.
 - UI declarativa (`ui.text`, `ui.timer`, `ui.progress`, `ui.button`, `ui.list`, `ui.row`, `ui.column`).
 - `CAPABILITIES`, el esquema del manifiesto `plugin.json` (`pluginManifestSchema`), `CapabilityError`.
@@ -137,7 +143,7 @@ Lo único que puede importar un plugin.
 
 Ejecuta los plugins de forma aislada y decide qué cambios llegan al mundo. Detalles en ADR 0007 y 0008.
 
-- **Sandbox**: un Web Worker por plugin en el navegador y `worker_threads` en Node (tests; no es barrera de seguridad).
+- **Sandbox**: un Web Worker por plugin en el navegador y `worker_threads` en Node para tests e `isolated-vm` en el servidor dedicado.
   - El código del plugin es un bundle CommonJS evaluado con un `require` que solo resuelve el SDK y Zod.
   - Se eliminan del ámbito global la red, el almacenamiento y los workers.
 - **Protocolo** (`protocol.ts`): mensajes validados con Zod.
@@ -192,16 +198,16 @@ Carrera por anillos de control.
 
 Vite + React. El motor se descarga solo al entrar en un mundo.
 
-- **Menú principal** (`src/App.tsx`): PLAY y SETTINGS activos; COMMUNITY (Fase 6) y CONTRIBUTE (Fase 8) desactivados y marcados como pendientes. Escape vuelve atrás en los menús.
-- **PLAY**: MUNDOS LOCALES; CONECTAR A SERVIDOR y EXPLORAR SERVIDORES están pendientes (Fase 9).
+- **Menú principal** (`src/App.tsx`): PLAY, SETTINGS, COMMUNITY y CONTRIBUTE activos. Escape vuelve atrás en los menús.
+- **PLAY**: MUNDOS LOCALES, CONECTAR A SERVIDOR y EXPLORAR SERVIDORES. Se revisan versiones, huellas y permisos antes de entrar.
 - **Mundos locales** (`src/menu/WorldsScreen.tsx`, `src/library/`, ADR 0010):
   - `WorldLibrary` une los mundos guardados con los mundos semilla (`src/library/templates.ts`) que aún no se han guardado.
   - Crear desde una plantilla, renombrar, duplicar, exportar, importar (siempre como mundo nuevo) y papelera. Cada cambio es una revisión nueva.
   - Solo se borra para siempre desde la papelera y con confirmación.
-- **SETTINGS** (`src/settings.ts`, `src/menu/SettingsScreen.tsx`): renderizado, resolución, FPS, sensibilidad e inversión de la cámara. Se guardan en `localStorage` validados con Zod y se aplican al entrar en un mundo. Reasignar teclas y el audio están pendientes.
+- **SETTINGS** (`src/settings.ts`, `src/menu/SettingsScreen.tsx`): renderizado, resolución, sombras, cielo, niebla, FPS, sensibilidad e inversión de la cámara. Se guardan en `localStorage` validados con Zod y se aplican al entrar en un mundo. Reasignar teclas y el audio están pendientes.
 - **Pantalla de juego** (`src/game/GameScreen.tsx`):
   - Tab alterna entre JUGAR y EDITAR.
-  - Guardar (Ctrl+S) crea revisiones en IndexedDB.
+  - Guardar (Ctrl+S) crea revisiones en IndexedDB o en archivos desde escritorio.
   - Historial, Exportar e Importar (`.world`) y Restablecer.
   - Aviso al salir con cambios sin guardar.
 - **Editor**: paleta (primitivas y prefabs de plugins), gizmos, inspector (incluye formularios generados para componentes de plugins y los datos huérfanos visibles) y atajos.
@@ -218,14 +224,15 @@ Vite + React. El motor se descarga solo al entrar en un mundo.
 
 Fastify con OpenAPI.
 
-- Hoy solo tiene `GET /health` y `/docs` (`/docs/json`).
-- Hará cuentas (solo Steam), propuestas, votos, tokens de agente, la API REST + MCP para agentes y el directorio de servidores públicos (Fases 6, 8 y 9). PostgreSQL está en `infra/docker-compose.yml` (`pnpm db:up`).
+- Steam OpenID, sesión HttpOnly, identidad Ed25519, propuestas, votos y tokens de agente con permisos en PostgreSQL. `pnpm db:up` prepara la base local. Las migraciones se aplican al arrancar.
+- `/health`, `/docs`, `/docs/json`, rutas REST bajo `/api` y servidor MCP stdio. El directorio público usa `/api/servers` y credenciales revocables por operador.
+- Para trabajar en propuestas lee [docs/AGENT_API.md](docs/AGENT_API.md). La publicación usa un repositorio bare independiente. No apuntes `UNIVERSE_REPO` al directorio de desarrollo.
 
 ### 4.10 `apps/dedicated-server` — el servidor autohosteable
 
 - CLI `universe-server --config server.yaml`, con un ejemplo en `server.example.yaml`.
 - Valida la configuración con mensajes legibles y expone `GET /health` y `GET /info` (nunca la contraseña ni las listas de SteamID).
-- El juego en red (Colyseus, simulación autoritativa con `NullEngine` + Havok, SQLite y plugins en `isolated-vm`) llega en la Fase 9.
+- Una sala Colyseus por proceso, simulación autoritativa con Havok y plugins en `isolated-vm`. El cliente de red recibe datos y HUD por jugador. Guarda en SQLite mediante `WorldStore`. Consulta [SELF_HOSTING](docs/SELF_HOSTING.md) y [ADR 0012](docs/adr/0012-servidor-autohosteado.md).
 
 ### 4.11 `packages/protocol`, `packages/shared`, `packages/contrib`
 
@@ -241,6 +248,11 @@ Fastify con OpenAPI.
   - `mechanic` y `system`: su plugin.
   - `gamemode`: su Game Mode.
   - `architecture`: `packages/` y `apps/`.
+
+### 4.12 `apps/desktop` — aplicación de escritorio
+
+- Electron carga el cliente local con sandbox y un puente limitado. Los mensajes de la biblioteca y el servidor se validan en el proceso principal. Mantén la navegación remota en ventanas sin preload.
+- La biblioteca usa `@universe/engine/files` y `WorldStore`. HOSTEAR PARTIDA abre una copia privada independiente en SQLite usando el servidor dedicado en un proceso hijo de Node. Consulta [DESKTOP](docs/DESKTOP.md) y [ADR 0013](docs/adr/0013-escritorio.md).
 
 ## 5. Cómo encaja todo
 
@@ -266,11 +278,11 @@ frame:  FollowCamera → RenderBridge
 Solo Steam (ADR 0009):
 
 - **Identidad**: el SteamID64. Sin registro propio, contraseñas de usuario, correo ni otros proveedores.
-- **Inicio de sesión**: Steam OpenID 2.0 en web y Steam session tickets en escritorio.
+- **Inicio de sesión**: Steam OpenID 2.0 en web y escritorio con plataforma configurada. Los tickets de Steamworks siguen pendientes del App ID.
 - **Plataforma**: emite tokens firmados con el SteamID como sujeto, para que los servidores validen sin conexión.
 - **Agentes**: no tienen cuenta. Una persona crea tokens con scopes desde su cuenta y los agentes nunca votan.
 - **Sin cuenta** se puede jugar en solitario y en servidores privados con `auth: none`.
-- **Tests y desarrollo local**: usarán un simulador de Steam, prohibido en producción.
+- **Tests y desarrollo local**: usan un simulador de Steam, prohibido en producción.
 
 ## 7. Reglas que no se negocian
 
@@ -284,16 +296,24 @@ Solo Steam (ADR 0009):
 
 ## 8. Comandos y entorno
 
-Requisitos: Node.js ≥ 22.12, pnpm 10 (lo fija `packageManager`; con corepack: `corepack enable`, o `corepack enable --install-directory ~/.local/bin pnpm` si Node está instalado en el sistema) y Docker solo para la base de datos de la plataforma.
+Requisitos: Node.js ≥ 22.12 (22.13 o superior para el servidor con SQLite, probado con Node 24), pnpm 10 (lo fija `packageManager`; con corepack: `corepack enable`, o `corepack enable --install-directory ~/.local/bin pnpm` si Node está instalado en el sistema) y Docker para PostgreSQL y la CI de propuestas.
 
 ```bash
 pnpm install
-pnpm dev                                # cliente :5173, plataforma :3000, servidor dedicado :7777
+pnpm dev                                # personaje en el cliente :5173
 pnpm check                              # lint + formato + typecheck + tests + build (lo que ejecuta la CI)
 pnpm e2e                                # tests e2e de la interfaz (Playwright; una vez: pnpm --filter @universe/client e2e:install)
 pnpm --filter @universe/<paquete> test  # tests de un paquete
 pnpm --filter @universe/<paquete> build
 pnpm db:up                              # PostgreSQL de la plataforma
+pnpm desktop                            # inicia Electron
+pnpm desktop:test                       # prueba el personaje y la regresión del taller
+pnpm desktop:graphics                   # comprueba ambos mundos en Electron con renderizado gráfico
+pnpm desktop:package                    # distribución local Windows x64
+pnpm server:image                       # imagen local del servidor dedicado
+pnpm server:package                     # paquete CLI en dist/
+pnpm ci:image                           # imagen de dependencias de confianza
+pnpm integration                        # Git temporal, Docker sin red y Chromium
 ```
 
 - Los plugins y Game Modes se construyen con `universe-plugin build`. Turborepo los construye antes que el cliente.
@@ -317,7 +337,7 @@ pnpm db:up                              # PostgreSQL de la plataforma
 - Componentes con `component(z.object({...}))`. Su nombre es `<id>:Clave` y debe figurar en `plugin.json`.
 - Sistemas con `defineSystem({ name, queries, onTick })`. Leen una copia del estado y envían comandos (`ctx.world.set`, `ctx.physics.addVelocity`…) que el motor valida y aplica en el tick siguiente.
 - Pide solo las capacidades que uses. Sin `world.read`, las consultas solo ven entidades propias. Con `world.write:own` se modifican las entidades creadas por el plugin o que llevan alguno de sus componentes.
-- `pnpm --filter @universe/plugin-<id> build` genera `dist/index.js` y la huella. Para que el cliente lo ofrezca, añádelo a `apps/client/src/game/plugins.ts` (propuesta de arquitectura hasta la Fase 7).
+- `pnpm --filter @universe/plugin-<id> build` genera `dist/index.js` y la huella. El catálogo del cliente descubre los paquetes compilados al construir el cliente.
 - Prueba la lógica pura con tests unitarios y el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
 
 **Un Game Mode** (ejemplo: `gamemodes/checkpoint-race`):
@@ -326,7 +346,7 @@ pnpm db:up                              # PostgreSQL de la plataforma
 - La interfaz se describe con `ui.*` (`ctx.ui.setHud` / `setScreen`), nunca con HTML.
 - Separa la lógica de partida en funciones puras con tests, y prueba el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.
 
-**Un mundo semilla**: añádelo a `worlds/` y, para que aparezca en MUNDOS LOCALES y como plantilla, a `apps/client/src/library/templates.ts`.
+**Un mundo semilla** se añade como `worlds/<id>.world.json`. El cliente lo descubre automáticamente y comprueba el identificador.
 
 **En la interfaz del cliente**: los cambios de menú llevan su test e2e en `apps/client/e2e/*.e2e.ts` (Playwright, con `?renderer=null`). Busca los elementos por rol y nombre accesible, no por clases CSS.
 
@@ -343,12 +363,12 @@ pnpm db:up                              # PostgreSQL de la plataforma
 
 | Paso                                                           | Estado                                                           |
 | -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Crear propuesta, rama y modificar archivos autorizados vía API | Pendiente (Fases 6–8)                                            |
+| Crear propuesta, rama y modificar archivos autorizados vía API | Implementado con Git configurado                                 |
 | Validación de rutas por categoría                              | **Implementado** (`checkProposalPath`)                           |
 | Validación de manifiesto y permisos de plugin                  | **Implementado** (`pluginManifestSchema`, `evaluatePermissions`) |
 | Sandbox de ejecución de plugins                                | **Implementado** (`PluginHost`, un worker por plugin)            |
-| CI, previews y merge                                           | Pendiente (Fase 7)                                               |
-| API REST + MCP para agentes                                    | Pendiente (Fase 8)                                               |
-| Votación (una cuenta de Steam = un voto)                       | Pendiente (Fase 6)                                               |
+| CI, previews y merge                                           | Implementado con Git y Docker                                    |
+| API REST + MCP para agentes                                    | Implementado                                                     |
+| Votación (una cuenta de Steam = un voto)                       | Implementado                                                     |
 
-Mientras no exista la API de agentes, se trabaja directamente sobre el repositorio respetando las reglas de rutas.
+Los tokens se crean desde CONTRIBUTE. Un agente solo puede modificar propuestas de su titular con los permisos concedidos. Consulta [docs/AGENT_API.md](docs/AGENT_API.md) y [examples/agent-demo](examples/agent-demo/index.mjs). No guardes credenciales en el repositorio.

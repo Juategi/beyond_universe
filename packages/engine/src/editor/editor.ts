@@ -1,3 +1,5 @@
+// Registra en Babylon la intersección del rayo del puntero con las mallas.
+import "@babylonjs/core/Culling/ray.js";
 import type { Gizmo } from "@babylonjs/core/Gizmos/gizmo.js";
 import { GizmoManager } from "@babylonjs/core/Gizmos/gizmoManager.js";
 import { PointerEventTypes, type PointerInfo } from "@babylonjs/core/Events/pointerEvents.js";

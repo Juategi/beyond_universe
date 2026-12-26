@@ -111,6 +111,8 @@ export interface PluginHostOptions {
   /** Ticks seguidos con errores antes de desactivar el plugin. */
   maxErrorTicks?: number;
   maxCommandsPerTick?: number;
+  /** Avisos de sala validados y con frecuencia limitada. */
+  onBroadcast?: (plugin: string, message: string) => void;
   /** Se llama cuando cambia el estado de algún plugin (para la UI). */
   onChange?: () => void;
   now?: () => number;
@@ -132,6 +134,8 @@ interface Plugin {
   prefabs: PluginPrefab[];
   systems: ReadyMessage["systems"];
   rules: FieldSchema | null;
+  lastBroadcast: number;
+  huds: Map<string, UiNode>;
   ui: { hud: UiNode | null; screen: UiNode | null };
   uiEvents: { action: string; player: string }[];
   owned: Set<Entity>;
@@ -166,6 +170,7 @@ export class PluginHost {
 
   constructor(options: PluginHostOptions) {
     this.#options = {
+      onBroadcast: options.onBroadcast ?? (() => {}),
       createSandbox: options.createSandbox,
       loadTimeoutMs: options.loadTimeoutMs ?? 3000,
       hangTimeoutMs: options.hangTimeoutMs ?? 1000,
@@ -206,6 +211,8 @@ export class PluginHost {
       prefabs: [],
       systems: [],
       rules: null,
+      lastBroadcast: -Infinity,
+      huds: new Map(),
       ui: { hud: null, screen: null },
       uiEvents: [],
       owned: new Set(),
@@ -387,17 +394,19 @@ export class PluginHost {
   }
 
   /** UI declarada por los plugins en marcha. */
-  ui(): PluginUi[] {
+  ui(player = "local"): PluginUi[] {
     return [...this.#plugins.values()]
-      .filter((p) => this.#isRunning(p) && (p.ui.hud || p.ui.screen))
-      .map((p) => ({ pluginId: p.manifest.id, hud: p.ui.hud, screen: p.ui.screen }));
+      .filter((p) => this.#isRunning(p) && (p.huds.has(player) || p.ui.hud || p.ui.screen))
+      .map((p) => ({ pluginId: p.manifest.id, hud: p.huds.get(player) ?? p.ui.hud, screen: p.ui.screen }));
   }
 
   /** Un jugador pulsó un botón de la UI de un plugin. Solo se aceptan acciones que el plugin muestra. */
   uiAction(pluginId: string, action: string, player = "local"): boolean {
     const plugin = this.#plugins.get(pluginId);
     if (!plugin || !this.#isRunning(plugin)) return false;
-    const shown = [plugin.ui.hud, plugin.ui.screen].some((n) => n && hasAction(n, action));
+    const shown = [plugin.huds.get(player) ?? plugin.ui.hud, plugin.ui.screen].some(
+      (n) => n && hasAction(n, action),
+    );
     if (!shown) return false;
     plugin.uiEvents.push({ action, player });
     return true;
@@ -637,6 +646,13 @@ export class PluginHost {
     }
 
     if (result.ui) this.#applyUi(plugin, result.ui);
+    if (plugin.huds.size || result.ui?.huds) {
+      const ids = new Set(
+        world.query(PlayerControlled).map((e) => world.require(e, PlayerControlled).playerId),
+      );
+      for (const id of plugin.huds.keys()) if (!ids.has(id)) plugin.huds.delete(id);
+      for (const [id, hud] of result.ui?.huds ?? []) if (ids.has(id)) this.#applyUi(plugin, { hud }, id);
+    }
     if (result.victory !== undefined) this.#applyVictory(plugin, result.victory);
 
     if (result.errors.length) {
@@ -668,7 +684,7 @@ export class PluginHost {
     }
   }
 
-  #applyUi(plugin: Plugin, ui: { hud?: unknown; screen?: unknown }): void {
+  #applyUi(plugin: Plugin, ui: { hud?: unknown; screen?: unknown }, player?: string): void {
     const slots = [
       ["hud", "ui.hud"],
       ["screen", "ui.panel"],
@@ -685,7 +701,8 @@ export class PluginHost {
       }
       const value = ui[slot];
       if (value === null || value === undefined) {
-        plugin.ui[slot] = null;
+        if (player) plugin.huds.delete(player);
+        else plugin.ui[slot] = null;
         continue;
       }
       const parsed = uiNodeSchema.safeParse(value);
@@ -700,7 +717,8 @@ export class PluginHost {
         reject(tooBig);
         continue;
       }
-      plugin.ui[slot] = parsed.data;
+      if (player) plugin.huds.set(player, parsed.data);
+      else plugin.ui[slot] = parsed.data;
     }
     this.#changed();
   }
@@ -749,6 +767,14 @@ export class PluginHost {
 
     try {
       switch (command.op) {
+        case "broadcast": {
+          if (!has("net.broadcast")) return "falta la capacidad net.broadcast";
+          if ((this.#tick - plugin.lastBroadcast) * (this.#runtime?.scheduler.fixedDt ?? 1 / 60) < 1)
+            return "solo se admite un aviso por segundo";
+          plugin.lastBroadcast = this.#tick;
+          this.#options.onBroadcast(plugin.manifest.id, command.message);
+          return null;
+        }
         case "create": {
           if (!has("world.write:own") && !has("world.write:any")) return "falta la capacidad world.write:own";
           if (plugin.refs.has(command.ref)) return "id provisional repetido";

@@ -17,6 +17,8 @@ describe("ajustes", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       renderer: "auto",
       resolution: 1,
+      shadows: "high",
+      atmosphere: true,
       showStats: true,
       cameraSensitivity: 1,
       invertY: false,
@@ -26,14 +28,27 @@ describe("ajustes", () => {
 
   it("guarda y vuelve a leer", () => {
     const storage = memoryStorage();
-    const changed = { ...DEFAULT_SETTINGS, renderer: "webgl" as const, cameraSensitivity: 2, invertY: true };
+    const changed = {
+      ...DEFAULT_SETTINGS,
+      renderer: "webgl" as const,
+      shadows: "medium" as const,
+      atmosphere: false,
+      cameraSensitivity: 2,
+      invertY: true,
+    };
     saveSettings(changed, storage);
     expect(loadSettings(storage)).toEqual(changed);
   });
 
   it("cambia solo los valores no válidos por los de serie", () => {
     const storage = memoryStorage({
-      "universe.settings": JSON.stringify({ renderer: "vulkan", resolution: 0.5, cameraSensitivity: 99 }),
+      "universe.settings": JSON.stringify({
+        renderer: "vulkan",
+        shadows: "ultra",
+        atmosphere: 0,
+        resolution: 0.5,
+        cameraSensitivity: 99,
+      }),
     });
     expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, resolution: 0.5 });
   });

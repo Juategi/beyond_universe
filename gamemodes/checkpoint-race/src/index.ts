@@ -102,7 +102,8 @@ const race = defineSystem({
         ctx.world.set(p.id, CORE.Transform, { ...t, position: [...spawnPos] });
       const after = step(before, t.position, ordered, rules, ctx.tick, ctx.fixedDt);
       races.set(id, after);
-      if (id === "local" || !shown) shown = after;
+      if (id === "local") shown = after;
+      else ctx.ui.setHud(hud(after, ordered.length, ctx.tick, ctx.fixedDt), id);
     }
     if (!shown) return;
 
@@ -171,6 +172,9 @@ export default defineGameMode({
     rules = r;
     goTick = ctx.tick + Math.round(r.countdown / ctx.fixedDt);
     races.clear();
+  },
+  onPlayerLeave(_ctx, player) {
+    races.delete(player.id);
   },
   checkVictory(ctx): MatchResult | null {
     const finished = [...races.entries()]

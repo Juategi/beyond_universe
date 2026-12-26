@@ -12,6 +12,10 @@
       "types": "./dist/storage/index.d.ts",
       "default": "./dist/storage/index.js"
     },
+    "./files": {
+      "types": "./dist/storage/file-backend.d.ts",
+      "default": "./dist/storage/file-backend.js"
+    },
     "./node": {
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"

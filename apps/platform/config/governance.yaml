@@ -1,0 +1,10 @@
+voting:
+  durationHours: 72
+  allowVoteChange: true
+  minAccountAgeDays: 7
+  categories:
+    content: { quorum: 10, approval: 0.60 }
+    mechanic: { quorum: 20, approval: 0.60 }
+    system: { quorum: 30, approval: 0.65 }
+    gamemode: { quorum: 30, approval: 0.65 }
+    architecture: { quorum: 100, approval: 0.80, requiresMaintainerReview: true }

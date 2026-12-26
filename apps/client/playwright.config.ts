@@ -2,12 +2,10 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5180;
 
-/**
- * Tests e2e de la interfaz. Corren sobre el build de producción (`vite preview`) con `?renderer=null`,
- * así que no necesitan GPU. Cada test usa un contexto de navegador nuevo (IndexedDB y localStorage vacíos).
- */
+// El cliente de movimiento se verifica en 5181. Los flujos anteriores se compilan aparte para regresión.
 export default defineConfig({
   testDir: "e2e",
+  testIgnore: ["**/desktop.e2e.ts", "**/graphics.e2e.ts"],
   testMatch: "**/*.e2e.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
@@ -19,10 +17,25 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: `node node_modules/vite/bin/vite.js preview --port ${PORT} --strictPort`,
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: false,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      command: "node node_modules/vite/bin/vite.js preview --port 5181 --strictPort",
+      url: "http://localhost:5181",
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+    {
+      command: "node --no-node-snapshot ../platform/node_modules/tsx/dist/cli.mjs ../platform/e2e.mjs",
+      url: "http://127.0.0.1:3180/health",
+      reuseExistingServer: false,
+      timeout: 60000,
+    },
+    {
+      env: { PLATFORM_PORT: "3180" },
+      command: `pnpm build:workshop && node node_modules/vite/bin/vite.js preview --outDir node_modules/.universe-workshop --port ${PORT} --strictPort --bypass-lock`,
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
 });

@@ -66,6 +66,25 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
             <option value={0.5}>50 % · el más rápido</option>
           </select>
         </label>
+        <label className="setting">
+          <span>Sombras dinámicas</span>
+          <select
+            value={settings.shadows}
+            onChange={(e) => set("shadows", e.target.value as Settings["shadows"])}
+          >
+            <option value="high">Altas · 2048 px</option>
+            <option value="medium">Medias · 1024 px</option>
+            <option value="off">Desactivadas</option>
+          </select>
+        </label>
+        <label className="setting check">
+          <input
+            type="checkbox"
+            checked={settings.atmosphere}
+            onChange={(e) => set("atmosphere", e.target.checked)}
+          />
+          <span>Cielo panorámico y niebla</span>
+        </label>
         <label className="setting check">
           <input
             type="checkbox"

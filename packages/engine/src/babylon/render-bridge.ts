@@ -1,3 +1,5 @@
+import type { InstantiatedEntries } from "@babylonjs/core/assetContainer.js";
+import type { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator.js";
 import type { AbstractMesh } from "@babylonjs/core/Meshes/abstractMesh.js";
 import { CreateBox } from "@babylonjs/core/Meshes/Builders/boxBuilder.js";
 import { CreateCapsule } from "@babylonjs/core/Meshes/Builders/capsuleBuilder.js";
@@ -6,7 +8,7 @@ import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import { CreateTorus } from "@babylonjs/core/Meshes/Builders/torusBuilder.js";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import type { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { Quaternion } from "@babylonjs/core/Maths/math.vector.js";
+import { Vector4, Quaternion } from "@babylonjs/core/Maths/math.vector.js";
 import type { Scene } from "@babylonjs/core/scene.js";
 import { Renderable, Transform, type Shape } from "../components/core.js";
 import type { ComponentData, Entity } from "../ecs/component.js";
@@ -19,6 +21,7 @@ interface NodeEntry {
   node: TransformNode;
   /** false mientras un modelo se está cargando. */
   ready: boolean;
+  model?: Promise<InstantiatedEntries | undefined>;
 }
 
 /**
@@ -41,8 +44,10 @@ export class RenderBridge implements System {
     private readonly world: World,
     private readonly scene: Scene,
     private readonly assets: AssetLoader,
+    private readonly shadows?: ShadowGenerator,
+    graphical = false,
   ) {
-    this.#materials = new MaterialCache(scene);
+    this.#materials = new MaterialCache(scene, graphical);
     this.#unsubscribe.push(
       world.onAdded(Renderable, (e, data) => this.#create(e, data)),
       world.onRemoved(Renderable, (e) => this.#destroy(e)),
@@ -52,6 +57,10 @@ export class RenderBridge implements System {
 
   getNode(entity: Entity): TransformNode | undefined {
     return this.#nodes.get(entity)?.node;
+  }
+
+  model(entity: Entity) {
+    return this.#nodes.get(entity)?.model;
   }
 
   isReady(entity: Entity): boolean {
@@ -78,6 +87,14 @@ export class RenderBridge implements System {
     }
   }
 
+  #light(mesh: AbstractMesh, data: ComponentData<typeof Renderable>) {
+    if (!this.shadows || !data.visible || data.material.style === "wireframe" || !mesh.isVisible) return;
+    mesh.receiveShadows = true;
+    if (data.material.opacity < 1 || mesh.material?.needAlphaBlendingForMesh(mesh)) return;
+    this.shadows.addShadowCaster(mesh, false);
+    mesh.onDisposeObservable.addOnce(() => this.shadows?.removeShadowCaster(mesh, false));
+  }
+
   #create(entity: Entity, data: ComponentData<typeof Renderable>): void {
     this.#destroy(entity);
     const name = `e${entity}`;
@@ -85,10 +102,14 @@ export class RenderBridge implements System {
     if (data.shape.kind === "model") {
       const node = new TransformNode(name, this.scene);
       entry = { node, ready: false };
-      this.assets.instantiate(data.shape.asset, node).then(
+      entry.model = this.assets.instantiate(data.shape.asset, node);
+      entry.model.then(
         () => {
           entry.ready = true;
-          for (const m of node.getChildMeshes()) m.isVisible = data.visible;
+          for (const m of node.getChildMeshes()) {
+            m.isVisible = data.visible;
+            this.#light(m, data);
+          }
         },
         (err: unknown) => {
           this.errors.push({ entity, message: (err as Error).message });
@@ -96,9 +117,10 @@ export class RenderBridge implements System {
         },
       );
     } else {
-      const mesh = createPrimitive(name, data.shape, this.scene);
-      mesh.material = this.#materials.get(data.material);
+      const mesh = createPrimitive(name, data.shape, this.scene, data.material.style === "grid");
+      mesh.material = this.#materials.get(data.material, data.shape.kind);
       mesh.isVisible = data.visible;
+      this.#light(mesh, data);
       entry = { node: mesh, ready: true };
     }
     entry.node.metadata = { entity };
@@ -121,16 +143,39 @@ export class RenderBridge implements System {
   }
 }
 
-function createPrimitive(name: string, shape: Exclude<Shape, { kind: "model" }>, scene: Scene): AbstractMesh {
+function createPrimitive(
+  name: string,
+  shape: Exclude<Shape, { kind: "model" }>,
+  scene: Scene,
+  grid: boolean,
+): AbstractMesh {
   switch (shape.kind) {
-    case "box":
-      return CreateBox(name, { width: shape.size[0], height: shape.size[1], depth: shape.size[2] }, scene);
+    case "box": {
+      const [width, height, depth] = shape.size;
+      const uv = (u: number, v: number) => new Vector4(-u / 8, -v / 8, u / 8, v / 8);
+      const faceUV = grid
+        ? [
+            uv(width, height),
+            uv(width, height),
+            uv(depth, height),
+            uv(depth, height),
+            uv(width, depth),
+            uv(width, depth),
+          ]
+        : undefined;
+      return CreateBox(name, { width, height, depth, ...(faceUV && { faceUV }) }, scene);
+    }
     case "sphere":
       return CreateSphere(name, { diameter: shape.diameter, segments: 24 }, scene);
     case "cylinder":
       return CreateCylinder(
         name,
-        { height: shape.height, diameter: shape.diameter, tessellation: 24 },
+        {
+          height: shape.height,
+          diameter: shape.diameter,
+          tessellation: 48,
+          faceUV: [new Vector4(0, 0, 1, 1), new Vector4(0.5, 0.5, 0.5, 0.5), new Vector4(0, 0, 1, 1)],
+        },
         scene,
       );
     case "capsule":

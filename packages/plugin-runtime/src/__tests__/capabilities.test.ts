@@ -56,6 +56,19 @@ const rejections = (info: ReturnType<PluginHost["plugins"]>[number]) =>
   info.logs.filter((l) => l.message.startsWith("Comando rechazado")).map((l) => l.message);
 
 describe("capacidades denegadas (validación en el host)", () => {
+  it("solo difunde avisos autorizados y limita la frecuencia por plugin", async () => {
+    const messages: string[] = [];
+    const host = await nodeHost({ onBroadcast: (id, text) => messages.push(id + " " + text) });
+    const code = '{systems:[{name:"avisos",queries:{},onTick(ctx){ctx.net.broadcast("Salida")}}]}';
+    await host.load([source("avisos", code, { permissions: ["net.broadcast"] })]);
+    const runtime = await bootRuntime(host, testWorld());
+    open.push({ host, runtime });
+    await run(runtime, host, 5);
+    expect(messages).toEqual(["avisos Salida"]);
+    expect(host.plugin("avisos")!.stats.rejected).toBeGreaterThan(0);
+    const { info } = await hostile([], [{ op: "broadcast", message: "Sin permiso" }]);
+    expect(rejections(info())).toContain("Comando rechazado (broadcast): falta la capacidad net.broadcast");
+  });
   it("sin physics.impulse no se puede lanzar a nadie, aunque se envíe el comando a mano", async () => {
     const { info, runtime, player, host } = await hostile(
       ["world.read"],

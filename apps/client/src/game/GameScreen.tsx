@@ -133,6 +133,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       );
       const host = new PluginHost({
         createSandbox: createBrowserSandbox,
+        onBroadcast: (plugin, message) => setNotice(plugin + " · " + message),
         onChange: () => setPluginsVersion((v) => v + 1),
         ...(doc.gameMode !== "free" ? { gameMode: { id: doc.gameMode, rules: doc.rules } } : {}),
       });
@@ -158,6 +159,8 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       const keyboard = new KeyboardInput(window);
       const runtime = createRuntime({
         renderer,
+        shadows: prefs.shadows,
+        atmosphere: prefs.atmosphere,
         havok,
         world: { ...doc, plugins: resolution.lock },
         canvas,
