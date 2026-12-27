@@ -21,8 +21,8 @@ import { CORE } from "@universe/plugin-sdk";
 import { createCoreRegistry } from "@universe/engine";
 import { describe, expect, expectTypeOf, it } from "vitest";
 
-describe("tipos del núcleo en el SDK", () => {
-  it("coinciden con los componentes del motor", () => {
+describe("core types in the SDK", () => {
+  it("match the engine components", () => {
     expectTypeOf<ComponentData<typeof Transform>>().toEqualTypeOf<TransformData>();
     expectTypeOf<ComponentData<typeof Name>>().toEqualTypeOf<NameData>();
     expectTypeOf<ComponentData<typeof Renderable>>().toEqualTypeOf<RenderableData>();
@@ -32,7 +32,7 @@ describe("tipos del núcleo en el SDK", () => {
     expectTypeOf<ComponentData<typeof SpawnPoint>>().toEqualTypeOf<SpawnPointData>();
   });
 
-  it("los nombres de CORE existen en el registro del motor", () => {
+  it("the CORE names exist in the engine registry", () => {
     const registry = createCoreRegistry();
     expect(Object.values(CORE).every((n) => registry.has(n))).toBe(true);
     expect(Object.values(CORE).length).toBe(registry.names().length);

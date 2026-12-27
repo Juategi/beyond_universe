@@ -1,31 +1,31 @@
 import type { World } from "./world.js";
 
 /**
- * - `pre`: una vez por frame, antes de los ticks (muestreo de entrada).
- * - `fixed`: a paso fijo (simulación, física). Es lo que se ejecutará también en el servidor.
- * - `frame`: una vez por frame, después de los ticks (cámara, sincronización de render).
+ * - `pre`: once per frame, before the ticks (input sampling).
+ * - `fixed`: at a fixed step (simulation, physics). This is what will also run on the server.
+ * - `frame`: once per frame, after the ticks (camera, render sync).
  */
 export type SystemPhase = "pre" | "fixed" | "frame";
 
 export interface SystemContext {
-  /** Número de tick fijo actual (empieza en 0). */
+  /** Current fixed tick number (starts at 0). */
   tick: number;
-  /** Duración del tick fijo en segundos. */
+  /** Duration of the fixed tick in seconds. */
   fixedDt: number;
-  /** En la fase `frame`: fracción [0, 1) del siguiente tick ya acumulada, para interpolar. */
+  /** In the `frame` phase: fraction [0, 1) of the next tick already accumulated, for interpolation. */
   alpha: number;
 }
 
 export interface System {
   readonly name: string;
   readonly phase: SystemPhase;
-  /** Orden dentro de la fase (menor primero). */
+  /** Order within the phase (lowest first). */
   readonly order?: number;
   update(world: World, dt: number, ctx: SystemContext): void;
   dispose?(): void;
 }
 
-/** Órdenes de referencia para los sistemas del núcleo; los plugins se intercalan entre ellos. */
+/** Reference orders for the core systems; plugins slot in between them. */
 export const SystemOrder = {
   input: 0,
   gameplay: 100,
@@ -37,14 +37,14 @@ export const SystemOrder = {
 
 export interface SchedulerOptions {
   fixedDt?: number;
-  /** Límite de ticks por frame para evitar la «espiral de la muerte» tras una pausa larga. */
+  /** Limit of ticks per frame to avoid the "spiral of death" after a long pause. */
   maxTicksPerFrame?: number;
 }
 
 export class Scheduler {
   readonly fixedDt: number;
   readonly maxTicksPerFrame: number;
-  /** En pausa no se ejecutan ticks fijos (modo edición); `pre` y `frame` siguen funcionando. */
+  /** While paused no fixed ticks run (edit mode); `pre` and `frame` keep working. */
   paused = false;
   #systems: System[] = [];
   #accumulator = 0;
@@ -64,7 +64,7 @@ export class Scheduler {
 
   add(system: System): this {
     if (this.#systems.some((s) => s.name === system.name))
-      throw new Error(`Sistema duplicado: ${system.name}`);
+      throw new Error(`Duplicate system: ${system.name}`);
     this.#systems.push(system);
     this.#systems.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     return this;
@@ -81,7 +81,7 @@ export class Scheduler {
     return phase ? this.#systems.filter((s) => s.phase === phase) : this.#systems;
   }
 
-  /** Ejecuta exactamente un tick fijo. */
+  /** Runs exactly one fixed tick. */
   tick(): void {
     const ctx: SystemContext = { tick: this.#tick, fixedDt: this.fixedDt, alpha: 0 };
     for (const system of this.#systems) {
@@ -90,7 +90,7 @@ export class Scheduler {
     this.#tick++;
   }
 
-  /** Avanza un frame de `dt` segundos reales: entrada, tantos ticks fijos como toque, y sistemas de frame. */
+  /** Advances one frame of `dt` real seconds: input, as many fixed ticks as are due, and frame systems. */
   frame(dt: number): number {
     const safeDt = Number.isFinite(dt) && dt > 0 ? dt : 0;
     const base: SystemContext = { tick: this.#tick, fixedDt: this.fixedDt, alpha: 0 };

@@ -9,7 +9,7 @@ import type { ResourceKey } from "./resource.js";
 
 type Listener = (entity: Entity, data: unknown) => void;
 
-/** Componente que el mundo no sabe interpretar (plugin ausente, versión antigua). Se conserva tal cual. */
+/** Component the world cannot interpret (missing plugin, old version). It is kept as is. */
 export interface OrphanComponent {
   version: number;
   data: unknown;
@@ -17,9 +17,9 @@ export interface OrphanComponent {
 }
 
 export interface CreateEntityOptions {
-  /** Id concreto (al cargar un mundo). Si se omite se asigna el siguiente libre. */
+  /** Specific id (when loading a world). If omitted, the next free one is assigned. */
   id?: Entity;
-  /** Las entidades transitorias (p. ej. personajes de jugadores) no se guardan con el mundo. */
+  /** Transient entities (e.g. player characters) are not saved with the world. */
   transient?: boolean;
 }
 
@@ -35,8 +35,8 @@ export class ComponentValidationError extends Error {
 }
 
 /**
- * Mundo ECS: entidades (números) con componentes de datos validados.
- * No sabe nada de Babylon; los sistemas del motor traducen su estado a render y física.
+ * ECS world: entities (numbers) with validated data components.
+ * It knows nothing about Babylon; the engine systems translate its state into rendering and physics.
  */
 export class World {
   readonly registry: ComponentRegistry;
@@ -53,12 +53,12 @@ export class World {
     this.registry = registry;
   }
 
-  // ---------- entidades ----------
+  // ---------- entities ----------
 
   create(options: CreateEntityOptions = {}): Entity {
     const id = options.id ?? this.#nextId;
-    if (!Number.isInteger(id) || id < 1) throw new Error(`Id de entidad no válido: ${id}`);
-    if (this.#entities.has(id)) throw new Error(`La entidad ${id} ya existe`);
+    if (!Number.isInteger(id) || id < 1) throw new Error(`Invalid entity id: ${id}`);
+    if (this.#entities.has(id)) throw new Error(`Entity ${id} already exists`);
     this.#entities.add(id);
     if (options.transient) this.#transient.add(id);
     this.#nextId = Math.max(this.#nextId, id + 1);
@@ -91,9 +91,9 @@ export class World {
     return this.#entities.size;
   }
 
-  // ---------- componentes ----------
+  // ---------- components ----------
 
-  /** Añade o reemplaza un componente. Los datos se validan y se completan con los valores por defecto. */
+  /** Adds or replaces a component. The data is validated and completed with the default values. */
   add<C extends ComponentType>(entity: Entity, type: C, data: ComponentInput<C>): ComponentData<C> {
     this.#assertEntity(entity);
     this.registry.register(type);
@@ -103,7 +103,7 @@ export class World {
         type.name,
         entity,
         result.error.issues,
-        `Datos no válidos para ${type.name} en la entidad ${entity}: ${result.error.message}`,
+        `Invalid data for ${type.name} on entity ${entity}: ${result.error.message}`,
       );
     }
     const store = this.#store(type.name);
@@ -115,14 +115,14 @@ export class World {
     return result.data as ComponentData<C>;
   }
 
-  /** Devuelve los datos (mutables) del componente. Los sistemas del núcleo pueden modificarlos in situ. */
+  /** Returns the component's (mutable) data. Core systems may modify it in place. */
   get<C extends ComponentType>(entity: Entity, type: C): ComponentData<C> | undefined {
     return this.#stores.get(type.name)?.get(entity) as ComponentData<C> | undefined;
   }
 
   require<C extends ComponentType>(entity: Entity, type: C): ComponentData<C> {
     const data = this.get(entity, type);
-    if (data === undefined) throw new Error(`La entidad ${entity} no tiene ${type.name}`);
+    if (data === undefined) throw new Error(`Entity ${entity} does not have ${type.name}`);
     return data;
   }
 
@@ -134,7 +134,7 @@ export class World {
     if (this.has(entity, type)) this.#removeByName(entity, type.name);
   }
 
-  /** Entidades que tienen todos los componentes indicados, en orden ascendente de id. */
+  /** Entities that have all the given components, in ascending id order. */
   query(...types: ComponentType[]): Entity[] {
     if (types.length === 0) return this.entities();
     const stores = types.map((t) => this.#stores.get(t.name));
@@ -148,7 +148,7 @@ export class World {
     return result.sort((a, b) => a - b);
   }
 
-  /** Componentes (nombre → datos) de una entidad, incluidos los huérfanos. */
+  /** Components (name → data) of an entity, including orphans. */
   componentsOf(entity: Entity): { name: string; data: unknown }[] {
     const out: { name: string; data: unknown }[] = [];
     for (const [name, store] of this.#stores) {
@@ -157,7 +157,7 @@ export class World {
     return out;
   }
 
-  // ---------- huérfanos ----------
+  // ---------- orphans ----------
 
   addOrphan(entity: Entity, name: string, orphan: OrphanComponent): void {
     this.#assertEntity(entity);
@@ -170,7 +170,7 @@ export class World {
     return this.#orphans.get(entity) ?? new Map();
   }
 
-  // ---------- eventos ----------
+  // ---------- events ----------
 
   onAdded<C extends ComponentType>(
     type: C,
@@ -186,7 +186,7 @@ export class World {
     return this.#listen(this.#removed, type.name, fn as Listener);
   }
 
-  // ---------- recursos ----------
+  // ---------- resources ----------
 
   setResource<T>(key: ResourceKey<T>, value: T): void {
     this.#resources.set(key.name, value);
@@ -197,11 +197,11 @@ export class World {
   }
 
   requireResource<T>(key: ResourceKey<T>): T {
-    if (!this.#resources.has(key.name)) throw new Error(`Falta el recurso ${key.name}`);
+    if (!this.#resources.has(key.name)) throw new Error(`Missing resource ${key.name}`);
     return this.#resources.get(key.name) as T;
   }
 
-  // ---------- internos ----------
+  // ---------- internals ----------
 
   #store(name: string): Map<Entity, unknown> {
     let store = this.#stores.get(name);
@@ -225,6 +225,6 @@ export class World {
   }
 
   #assertEntity(entity: Entity): void {
-    if (!this.#entities.has(entity)) throw new Error(`La entidad ${entity} no existe`);
+    if (!this.#entities.has(entity)) throw new Error(`Entity ${entity} does not exist`);
   }
 }

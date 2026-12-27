@@ -2,7 +2,7 @@ import { ballot, loadPulls, pullBoard, REPOSITORY, type Pull, type PullBoard } f
 import { z } from "zod";
 import template from "./agent-prompt.md?raw";
 
-/** `online` indica si responde la plataforma, que guarda los votos. GitHub se puede leer sin ella. */
+/** `online` tells whether the platform, which stores the votes, responds. GitHub can be read without it. */
 export type Board = PullBoard & { online: boolean };
 export type BoardItem = Board["pulls"][number];
 export type Order = "votes" | "recent";
@@ -19,7 +19,7 @@ async function request(path: string, payload?: unknown): Promise<unknown> {
 }
 
 let direct: { pulls: Pull[]; expires: number } | undefined;
-/** GitHub limita las lecturas anónimas. Se evita repetirlas al abrir y cerrar el tablón. */
+/** GitHub limits anonymous reads. This avoids repeating them when opening and closing the board. */
 async function fromGitHub() {
   if (!direct || Date.now() >= direct.expires)
     direct = { pulls: await loadPulls(), expires: Date.now() + 120_000 };
@@ -48,11 +48,11 @@ export const logout = () => request("logout", {});
 export const sorted = (pulls: BoardItem[], order: Order) =>
   [...pulls].sort((a, b) => (order === "votes" ? b.votes - a.votes : 0) || b.created - a.created);
 
-/** Instrucciones completas para el agente. Sin idea, el agente pregunta antes de empezar. */
+/** Complete instructions for the agent. Without an idea, the agent asks before starting. */
 export function agentPrompt(idea: string) {
   const text =
     idea.trim() ||
-    "Todavía no te la he contado. Pregúntamela antes de empezar y, si no tengo ninguna, sugiéreme tres pequeñas.";
+    "Ask me about it before you start, because I have not told you yet. If I do not have one, suggest three small ones.";
   return template
     .trim()
     .replaceAll("{{REPO}}", REPOSITORY)

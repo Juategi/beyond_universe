@@ -1,54 +1,54 @@
 # Universe
 
-**Fase 13.** El juego abre directamente una escena vacía con un personaje humano en tercera persona. Usa WASD o las flechas para caminar, Mayús para correr y Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, construcción, objetos interactivos, objetivos ni audio. Eso lo deciden quienes lo juegan.
+**Phase 13.** The game opens directly into an empty scene with a human character in third person. Use WASD or the arrow keys to walk, Shift to run and Space to jump. Drag the mouse to turn the camera and use the wheel to zoom. There are no menus, building, interactive objects, goals or audio. That is decided by the people who play it.
 
-Pulsa **P** para ver las propuestas de la comunidad, votarlas o copiar un prompt con el que tu agente de IA prepara la tuya. Cada propuesta es una pull request. Consulta [cómo proponer un cambio](CONTRIBUTING.md).
+Press **P** to see the community's proposals, vote for them or copy a prompt your AI agent can use to prepare yours. Each proposal is a pull request. See [how to propose a change](CONTRIBUTING.md). English is the only language accepted in this repository.
 
-- Visión y requisitos: [docs/PROMPT.md](docs/PROMPT.md)
-- Plan por fases: [docs/PLAN.md](docs/PLAN.md)
-- Arquitectura: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- Decisiones: [docs/adr/](docs/adr/)
-- Qué es cada parte del proyecto y cómo trabajar en él: [AGENTS.md](AGENTS.md)
-- Progreso y fase actual: [PROGRESO.md](PROGRESO.md)
-- [Flujo de propuestas anterior y su API](docs/AGENT_API.md)
-- Escribir plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
+- Vision and requirements: [docs/PROMPT.md](docs/PROMPT.md)
+- Plan by phases: [docs/PLAN.md](docs/PLAN.md)
+- Architecture: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- Decisions: [docs/adr/](docs/adr/)
+- What each part of the project is and how to work on it: [AGENTS.md](AGENTS.md)
+- Progress and current phase: [PROGRESS.md](PROGRESS.md)
+- [Previous proposal flow and its API](docs/AGENT_API.md)
+- Writing plugins: [docs/PLUGINS.md](docs/PLUGINS.md)
 
-## Requisitos
+## Requirements
 
-- Node.js 24 recomendado. Para el servidor con SQLite usa al menos 22.13.
-- pnpm 10 (`corepack enable` lo activa a partir de `packageManager` en `package.json`).
-  Si Node está instalado en el sistema (`/usr/bin/node`), `corepack enable` necesitaría sudo; en su lugar:
+- Node.js 24 recommended. For the server with SQLite use at least 22.13.
+- pnpm 10 (`corepack enable` activates it from `packageManager` in `package.json`).
+  If Node is installed system-wide (`/usr/bin/node`), `corepack enable` would need sudo; instead:
   `corepack enable --install-directory ~/.local/bin pnpm`
-- Git y Docker Linux para probar la publicación. PostgreSQL para la plataforma de las fases 6–8.
+- Git and Linux Docker to test publishing. PostgreSQL for the platform from phases 6–8.
 
-## Comandos
+## Commands
 
 ```bash
 pnpm install
-pnpm build        # compila todos los paquetes (Turborepo)
-pnpm test         # tests de todos los paquetes
-pnpm check        # lint + formato + typecheck + tests + build
-pnpm e2e          # tests e2e de la interfaz con Playwright (antes, una vez: pnpm --filter @universe/client e2e:install)
-pnpm db:up        # PostgreSQL local para la plataforma
-pnpm dev          # personaje en http://localhost:5173
-pnpm desktop          # inicia el juego en Electron
-pnpm desktop:test     # prueba el personaje y la regresión del taller
-pnpm desktop:package  # carpeta de distribución para Windows x64
-pnpm server:image    # imagen Docker universe-server:local
-pnpm server:package  # distribución de la CLI
-pnpm ci:image     # prepara las dependencias de la CI sin red
-pnpm integration  # propuesta, preview, voto y publicación en un repositorio temporal
+pnpm build        # builds every package (Turborepo)
+pnpm test         # tests of every package
+pnpm check        # lint + format + typecheck + tests + build
+pnpm e2e          # interface e2e tests with Playwright (once beforehand: pnpm --filter @universe/client e2e:install)
+pnpm db:up        # local PostgreSQL for the platform
+pnpm dev          # character at http://localhost:5173
+pnpm desktop          # starts the game in Electron
+pnpm desktop:test     # tests the character and the workshop regression
+pnpm desktop:package  # distribution folder for Windows x64
+pnpm server:image    # Docker image universe-server:local
+pnpm server:package  # CLI distribution
+pnpm ci:image     # prepares the dependencies for the offline CI
+pnpm integration  # proposal, preview, vote and publishing in a temporary repository
 ```
 
-Servidor dedicado por separado:
+Dedicated server on its own:
 
 ```bash
 pnpm exec turbo run build --filter=@universe/dedicated-server...
 node --no-node-snapshot apps/dedicated-server/dist/cli.js --config apps/dedicated-server/server.example.yaml
 ```
 
-## Estado
+## Status
 
-En Windows x64, abre `Universe.exe` dentro de la carpeta que genera `pnpm desktop:package`. Consulta la [guía de escritorio](docs/DESKTOP.md).
+On Windows x64, open `Universe.exe` inside the folder generated by `pnpm desktop:package`. See the [desktop guide](docs/DESKTOP.md).
 
-El repositorio conserva el trabajo de fases anteriores, incluidas las herramientas de creación, las cuentas Steam y el multijugador. Las pruebas de regresión usan una compilación aparte. Los mundos guardados quedan intactos. Consulta la [arquitectura](docs/ARCHITECTURE.md) y el [ADR 0015](docs/adr/0015-personaje.md).
+The repository keeps the work from earlier phases, including the creation tools, Steam accounts and multiplayer. Regression tests use a separate build. Saved worlds remain intact. See the [architecture](docs/ARCHITECTURE.md) and [ADR 0015](docs/adr/0015-character.md).

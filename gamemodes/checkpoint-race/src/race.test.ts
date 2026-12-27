@@ -9,12 +9,12 @@ const cps: Checkpoint[] = sortCheckpoints([
 const rules = { laps: 1, countdown: 3, timeLimit: 0 };
 const dt = 1 / 60;
 
-describe("lógica de la carrera", () => {
-  it("ordena los anillos por orden y desempata por id", () => {
+describe("race logic", () => {
+  it("sorts the rings by order and breaks ties by id", () => {
     expect(cps.map((c) => c.id)).toEqual([1, 2, 3]);
   });
 
-  it("no empieza hasta el final de la cuenta atrás", () => {
+  it("does not start until the countdown ends", () => {
     const s = step(newRace(180), [0, 0, 0], cps, rules, 100, dt);
     expect(s.phase).toBe("countdown");
     expect(step(s, [0, 0, 0], cps, rules, 180, dt)).toMatchObject({
@@ -24,9 +24,9 @@ describe("lógica de la carrera", () => {
     });
   });
 
-  it("solo cuentan los anillos en orden y termina en el último", () => {
+  it("only rings in order count, and it ends at the last one", () => {
     let s = newRace(0);
-    s = step(s, [0, 0, 20], cps, rules, 10, dt); // el último antes de tiempo: no cuenta
+    s = step(s, [0, 0, 20], cps, rules, 10, dt); // the last one too early: does not count
     expect(s).toMatchObject({ phase: "racing", next: 0, splits: [] });
     s = step(s, [0, 1, 0], cps, rules, 20, dt);
     s = step(s, [1, 0, 10], cps, rules, 30, dt);
@@ -35,7 +35,7 @@ describe("lógica de la carrera", () => {
     expect(step(s, [0, 0, 0], cps, rules, 50, dt)).toBe(s);
   });
 
-  it("con varias vueltas hay que repetir el circuito", () => {
+  it("with several laps the circuit must be repeated", () => {
     let s = newRace(0);
     const two = { ...rules, laps: 2 };
     for (const [i, z] of [0, 10, 20, 0, 10].entries()) s = step(s, [0, 0, z], cps, two, i + 1, dt);
@@ -44,12 +44,12 @@ describe("lógica de la carrera", () => {
     expect(s.phase).toBe("finished");
   });
 
-  it("se agota el tiempo límite", () => {
+  it("the time limit runs out", () => {
     const s = step(newRace(0), [50, 0, 0], cps, { ...rules, timeLimit: 1 }, 61, dt);
     expect(s).toMatchObject({ phase: "timeout", finishTick: 61 });
   });
 
-  it("formatea tiempos como m:ss.cc", () => {
+  it("formats times as m:ss.cc", () => {
     expect(formatTime(0)).toBe("0:00.00");
     expect(formatTime(65.432)).toBe("1:05.43");
   });

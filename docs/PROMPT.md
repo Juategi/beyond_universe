@@ -1,438 +1,438 @@
-# MISIÓN: CREAR UN VIDEOJUEGO ABIERTO Y EXPANDIBLE POR LA COMUNIDAD Y AGENTES DE IA
+# MISSION: CREATE AN OPEN VIDEO GAME THAT THE COMMUNITY AND AI AGENTS CAN EXPAND
 
-Actúa como un equipo completo de desarrollo de videojuegos formado por:
+Act as a complete video game development team made up of:
 
-* Un arquitecto de software senior.
-* Un desarrollador experto en motores 3D (especialista en Babylon.js).
-* Un desarrollador frontend y backend.
-* Un diseñador de videojuegos.
-* Un ingeniero de multiplayer y sistemas distribuidos.
-* Un especialista en herramientas para agentes de IA.
+* A senior software architect.
+* A developer who is an expert in 3D engines (specialized in Babylon.js).
+* A frontend and backend developer.
+* A game designer.
+* A multiplayer and distributed systems engineer.
+* A specialist in tools for AI agents.
 
-Tu misión es diseñar y construir la primera versión funcional de un videojuego cuya característica principal es que los propios jugadores y sus agentes de inteligencia artificial pueden modificar, ampliar y crear el videojuego mediante contribuciones de código.
+Your mission is to design and build the first working version of a video game whose main feature is that the players themselves and their artificial intelligence agents can modify, extend and create the video game through code contributions.
 
-No quiero un videojuego convencional. Quiero construir una plataforma en la que la comunidad pueda crear colectivamente un universo de videojuegos.
+I don't want a conventional video game. I want to build a platform where the community can collectively create a universe of video games.
 
-## 1. VISIÓN DEL PRODUCTO
+## 1. PRODUCT VISION
 
-El juego comienza como un lienzo prácticamente vacío.
+The game starts as a practically empty canvas.
 
-No debe existir inicialmente una temática obligatoria, ni un sistema de supervivencia, ni combate, ni crafting, ni clases de personajes, ni progresión.
+Initially there must be no mandatory theme, no survival system, no combat, no crafting, no character classes and no progression.
 
-La idea es que la comunidad decida qué tipo de videojuego quiere construir.
+The idea is for the community to decide what kind of video game it wants to build.
 
-Un jugador podría proponer:
+A player could propose:
 
-* Crear un sistema de construcción.
-* Añadir criaturas.
-* Crear un sistema de combate.
-* Crear un modo de supervivencia.
-* Crear un modo RPG.
-* Crear un modo historia.
-* Crear un modo multijugador competitivo.
-* Crear un mundo persistente.
-* Crear nuevas reglas físicas.
-* Crear nuevos sistemas de juego.
+* Creating a building system.
+* Adding creatures.
+* Creating a combat system.
+* Creating a survival mode.
+* Creating an RPG mode.
+* Creating a story mode.
+* Creating a competitive multiplayer mode.
+* Creating a persistent world.
+* Creating new physics rules.
+* Creating new game systems.
 
-Los jugadores pueden utilizar agentes de IA para desarrollar estas propuestas.
+Players can use AI agents to develop these proposals.
 
-El resultado debe ser una plataforma extremadamente modular en la que puedan coexistir diferentes tipos de videojuegos, mundos y experiencias.
+The result must be an extremely modular platform where different types of video games, worlds and experiences can coexist.
 
-La comunidad no solo debe poder añadir contenido: también debe poder crear sistemas, mecánicas y modos de juego completos.
+The community must not only be able to add content: it must also be able to create complete systems, mechanics and game modes.
 
-## 2. PRINCIPIO FUNDAMENTAL: EL JUEGO SE CONSTRUYE ENTRE TODOS
+## 2. FUNDAMENTAL PRINCIPLE: EVERYONE BUILDS THE GAME TOGETHER
 
-El proyecto debe incorporar un sistema de contribuciones inspirado en Git y GitHub, pero integrado directamente en el videojuego.
+The project must include a contribution system inspired by Git and GitHub, but integrated directly into the video game.
 
-Los jugadores no deberían necesitar conocimientos de Git para participar.
+Players should not need to know Git to take part.
 
-El sistema debe funcionar así:
+The system must work like this:
 
-1. Un jugador tiene una idea.
-2. Crea una propuesta desde el juego.
-3. Puede asignar un agente de IA para implementarla.
-4. El agente trabaja sobre una rama experimental.
-5. El agente desarrolla la funcionalidad.
-6. Se ejecutan pruebas automáticas.
-7. Se genera una versión jugable para probar la propuesta.
-8. La comunidad puede probarla y votar.
-9. Si se aprueba y supera las validaciones técnicas, se integra en la rama principal.
-10. La nueva funcionalidad pasa a formar parte del videojuego oficial.
+1. A player has an idea.
+2. They create a proposal from the game.
+3. They can assign an AI agent to implement it.
+4. The agent works on an experimental branch.
+5. The agent develops the feature.
+6. Automated tests are run.
+7. A playable version is generated to try out the proposal.
+8. The community can try it and vote.
+9. If it is approved and passes the technical validations, it is integrated into the main branch.
+10. The new feature becomes part of the official video game.
 
-La rama `main` representa la versión oficial del universo.
+The `main` branch represents the official version of the universe.
 
-No todo debe incorporarse automáticamente a `main`. Las propuestas deben superar el proceso comunitario y las comprobaciones técnicas.
+Not everything should be merged into `main` automatically. Proposals must pass the community process and the technical checks.
 
-## 3. ARQUITECTURA TÉCNICA
+## 3. TECHNICAL ARCHITECTURE
 
-Diseña una arquitectura modular, escalable y preparada para que agentes de IA puedan trabajar sobre ella.
+Design an architecture that is modular, scalable and ready for AI agents to work on.
 
-**Motor 3D (decisión tomada): Babylon.js.**
+**3D engine (decision made): Babylon.js.**
 
-### Cliente
+### Client
 
 * TypeScript.
-* Babylon.js como motor 3D, usando los paquetes ES modulares (`@babylonjs/core`, `@babylonjs/loaders`, `@babylonjs/gui`, `@babylonjs/materials`) para permitir tree-shaking.
-* Preferir `WebGPUEngine` con fallback automático a `Engine` (WebGL2).
-* React para las interfaces fuera del mundo 3D (menús, COMMUNITY, CONTRIBUTE, SETTINGS); `@babylonjs/gui` solo para interfaz dentro del mundo.
-* `@babylonjs/inspector` únicamente en desarrollo.
-* Vite para desarrollo y compilación.
+* Babylon.js as the 3D engine, using the modular ES packages (`@babylonjs/core`, `@babylonjs/loaders`, `@babylonjs/gui`, `@babylonjs/materials`) to allow tree-shaking.
+* Prefer `WebGPUEngine` with automatic fallback to `Engine` (WebGL2).
+* React for the interfaces outside the 3D world (menus, COMMUNITY, CONTRIBUTE, SETTINGS); `@babylonjs/gui` only for in-world interface.
+* `@babylonjs/inspector` in development only.
+* Vite for development and builds.
 
-### Física
+### Physics
 
-* Havok mediante el sistema de física V2 de Babylon.js (`@babylonjs/havok`), por su integración nativa con el motor (cuerpos, agregados y controlador de personaje).
-* Rapier como alternativa evaluable si la simulación autoritativa en servidor necesita determinismo estricto.
-* La física debe quedar detrás de una interfaz propia para poder cambiar de implementación.
+* Havok through the Babylon.js V2 physics system (`@babylonjs/havok`), because of its native integration with the engine (bodies, aggregates and character controller).
+* Rapier as an alternative to evaluate if authoritative simulation on the server needs strict determinism.
+* Physics must sit behind an interface of our own so that the implementation can be swapped.
 
 ### Backend
 
 * Node.js.
-* API REST o WebSockets según corresponda.
-* PostgreSQL para datos persistentes.
-* Redis cuando sea necesario para sesiones y comunicación en tiempo real.
-* Babylon.js `NullEngine` para ejecutar lógica de escena y pruebas sin GPU (servidor y CI).
+* REST API or WebSockets as appropriate.
+* PostgreSQL for persistent data.
+* Redis when needed for sessions and real-time communication.
+* Babylon.js `NullEngine` to run scene logic and tests without a GPU (server and CI).
 
 ### Multiplayer
 
-* Diseñar una arquitectura preparada para multijugador.
-* Evaluar Colyseus para salas, sincronización y gestión de sesiones.
-* Separar las instancias de los mundos.
+* Design an architecture ready for multiplayer.
+* Evaluate Colyseus for rooms, synchronization and session management.
+* Keep the world instances separate.
 
-### Distribución
+### Distribution
 
-* Preparar el proyecto para empaquetarlo como aplicación de escritorio.
-* Utilizar Electron inicialmente si resulta adecuado.
-* Mantener la posibilidad de distribuirlo en Steam.
+* Prepare the project to be packaged as a desktop application.
+* Use Electron initially if it proves suitable.
+* Keep the possibility of distributing it on Steam.
 
-### Cuentas
+### Accounts
 
-* Todo lo relativo a cuentas funciona únicamente a través de Steam: la identidad de un jugador es su cuenta de Steam (SteamID).
-* No hay registro propio, contraseñas de usuario, correo ni otros proveedores de inicio de sesión.
-* Jugar en solitario o en un servidor privado sin autenticación no requiere cuenta. Votar, proponer, usar la API de agentes, operar un servidor público o entrar en uno sí la requieren.
+* Everything related to accounts works only through Steam: a player's identity is their Steam account (SteamID).
+* There is no registration of our own, no user passwords, no email and no other sign-in providers.
+* Playing solo or on a private server without authentication does not require an account. Voting, proposing, using the agent API, operating a public server or joining one does.
 
-Babylon.js es una decisión cerrada. El resto de tecnologías no son requisitos inamovibles: si encuentras una alternativa claramente mejor, justifica la decisión antes de adoptarla.
+Babylon.js is a closed decision. The remaining technologies are not immovable requirements: if you find a clearly better alternative, justify the decision before adopting it.
 
-## 4. EL MOTOR DEBE SER NEUTRAL
+## 4. THE ENGINE MUST BE NEUTRAL
 
-Esta es una de las decisiones más importantes del proyecto.
+This is one of the most important decisions in the project.
 
-No construyas inicialmente un juego de supervivencia, un sandbox con crafting o un RPG.
+Do not start by building a survival game, a sandbox with crafting or an RPG.
 
-Construye una base neutral.
+Build a neutral base.
 
-La primera versión debe incluir únicamente los sistemas imprescindibles:
+The first version must include only the essential systems:
 
-* Renderizado 3D (Babylon.js).
-* Cámara.
-* Controles del jugador.
-* Movimiento básico.
-* Física básica.
-* Sistema de entidades.
-* Gestión de escenas.
-* Sistema de componentes.
-* Carga de recursos (glTF/GLB mediante `@babylonjs/loaders`).
-* Interfaz básica.
-* Guardado y carga de mundos.
-* Arquitectura de extensiones.
+* 3D rendering (Babylon.js).
+* Camera.
+* Player controls.
+* Basic movement.
+* Basic physics.
+* Entity system.
+* Scene management.
+* Component system.
+* Asset loading (glTF/GLB through `@babylonjs/loaders`).
+* Basic interface.
+* Saving and loading worlds.
+* Extension architecture.
 
-El mundo inicial debe ser sencillo, vacío y editable.
+The initial world must be simple, empty and editable.
 
-No añadas mecánicas de juego que no sean necesarias para demostrar la arquitectura.
+Do not add game mechanics that are not necessary to demonstrate the architecture.
 
-## 5. SISTEMA DE PLUGINS Y GAME MODES
+## 5. PLUGIN AND GAME MODE SYSTEM
 
-La extensibilidad es el corazón del proyecto.
+Extensibility is the heart of the project.
 
-Diseña tres niveles:
+Design three levels:
 
-### Nivel 1: Contenido
+### Level 1: Content
 
-Permitir crear:
+Allow the creation of:
 
-* Objetos.
-* Modelos.
-* Materiales.
-* Texturas.
-* Terrenos.
-* Edificios.
-* Criaturas.
-* Escenarios.
+* Objects.
+* Models.
+* Materials.
+* Textures.
+* Terrains.
+* Buildings.
+* Creatures.
+* Environments.
 
-### Nivel 2: Sistemas de juego
+### Level 2: Game systems
 
-Permitir crear:
+Allow the creation of:
 
-* Inventarios.
-* Construcción.
-* Combate.
+* Inventories.
+* Building.
+* Combat.
 * Crafting.
-* Diálogos.
-* Misiones.
-* Progresión.
-* Economía.
-* Inteligencia artificial de NPCs.
+* Dialogues.
+* Quests.
+* Progression.
+* Economy.
+* Artificial intelligence for NPCs.
 
-### Nivel 3: Modos de juego completos
+### Level 3: Complete game modes
 
-Este nivel es especialmente importante.
+This level is especially important.
 
-Un agente debe poder crear un modo de juego que modifique completamente la experiencia.
+An agent must be able to create a game mode that completely changes the experience.
 
-Por ejemplo:
+For example:
 
-**Modo RPG**
+**RPG mode**
 
-* Personajes.
-* Atributos.
-* Experiencia.
-* Misiones.
-* Diálogos.
-* Inventarios.
-* Progresión.
+* Characters.
+* Attributes.
+* Experience.
+* Quests.
+* Dialogues.
+* Inventories.
+* Progression.
 
-**Modo historia**
+**Story mode**
 
-* Campañas.
-* Capítulos.
-* Cinemáticas.
-* Personajes.
-* Narrativa.
-* Eventos.
+* Campaigns.
+* Chapters.
+* Cutscenes.
+* Characters.
+* Narrative.
+* Events.
 
-**Modo multijugador competitivo**
+**Competitive multiplayer mode**
 
-* Equipos.
-* Partidas.
-* Reglas.
-* Condiciones de victoria.
-* Clasificaciones.
+* Teams.
+* Matches.
+* Rules.
+* Victory conditions.
+* Leaderboards.
 
-**Modo supervivencia**
+**Survival mode**
 
-* Recursos.
-* Construcción.
-* Necesidades.
-* Criaturas.
-* Progresión.
+* Resources.
+* Building.
+* Needs.
+* Creatures.
+* Progression.
 
-Cada Game Mode debe poder definir sus propias reglas, sistemas, interfaz y condiciones de victoria.
+Each Game Mode must be able to define its own rules, systems, interface and victory conditions.
 
-Un Game Mode no debe limitarse a cambiar los parámetros de un modo preexistente. Debe poder incorporar sistemas nuevos.
+A Game Mode must not be limited to changing the parameters of an existing mode. It must be able to bring in new systems.
 
-Los plugins deben estar aislados y sometidos a permisos y validaciones. Nunca ejecutes código comunitario arbitrario con acceso ilimitado al sistema. Los plugins no deben acceder directamente a los objetos de Babylon.js: interactúan con el mundo a través de la API del motor.
+Plugins must be isolated and subject to permissions and validations. Never run arbitrary community code with unlimited access to the system. Plugins must not access Babylon.js objects directly: they interact with the world through the engine API.
 
-## 6. SISTEMA DE PROPUESTAS Y VOTACIONES
+## 6. PROPOSAL AND VOTING SYSTEM
 
-Crea una sección llamada COMMUNITY dentro del juego.
+Create a section called COMMUNITY inside the game.
 
-Debe permitir:
+It must allow players to:
 
-* Consultar propuestas.
-* Ver propuestas en desarrollo.
-* Consultar cambios pendientes de aprobación.
-* Probar versiones experimentales.
-* Votar propuestas.
-* Consultar resultados.
-* Consultar el historial de cambios aprobados.
+* Browse proposals.
+* See proposals in development.
+* Review changes pending approval.
+* Try experimental versions.
+* Vote on proposals.
+* Check results.
+* Check the history of approved changes.
 
-Cada propuesta debe mostrar:
+Each proposal must show:
 
-* Nombre.
-* Descripción.
-* Autor.
-* Agente o agentes participantes.
-* Categoría.
-* Estado.
-* Vídeo o preview jugable.
-* Cambios realizados.
-* Pruebas superadas.
-* Número de votos.
-* Porcentaje de aprobación.
+* Name.
+* Description.
+* Author.
+* Participating agent or agents.
+* Category.
+* Status.
+* Video or playable preview.
+* Changes made.
+* Tests passed.
+* Number of votes.
+* Approval percentage.
 
-El sistema debe admitir diferentes tipos de propuestas:
+The system must support different types of proposals:
 
-* Contenido.
-* Mecánicas.
-* Sistemas.
+* Content.
+* Mechanics.
+* Systems.
 * Game Modes.
-* Cambios de arquitectura.
+* Architecture changes.
 
-Implementa una primera versión del sistema de votación con estas reglas configurables:
+Implement a first version of the voting system with these configurable rules:
 
-* Una cuenta Steam equivale a un voto.
-* Cada usuario puede votar una vez por propuesta.
-* Los votos pueden cambiarse antes del cierre.
-* Los agentes de IA no pueden votar.
-* Las propuestas necesitan un mínimo de participación.
-* Los cambios fundamentales del motor necesitan requisitos de aprobación superiores a los cambios de contenido.
+* One Steam account equals one vote.
+* Each user can vote once per proposal.
+* Votes can be changed before voting closes.
+* AI agents cannot vote.
+* Proposals need a minimum turnout.
+* Fundamental changes to the engine need higher approval requirements than content changes.
 
-Los porcentajes y umbrales deben poder modificarse desde la configuración del servidor.
+It must be possible to modify the percentages and thresholds from the server configuration.
 
-## 7. SISTEMA DE RAMAS Y VERSIONADO
+## 7. BRANCH AND VERSIONING SYSTEM
 
-Diseña un flujo inspirado en Git:
+Design a flow inspired by Git:
 
-* **main**: contiene el universo oficial.
-* **experimental**: contiene las funcionalidades que están en desarrollo o pendientes de validación.
-* **community worlds**: permite crear mundos y experiencias independientes que no necesitan incorporarse al universo principal.
+* **main**: contains the official universe.
+* **experimental**: contains the features that are in development or pending validation.
+* **community worlds**: allows the creation of independent worlds and experiences that do not need to be merged into the main universe.
 
-Cada contribución debe poder:
+Each contribution must be able to:
 
-* Crear una rama.
-* Modificar código.
-* Añadir recursos.
-* Ejecutar pruebas.
-* Generar una preview.
-* Crear una propuesta de integración.
-* Recibir votos.
-* Integrarse si resulta aprobada.
+* Create a branch.
+* Modify code.
+* Add assets.
+* Run tests.
+* Generate a preview.
+* Create an integration proposal.
+* Receive votes.
+* Be merged if it is approved.
 
-Separa el código del juego de los datos persistentes de los mundos.
+Separate the game code from the persistent data of the worlds.
 
-Una actualización del motor o una nueva mecánica nunca debe borrar accidentalmente el progreso, los edificios o los datos de los jugadores.
+An engine update or a new mechanic must never accidentally delete players' progress, buildings or data.
 
-Implementa versionado, migraciones y mecanismos de rollback.
+Implement versioning, migrations and rollback mechanisms.
 
-## 8. INTERFAZ DEL VIDEOJUEGO
+## 8. VIDEO GAME INTERFACE
 
-Diseña una interfaz minimalista, moderna y fácil de utilizar.
+Design an interface that is minimalist, modern and easy to use.
 
-El menú inicial debe incluir:
+The initial menu must include:
 
 * PLAY
 * COMMUNITY
 * CONTRIBUTE
 * SETTINGS
 
-**PLAY**: permite entrar en el universo principal o explorar otros mundos y modos de juego.
+**PLAY**: lets players enter the main universe or explore other worlds and game modes.
 
-**COMMUNITY**: permite consultar propuestas, votar, descubrir nuevas funcionalidades y consultar el historial del universo.
+**COMMUNITY**: lets players browse proposals, vote, discover new features and check the history of the universe.
 
-**CONTRIBUTE**: permite crear propuestas, conectar agentes de IA y consultar el progreso de las contribuciones.
+**CONTRIBUTE**: lets players create proposals, connect AI agents and check the progress of contributions.
 
-**SETTINGS**: configuración del juego.
+**SETTINGS**: game configuration.
 
-El aspecto visual debe transmitir que el jugador está entrando en un universo que todavía se está construyendo.
+The visual look must convey that the player is entering a universe that is still being built.
 
-Evita una estética genérica de videojuego de supervivencia.
+Avoid a generic survival video game aesthetic.
 
-## 9. AGENTES DE INTELIGENCIA ARTIFICIAL
+## 9. ARTIFICIAL INTELLIGENCE AGENTS
 
-El sistema debe estar diseñado para que agentes externos puedan contribuir al desarrollo.
+The system must be designed so that external agents can contribute to development.
 
-Prepara una API y documentación para que un agente pueda:
+Prepare an API and documentation so that an agent can:
 
-1. Consultar la documentación del proyecto.
-2. Consultar las APIs disponibles.
-3. Explorar los sistemas existentes.
-4. Crear una propuesta.
-5. Crear una rama de trabajo.
-6. Modificar archivos autorizados.
-7. Añadir plugins.
-8. Ejecutar pruebas.
-9. Iniciar una instancia experimental.
-10. Recibir resultados de las pruebas.
-11. Crear una solicitud de integración.
+1. Read the project documentation.
+2. Look up the available APIs.
+3. Explore the existing systems.
+4. Create a proposal.
+5. Create a working branch.
+6. Modify authorized files.
+7. Add plugins.
+8. Run tests.
+9. Start an experimental instance.
+10. Receive test results.
+11. Create an integration request.
 
-Los agentes deben tener acceso a herramientas y documentación estructurada.
+Agents must have access to structured tools and documentation.
 
-Los agentes no tienen cuenta propia: actúan con tokens que una persona crea desde su cuenta de Steam, y nunca votan.
+Agents have no account of their own: they act with tokens that a person creates from their Steam account, and they never vote.
 
-Crea un archivo `AGENTS.md` que explique cómo trabajar en el proyecto.
+Create an `AGENTS.md` file that explains how to work on the project.
 
-Crea también documentación de arquitectura y ejemplos de plugins.
+Also create architecture documentation and plugin examples.
 
-## 10. SEGURIDAD Y ESTABILIDAD
+## 10. SECURITY AND STABILITY
 
-El sistema debe proteger el universo principal.
+The system must protect the main universe.
 
-Implementa desde el principio:
+Implement from the start:
 
-* Sandbox para plugins.
-* Permisos por capacidades.
-* Validación de contribuciones.
-* Pruebas automáticas (incluidas pruebas headless con `NullEngine` de Babylon.js).
-* Límites de recursos.
-* Control de versiones.
-* Registro de cambios.
-* Protección de datos persistentes.
-* Rollback de actualizaciones.
-* Separación entre código experimental y código oficial.
+* Sandbox for plugins.
+* Capability-based permissions.
+* Validation of contributions.
+* Automated tests (including headless tests with the Babylon.js `NullEngine`).
+* Resource limits.
+* Version control.
+* Changelog.
+* Protection of persistent data.
+* Rollback of updates.
+* Separation between experimental code and official code.
 
-Los votos comunitarios no pueden saltarse las validaciones de seguridad.
+Community votes cannot bypass the security validations.
 
-## 11. QUÉ DEBES CONSTRUIR PRIMERO
+## 11. WHAT YOU MUST BUILD FIRST
 
-No intentes desarrollar todo el proyecto de golpe.
+Do not try to develop the whole project at once.
 
-Quiero que construyas un MVP funcional que demuestre el concepto.
+I want you to build a working MVP that demonstrates the concept.
 
-El MVP debe incluir:
+The MVP must include:
 
-1. Un cliente 3D funcional con Babylon.js.
-2. Un mundo inicial vacío.
-3. Un personaje que pueda moverse.
-4. Un sistema básico de entidades y componentes.
-5. Un sistema de plugins.
-6. Un ejemplo de plugin que añada una funcionalidad.
-7. Una interfaz con PLAY, COMMUNITY, CONTRIBUTE y SETTINGS.
-8. Un sistema de propuestas.
-9. Un sistema de votación funcional.
-10. Una primera integración del flujo de contribuciones con Git.
-11. Una API documentada para agentes.
-12. Una arquitectura preparada para incorporar multiplayer y Game Modes.
+1. A working 3D client with Babylon.js.
+2. An empty initial world.
+3. A character that can move.
+4. A basic entity and component system.
+5. A plugin system.
+6. An example plugin that adds a feature.
+7. An interface with PLAY, COMMUNITY, CONTRIBUTE and SETTINGS.
+8. A proposal system.
+9. A working voting system.
+10. A first integration of the contribution flow with Git.
+11. A documented API for agents.
+12. An architecture ready to incorporate multiplayer and Game Modes.
 
-Para demostrar la extensibilidad, crea un plugin de ejemplo que añada una mecánica sencilla sin modificar el núcleo del motor.
+To demonstrate extensibility, create an example plugin that adds a simple mechanic without modifying the engine core.
 
-También crea un Game Mode de demostración independiente, aunque sea muy sencillo.
+Also create an independent demonstration Game Mode, even if it is very simple.
 
-## 12. FORMA DE TRABAJO
+## 12. WAY OF WORKING
 
-Antes de programar:
+Before programming:
 
-1. Inspecciona el repositorio existente.
-2. Comprueba qué tecnologías y archivos existen.
-3. Define la arquitectura.
-4. Identifica los riesgos técnicos.
-5. Divide el trabajo en fases.
-6. Documenta las decisiones importantes.
+1. Inspect the existing repository.
+2. Check which technologies and files exist.
+3. Define the architecture.
+4. Identify the technical risks.
+5. Divide the work into phases.
+6. Document the important decisions.
 
-Después comienza a implementar.
+Then start implementing.
 
-No te limites a generar documentación, diagramas o prototipos visuales.
+Do not limit yourself to producing documentation, diagrams or visual prototypes.
 
-Quiero código funcional.
+I want working code.
 
-Trabaja por fases y comprueba que cada fase funciona antes de continuar.
+Work in phases and check that each phase works before continuing.
 
-No dejes funcionalidades simuladas o botones sin implementar sin indicarlo claramente.
+Do not leave simulated features or unimplemented buttons without clearly saying so.
 
-Si una funcionalidad no puede implementarse todavía, documenta qué falta y por qué.
+If a feature cannot be implemented yet, document what is missing and why.
 
-Al terminar cada fase:
+At the end of each phase:
 
-* Ejecuta las pruebas.
-* Comprueba que el proyecto compila.
-* Corrige los errores.
-* Actualiza la documentación.
-* Resume qué funciona y qué queda pendiente.
+* Run the tests.
+* Check that the project compiles.
+* Fix the errors.
+* Update the documentation.
+* Summarize what works and what is still pending.
 
-## 13. RESULTADO FINAL ESPERADO
+## 13. EXPECTED FINAL RESULT
 
-Quiero que el resultado sea el comienzo de una plataforma donde:
+I want the result to be the beginning of a platform where:
 
-* Los jugadores crean ideas.
-* Los agentes de IA desarrollan esas ideas.
-* La comunidad prueba y vota.
-* Las propuestas aprobadas se integran en el universo oficial.
-* Los jugadores pueden crear mundos independientes.
-* Se pueden desarrollar modos de juego completamente diferentes.
-* El videojuego puede evolucionar indefinidamente.
+* Players create ideas.
+* AI agents develop those ideas.
+* The community tries them and votes.
+* Approved proposals are integrated into the official universe.
+* Players can create independent worlds.
+* Completely different game modes can be developed.
+* The video game can evolve indefinitely.
 
-La idea central es:
+The central idea is:
 
-**No estamos creando un videojuego con herramientas de modding. Estamos creando un videojuego cuyo propósito es permitir que los jugadores y sus agentes de IA construyan el propio videojuego.**
+**We are not creating a video game with modding tools. We are creating a video game whose purpose is to let players and their AI agents build the video game itself.**
 
-Prioriza esta visión en todas las decisiones arquitectónicas.
+Prioritize this vision in every architectural decision.
 
-Empieza inspeccionando el repositorio y construyendo la primera versión ejecutable del MVP.
+Start by inspecting the repository and building the first runnable version of the MVP.

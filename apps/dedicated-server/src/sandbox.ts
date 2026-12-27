@@ -31,7 +31,7 @@ function guest() {
   return bootstrap;
 }
 
-// El único valor que cruza el límite de V8 es texto JSON. No se inyectan referencias del host.
+// JSON text is the only value that crosses the V8 boundary. No host references are injected.
 export const createIsolate: SandboxFactory = (manifest) => {
   const isolate = new ivm.Isolate({ memoryLimit: Math.max(8, manifest.limits.memoryMb) });
   const context = isolate.createContextSync();
@@ -54,7 +54,7 @@ export const createIsolate: SandboxFactory = (manifest) => {
         .then((output: unknown) => {
           if (isolate.isDisposed || message.t === "unload") return;
           if (typeof output !== "string" || output.length > 2_000_000)
-            throw new Error("Respuesta excesiva o vacía");
+            throw new Error("Oversized or empty response");
           const data = JSON.parse(output);
           if (data?.t === "result") data.cpuMs = Number(isolate.cpuTime - start) / 1e6;
           receive(data);

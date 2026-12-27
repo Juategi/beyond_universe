@@ -1,18 +1,18 @@
 /**
- * Interfaz declarativa: un plugin describe qué mostrar con datos y el cliente lo dibuja.
- * Nunca hay HTML ni código del plugin en la página; solo estos nodos, que el motor valida.
+ * Declarative interface: a plugin describes what to show with data and the client draws it.
+ * There is never any HTML or plugin code in the page; only these nodes, which the engine validates.
  */
 export type UiNode =
   | { type: "text"; text: string; variant?: "title" | "big" | "normal" | "muted" | "accent" }
-  /** Cronómetro que dibuja el cliente: cuenta desde el tick `since`; si hay `until`, se detiene ahí. */
+  /** Timer drawn by the client: counts from tick `since`; if there is an `until`, it stops there. */
   | { type: "timer"; since: number; until?: number; label?: string }
   | { type: "progress"; value: number; max: number; label?: string }
-  /** Al pulsarlo, el plugin recibe `onUiAction(ctx, action, playerId)` en el siguiente tick. */
+  /** When pressed, the plugin receives `onUiAction(ctx, action, playerId)` on the next tick. */
   | { type: "button"; label: string; action: string }
   | { type: "list"; items: { label: string; value: string }[] }
   | { type: "stack"; direction?: "row" | "column"; children: UiNode[] };
 
-/** Límites que aplica el motor a un árbol de UI. */
+/** Limits the engine applies to a UI tree. */
 export const UI_LIMITS = { depth: 5, nodes: 128, text: 200, children: 32, items: 32 } as const;
 
 export const ui = {

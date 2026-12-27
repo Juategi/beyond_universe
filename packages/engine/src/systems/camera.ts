@@ -8,7 +8,7 @@ import type { World } from "../ecs/world.js";
 import { LOCAL_PLAYER, PlayerInputs } from "../input/actions.js";
 import { moveDirection } from "./character.js";
 
-/** Valor de serie de `angularSensibility` en `ArcRotateCamera` (más alto = giro más lento). */
+/** Default value of `angularSensibility` in `ArcRotateCamera` (higher = slower rotation). */
 const BASE_ANGULAR_SENSIBILITY = 1000;
 
 export interface CameraControls {
@@ -17,8 +17,8 @@ export interface CameraControls {
 }
 
 /**
- * Cámara en tercera persona que sigue a una entidad. El jugador la orbita arrastrando el ratón
- * y hace zoom con la rueda. Expone `yaw` para que «adelante» sea hacia donde mira la cámara.
+ * Third-person camera that follows an entity. The player orbits it by dragging the mouse
+ * and zooms with the wheel. It exposes `yaw` so that "forward" is where the camera is looking.
  */
 export class FollowCamera implements System {
   readonly name = "core:follow-camera";
@@ -26,14 +26,14 @@ export class FollowCamera implements System {
   readonly order = SystemOrder.camera;
   readonly camera: ArcRotateCamera;
   target: Entity | null = null;
-  /** Sin objetivo: la entrada de movimiento desplaza el punto que mira la cámara (modo edición). */
+  /** Without a target: movement input moves the point the camera looks at (edit mode). */
   freeFly = false;
   targetOffset = 0.6;
   #smoothed: Vector3 | null = null;
 
   constructor(scene: Scene, canvas?: HTMLCanvasElement) {
     this.camera = new ArcRotateCamera("camera", -Math.PI / 2, 1.43, 9, new Vector3(0, 1, 0), scene);
-    // Al seguir al jugador se traslada la órbita completa, conservando el zoom y la orientación.
+    // When following the player the whole orbit is moved, keeping the zoom and orientation.
     this.camera.overrideCloneAlphaBetaRadius = true;
     this.camera.lowerRadiusLimit = 3;
     this.camera.upperRadiusLimit = 40;
@@ -41,25 +41,25 @@ export class FollowCamera implements System {
     this.camera.upperBetaLimit = Math.PI / 2 - 0.02;
     this.camera.wheelDeltaPercentage = 0.01;
     this.camera.minZ = 0.1;
-    // Las flechas mueven al personaje, no la cámara.
+    // The arrow keys move the character, not the camera.
     this.camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
     if (canvas) this.camera.attachControl(canvas, true);
     scene.activeCamera = this.camera;
   }
 
   /**
-   * Ajustes de control de la cámara elegidos por el jugador.
-   * `sensitivity` multiplica la velocidad de giro con el ratón (1 = la de serie); `invertY` invierte el eje vertical.
+   * Camera control settings chosen by the player.
+   * `sensitivity` multiplies the mouse rotation speed (1 = default); `invertY` inverts the vertical axis.
    */
   setControls({ sensitivity, invertY }: CameraControls): void {
     if (!(sensitivity > 0) || !Number.isFinite(sensitivity))
-      throw new RangeError(`Sensibilidad de cámara no válida: ${sensitivity}`);
+      throw new RangeError(`Invalid camera sensitivity: ${sensitivity}`);
     const base = BASE_ANGULAR_SENSIBILITY / sensitivity;
     this.camera.angularSensibilityX = base;
     this.camera.angularSensibilityY = invertY ? -base : base;
   }
 
-  /** Orientación horizontal de la vista (0 = mirando hacia +Z). */
+  /** Horizontal view orientation (0 = facing +Z). */
   get yaw(): number {
     return Math.atan2(-Math.cos(this.camera.alpha), -Math.sin(this.camera.alpha));
   }
@@ -90,7 +90,7 @@ export class FollowCamera implements System {
     this.#smoothed = null;
   }
 
-  /** Centra la cámara en un punto (p. ej. el objeto seleccionado). */
+  /** Centers the camera on a point (e.g. the selected object). */
   focus(point: Vector3): void {
     this.camera.setTarget(point.clone());
     this.#smoothed = null;

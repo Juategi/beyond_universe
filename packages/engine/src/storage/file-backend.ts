@@ -2,13 +2,13 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { dirname, join, relative, sep } from "node:path";
 import type { KeyValueBackend } from "./kv.js";
 
-/** Backend en disco (Node/Electron/servidor dedicado). Cada clave es un archivo; escritura atómica. */
+/** Disk backend (Node/Electron/dedicated server). Each key is a file; atomic writes. */
 export class FileBackend implements KeyValueBackend {
   constructor(private readonly root: string) {}
 
   #path(key: string): string {
     if (!/^[A-Za-z0-9/_-]+$/.test(key) || key.split("/").some((p) => p === "" || p === "." || p === "..")) {
-      throw new Error(`Clave no válida: ${key}`);
+      throw new Error(`Invalid key: ${key}`);
     }
     return `${join(this.root, ...key.split("/"))}.json`;
   }

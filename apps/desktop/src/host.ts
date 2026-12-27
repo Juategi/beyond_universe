@@ -42,9 +42,9 @@ export class EmbeddedHost {
   }
   start(raw: unknown) {
     return this.serial(async () => {
-      if (this.active) throw new Error("Ya hay una partida abierta.");
+      if (this.active) throw new Error("A game is already open.");
       const settings = hostRequest.parse(raw);
-      if (!addresses().includes(settings.bind)) throw new Error("La interfaz de red no está disponible.");
+      if (!addresses().includes(settings.bind)) throw new Error("The network interface is not available.");
       const document = await this.library.selected(settings.world);
       const fingerprint = createHash("sha256").update(JSON.stringify(document)).digest("hex");
       const directory = join(this.data, "hosted", fingerprint);
@@ -68,13 +68,10 @@ export class EmbeddedHost {
       this.active = active;
       try {
         const port = await new Promise<number>((resolve, reject) => {
-          const timer = setTimeout(
-            () => reject(new Error("El servidor tardó demasiado en arrancar.")),
-            30000,
-          );
+          const timer = setTimeout(() => reject(new Error("The server took too long to start.")), 30000);
           const fail = () => {
             clearTimeout(timer);
-            reject(new Error("No se pudo iniciar el proceso del servidor."));
+            reject(new Error("Could not start the server process."));
           };
           child.on("error", fail);
           child.once("exit", fail);
@@ -110,7 +107,7 @@ export class EmbeddedHost {
       const active = this.active;
       this.active = undefined;
       if (active && (await this.end(active)) !== 0)
-        throw new Error("El servidor terminó sin confirmar el guardado.");
+        throw new Error("The server exited without confirming that the world was saved.");
     });
   }
 }

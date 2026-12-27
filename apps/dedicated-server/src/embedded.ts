@@ -3,7 +3,7 @@ import { childRequest, serverConfigSchema } from "@universe/protocol";
 import { UNIVERSE_VERSION } from "@universe/shared";
 import { startServer, type RunningServer } from "./server.js";
 
-// Proceso hijo de la aplicación de escritorio. Las contraseñas nunca viajan en argumentos.
+// Child process of the desktop app. Passwords never travel in arguments.
 let starting: Promise<RunningServer> | undefined;
 let stopping = false;
 async function close() {
@@ -46,12 +46,12 @@ process.on("message", (raw: unknown) => {
       const code = (error as NodeJS.ErrnoException)?.code;
       const message =
         code === "EADDRINUSE"
-          ? "El puerto está ocupado. Prueba otro o elige el automático."
+          ? "The port is in use. Try another one or choose the automatic port."
           : code === "EADDRNOTAVAIL"
-            ? "Esa dirección ya no está disponible."
+            ? "That address is no longer available."
             : code === "ERR_SQLITE_ERROR"
-              ? "No se pudo abrir la base de datos o crear la copia de seguridad. Revisa la ruta y los permisos de escritura."
-              : "No se pudo abrir la sala. Revisa el mundo y las versiones de sus plugins.";
+              ? "Could not open the database or create the backup. Check the path and write permissions."
+              : "Could not open the room. Check the world and its plugin versions.";
       if (process.connected) process.send?.({ type: "error", message }, () => process.exit(1));
       else process.exit(1);
     },

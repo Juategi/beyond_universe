@@ -15,7 +15,7 @@ const { values } = parseArgs({
 });
 
 if (values.help) {
-  console.log("Uso: universe-server --config server.yaml [--data data] [--restore copia.sqlite]");
+  console.log("Usage: universe-server --config server.yaml [--data data] [--restore backup.sqlite]");
   process.exit(0);
 }
 
@@ -28,7 +28,7 @@ try {
     } finally {
       await storage.close();
     }
-    console.log("Mundo restaurado como nueva revisión.");
+    console.log("World restored as a new revision.");
     process.exit(0);
   }
   const server = await startServer(config, {
@@ -40,17 +40,17 @@ try {
     bind: process.env.SERVER_BIND ?? "127.0.0.1",
   });
   if (config.visibility === "unlisted" && process.env.SERVER_ADDRESS)
-    console.log("Código: U-" + Buffer.from(process.env.SERVER_ADDRESS).toString("base64"));
+    console.log("Code: U-" + Buffer.from(process.env.SERVER_ADDRESS).toString("base64"));
   const cli = createInterface({ input: process.stdin, output: process.stdout });
   cli.on("line", (line) => {
     void server
       .command(line)
       .then(console.log, () =>
-        console.warn("Comandos: players, save, backup, restart, kick P1, ban SteamID64, unban SteamID64"),
+        console.warn("Commands: players, save, backup, restart, kick P1, ban SteamID64, unban SteamID64"),
       );
   });
   console.log(
-    `«${config.name}» escuchando en :${server.port} · ${config.visibility} · máx. ${config.maxPlayers} jugadores · modo ${config.gameMode}`,
+    `“${config.name}” listening on :${server.port} · ${config.visibility} · max. ${config.maxPlayers} players · mode ${config.gameMode}`,
   );
   let closing = false;
   const shutdown = async () => {
@@ -67,7 +67,7 @@ try {
   if (err instanceof ServerConfigError) {
     console.error(err.message);
   } else if ((err as NodeJS.ErrnoException).code === "ENOENT") {
-    console.error(`No se encuentra el archivo: ${(err as NodeJS.ErrnoException).path}`);
+    console.error(`File not found: ${(err as NodeJS.ErrnoException).path}`);
   } else {
     console.error(err);
   }

@@ -6,44 +6,43 @@ export type Vec3 = [number, number, number];
 export type Quat = [number, number, number, number];
 
 /**
- * Id de entidad. Las entidades que crea un plugin reciben primero un id provisional negativo,
- * válido en sus propios comandos; `ctx.world.resolve` devuelve el definitivo cuando el motor lo asigna.
+ * Entity id. Entities created by a plugin first get a negative provisional id, valid in its own
+ * commands; `ctx.world.resolve` returns the final one once the engine assigns it.
  */
 export type EntityId = number;
 
-/** Componente definido por un plugin. Su nombre completo es `<id del plugin>:<clave>`. */
+/** Component defined by a plugin. Its full name is `<plugin id>:<key>`. */
 export interface PluginComponent<S extends z.ZodType = z.ZodType> {
   readonly kind: "universe.component";
   readonly schema: S;
-  /** Versión del esquema. Las migraciones de componentes de plugins llegarán más adelante. */
+  /** Schema version. Migrations for plugin components will come later. */
   readonly version: number;
 }
 
 /**
- * Declara un componente de datos. El esquema se convierte a JSON Schema para que el motor valide
- * los datos y el editor genere el formulario. Usa tipos simples: objetos, números, enteros, textos,
- * booleanos, enumeraciones, listas y tuplas, con `.default()`, `.min()`, `.max()` y `.describe()`.
+ * Declares a data component. The schema is converted to JSON Schema so that the engine can validate
+ * the data and the editor can generate the form. Use simple types: objects, numbers, integers, strings,
+ * booleans, enums, lists and tuples, with `.default()`, `.min()`, `.max()` and `.describe()`.
  */
 export function component<S extends z.ZodType>(
   schema: S,
   options: { version?: number } = {},
 ): PluginComponent<S> {
   const version = options.version ?? 1;
-  if (!Number.isInteger(version) || version < 1)
-    throw new Error(`Versión de componente no válida: ${version}`);
+  if (!Number.isInteger(version) || version < 1) throw new Error(`Invalid component version: ${version}`);
   return { kind: "universe.component", schema, version };
 }
 
-/** Vista de solo lectura de una entidad en el tick actual. Contiene solo los componentes de la consulta. */
+/** Read-only view of an entity in the current tick. Contains only the components in the query. */
 export interface EntityView {
   readonly id: EntityId;
-  /** La entidad la creó este plugin. */
+  /** This plugin created the entity. */
   readonly owned: boolean;
   get<T = unknown>(component: string): T | undefined;
   has(component: string): boolean;
 }
 
-/** Acciones abstractas de un jugador (nunca teclas). */
+/** A player's abstract actions (never keys). */
 export interface PlayerInputView {
   move: { x: number; y: number };
   jump: boolean;
@@ -51,74 +50,74 @@ export interface PlayerInputView {
   yaw: number;
 }
 
-/** Jugador conectado (sin datos personales): su id y la entidad de su personaje. */
+/** Connected player (no personal data): their id and their character's entity. */
 export interface PlayerInfo {
   id: string;
   entity: EntityId;
 }
 
-/** Resultado de una partida. `winners` vacío significa que nadie ganó (p. ej. tiempo agotado). */
+/** Result of a match. An empty `winners` means nobody won (e.g. time ran out). */
 export interface MatchResult {
   winners: string[];
   reason: string;
-  /** Duración en segundos, si el modo la mide. */
+  /** Duration in seconds, if the mode measures it. */
   time?: number;
-  /** Datos extra para la pantalla final (parciales, puntuaciones…). */
+  /** Extra data for the final screen (splits, scores…). */
   details?: { label: string; value: string }[];
 }
 
 /**
- * API que recibe un plugin. Cada método comprueba su capacidad y lanza `CapabilityError` si falta.
- * Las escrituras no se aplican al instante: forman un lote que el motor valida (capacidades, propiedad
- * de las entidades, esquemas) y aplica al principio del siguiente tick.
+ * API passed to a plugin. Each method checks its capability and throws `CapabilityError` if it is missing.
+ * Writes are not applied immediately: they form a batch that the engine validates (capabilities, entity
+ * ownership, schemas) and applies at the start of the next tick.
  */
 export interface PluginContext {
   readonly pluginId: string;
   readonly permissions: ReadonlySet<Capability>;
-  /** Tick fijo del motor en el que se tomó la instantánea. */
+  /** Fixed engine tick at which the snapshot was taken. */
   readonly tick: number;
-  /** Segundos de simulación desde que el plugin empezó a recibir ticks. */
+  /** Simulation seconds since the plugin started receiving ticks. */
   readonly time: number;
-  /** Duración de un tick fijo en segundos (para convertir ticks en tiempo). */
+  /** Duration of a fixed tick in seconds (to convert ticks to time). */
   readonly fixedDt: number;
   log(...values: unknown[]): void;
   warn(...values: unknown[]): void;
   readonly world: {
-    /** Crea una entidad propia (transitoria: no se guarda con el mundo). Requiere `world.write:own`. */
+    /** Creates an entity owned by the plugin (transient: not saved with the world). Requires `world.write:own`. */
     create(components: Record<string, unknown>): EntityId;
     /**
-     * Reemplaza un componente. Con `world.write:own`: entidades creadas por el plugin o que llevan
-     * alguno de sus componentes. Con `world.write:any` (Game Modes): cualquiera.
+     * Replaces a component. With `world.write:own`: entities created by the plugin or that carry
+     * one of its components. With `world.write:any` (Game Modes): any entity.
      */
     set(entity: EntityId, component: string, data: unknown): void;
     remove(entity: EntityId, component: string): void;
-    /** Con `world.write:own`, solo entidades creadas por el plugin. */
+    /** With `world.write:own`, only entities created by the plugin. */
     destroy(entity: EntityId): void;
-    /** Id definitivo de una entidad creada con un id provisional (o el mismo id si ya lo es). */
+    /** Final id of an entity created with a provisional id (or the same id if it is already final). */
     resolve(entity: EntityId): EntityId | undefined;
   };
   readonly physics: {
-    /** Suma un cambio de velocidad (m/s) a un personaje o cuerpo dinámico. Requiere `physics.impulse`. */
+    /** Adds a velocity change (m/s) to a character or dynamic body. Requires `physics.impulse`. */
     addVelocity(entity: EntityId, deltaV: Vec3): void;
-    /** Impulso (N·s) sobre un cuerpo dinámico. Los personajes no tienen masa: usa `addVelocity`. */
+    /** Impulse (N·s) on a dynamic body. Characters have no mass: use `addVelocity`. */
     impulse(entity: EntityId, impulse: Vec3): void;
   };
   readonly input: {
-    /** Entrada del jugador en el tick actual. Requiere `input.read`. */
+    /** The player's input in the current tick. Requires `input.read`. */
     get(playerId: string): PlayerInputView | undefined;
   };
   readonly players: {
-    /** Jugadores conectados. Requiere `players.read`. */
+    /** Connected players. Requires `players.read`. */
     list(): PlayerInfo[];
   };
   readonly net: {
-    /** Aviso de texto para toda la sala. Requiere net.broadcast. */
+    /** Text notice for the whole room. Requires net.broadcast. */
     broadcast(message: string): void;
   };
   readonly ui: {
-    /** HUD común o para un jugador concreto. `null` quita el elemento. Requiere `ui.hud`. */
+    /** Shared HUD, or one for a specific player. `null` removes the element. Requires `ui.hud`. */
     setHud(node: UiNode | null, player?: string): void;
-    /** Pantalla superpuesta (o `null` para cerrarla). Requiere `ui.panel`. */
+    /** Overlay screen (or `null` to close it). Requires `ui.panel`. */
     setScreen(node: UiNode | null): void;
   };
 }
@@ -128,14 +127,14 @@ type QueryMap = Record<string, readonly string[]>;
 export interface SystemDefinition<Q extends QueryMap = QueryMap> {
   name: string;
   /**
-   * Consultas por nombre: cada una es la lista de componentes que deben tener las entidades.
-   * Sin `world.read`, solo devuelven entidades creadas por el propio plugin.
+   * Queries by name: each one is the list of components the entities must have.
+   * Without `world.read`, they only return entities created by the plugin itself.
    */
   queries: Q;
   onTick(ctx: PluginContext, results: { [K in keyof Q]: EntityView[] }, dt: number): void;
 }
 
-/** Plantilla que el editor puede colocar: componentes por nombre completo. */
+/** Template the editor can place: components by full name. */
 export interface PrefabDefinition {
   label: string;
   description?: string;
@@ -146,53 +145,53 @@ export interface PluginDefinition {
   components?: Record<string, PluginComponent>;
   prefabs?: Record<string, PrefabDefinition>;
   systems?: SystemDefinition[];
-  /** Se llama una vez al cargar. El mundo aún no está disponible: las escrituras van en los ticks. */
+  /** Called once on load. The world is not available yet: writes go in the ticks. */
   onLoad?(ctx: PluginContext): void;
-  /** Se llama al descargar el plugin, si el motor le da tiempo (no se garantiza). */
+  /** Called when the plugin is unloaded, if the engine gives it time (not guaranteed). */
   onUnload?(ctx: PluginContext): void;
-  /** Un jugador pulsó un botón (`ui.button`) de este plugin. Se llama al principio del tick. */
+  /** A player pressed one of this plugin's buttons (`ui.button`). Called at the start of the tick. */
   onUiAction?(ctx: PluginContext, action: string, playerId: string): void;
 }
 
 /**
- * Un Game Mode es un plugin `kind: "gamemode"` con reglas y ciclo de partida. Puede tener sus propios
- * componentes, sistemas, prefabs y UI, igual que cualquier plugin.
+ * A Game Mode is a `kind: "gamemode"` plugin with rules and a match lifecycle. It can have its own
+ * components, systems, prefabs and UI, like any other plugin.
  */
 export interface GameModeDefinition<R extends z.ZodType = z.ZodType> extends PluginDefinition {
-  /** Esquema de las reglas configurables (se guardan en el campo `rules` del mundo). */
+  /** Schema of the configurable rules (saved in the world's `rules` field). */
   rules?: R;
-  /** Primer tick de la partida: el mundo ya está disponible. */
+  /** First tick of the match: the world is now available. */
   onStart?(ctx: PluginContext, rules: z.output<R>): void;
-  /** Requiere `players.read`. */
+  /** Requires `players.read`. */
   onPlayerJoin?(ctx: PluginContext, player: PlayerInfo): void;
   onPlayerLeave?(ctx: PluginContext, player: PlayerInfo): void;
-  /** Se llama después de los sistemas en cada tick. Devolver un resultado termina la partida. */
+  /** Called after the systems on every tick. Returning a result ends the match. */
   checkVictory?(ctx: PluginContext): MatchResult | null;
   onEnd?(ctx: PluginContext, result: MatchResult): void;
 }
 
-/** Punto de entrada de un Game Mode: `export default defineGameMode({ ... })`. */
+/** Entry point of a Game Mode: `export default defineGameMode({ ... })`. */
 export function defineGameMode<R extends z.ZodType>(
   definition: GameModeDefinition<R>,
 ): GameModeDefinition<R> {
   return definition;
 }
 
-/** Punto de entrada de un plugin: `export default definePlugin({ ... })`. */
+/** Entry point of a plugin: `export default definePlugin({ ... })`. */
 export function definePlugin<const D extends PluginDefinition>(definition: D): D {
   return definition;
 }
 
-/** Ayuda de tipos para que `results` tenga las claves de `queries`. */
+/** Type helper that gives `results` the keys of `queries`. */
 export function defineSystem<const Q extends QueryMap>(system: SystemDefinition<Q>): SystemDefinition<Q> {
   return system;
 }
 
-/** Se lanza al usar una API sin la capacidad correspondiente. */
+/** Thrown when an API is used without the matching capability. */
 export class CapabilityError extends Error {
   constructor(readonly capability: Capability | Capability[]) {
-    const list = Array.isArray(capability) ? capability.join(" o ") : capability;
-    super(`Falta la capacidad ${list}`);
+    const list = Array.isArray(capability) ? capability.join(" or ") : capability;
+    super(`Missing capability ${list}`);
     this.name = "CapabilityError";
   }
 }

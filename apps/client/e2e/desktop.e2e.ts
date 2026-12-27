@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { mkdtemp, rm, readFile, readdir } from "node:fs/promises";
 import { DatabaseSync } from "node:sqlite";
 
-test("La distribución arranca sin editor, servidor ni acceso a mundos", async () => {
+test("The distribution starts without an editor, a server or access to worlds", async () => {
   const data = await mkdtemp(join(tmpdir(), "universe-player-"));
   const cwd = resolve("../desktop");
   const packed = process.env.UNIVERSE_EXE;
@@ -16,7 +16,7 @@ test("La distribución arranca sin editor, servidor ni acceso a mundos", async (
   });
   try {
     const page = await app.firstWindow();
-    await expect(page.getByLabel("Personaje en tercera persona")).toHaveAttribute("data-motion", "idle", {
+    await expect(page.getByLabel("Third-person character")).toHaveAttribute("data-motion", "idle", {
       timeout: 15000,
     });
     expect(await page.evaluate(() => "universeDesktop" in window)).toBe(false);
@@ -30,7 +30,7 @@ test("La distribución arranca sin editor, servidor ni acceso a mundos", async (
   }
 });
 
-test("El tablón del escritorio permite entrar con Steam, votar, copiar el prompt y abrir GitHub fuera", async () => {
+test("The desktop board lets you sign in with Steam, vote, copy the prompt and open GitHub outside", async () => {
   const data = await mkdtemp(join(tmpdir(), "universe-board-"));
   const cwd = resolve("../desktop");
   const packed = process.env.UNIVERSE_EXE;
@@ -42,20 +42,20 @@ test("El tablón del escritorio permite entrar con Steam, votar, copiar el promp
   });
   try {
     const page = await app.firstWindow();
-    await page.getByRole("button", { name: "Propuestas" }).click();
-    const board = page.getByRole("dialog", { name: "Propuestas" });
-    await board.getByRole("link", { name: "Entrar con el simulador de Steam" }).click();
-    await expect(board.getByRole("button", { name: /Cerrar sesión/ })).toBeVisible({ timeout: 15000 });
-    const rain = board.getByRole("article", { name: /Lluvia suave/ });
-    await rain.getByRole("button", { name: "Votar" }).click();
-    await expect(rain.getByRole("button", { name: "Retirar mi voto" })).toContainText("1");
+    await page.getByRole("button", { name: "Proposals" }).click();
+    const board = page.getByRole("dialog", { name: "Proposals" });
+    await board.getByRole("link", { name: "Sign in with the Steam simulator" }).click();
+    await expect(board.getByRole("button", { name: /Sign out/ })).toBeVisible({ timeout: 15000 });
+    const rain = board.getByRole("article", { name: /Gentle rain/ });
+    await rain.getByRole("button", { name: "Vote", exact: true }).click();
+    await expect(rain.getByRole("button", { name: "Withdraw my vote" })).toContainText("1");
 
     await app.evaluate(({ shell }) => {
       const opened: string[] = [];
       Object.assign(globalThis, { opened });
       shell.openExternal = async (url) => void opened.push(url);
     });
-    await rain.getByText("Descripción completa").click();
+    await rain.getByText("Full description").click();
     await rain.getByRole("link").click();
     await expect
       .poll(() => app.evaluate(() => (globalThis as unknown as { opened: string[] }).opened))
@@ -63,12 +63,12 @@ test("El tablón del escritorio permite entrar con Steam, votar, copiar el promp
 
     const previous = await app.evaluate(({ clipboard }) => clipboard.readText());
     try {
-      await board.getByRole("button", { name: "Crear la mía" }).click();
-      await board.getByRole("button", { name: "Copiar el prompt" }).click();
-      await expect(board.getByRole("status")).toContainText("Copiado");
+      await board.getByRole("button", { name: "Create mine" }).click();
+      await board.getByRole("button", { name: "Copy the prompt" }).click();
+      await expect(board.getByRole("status")).toContainText("Copied");
       expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toContain("gh repo fork");
     } finally {
-      // Es el portapapeles real del equipo.
+      // This is the computer's real clipboard.
       await app.evaluate(({ clipboard }, text) => clipboard.writeText(text), previous);
     }
   } finally {
@@ -77,7 +77,7 @@ test("El tablón del escritorio permite entrar con Steam, votar, copiar el promp
   }
 });
 
-test("Regresión del taller. Electron guarda en disco y aloja una carrera con un segundo cliente web", async ({
+test("Workshop regression. Electron saves to disk and hosts a race with a second web client", async ({
   page,
 }) => {
   const cwd = resolve("../desktop");
@@ -99,80 +99,82 @@ test("Regresión del taller. Electron guarda en disco y aloja una carrera con un
     });
     host.setDefaultTimeout(12000);
     await button(host, /PLAY/).click();
-    await button(host, /MUNDOS LOCALES/).click();
-    await button(host, "Nuevo mundo").click();
-    const form = host.getByRole("form", { name: "Nuevo mundo" });
-    await form.getByLabel("Nombre").fill("Mi isla");
-    await form.getByLabel("Plantilla").selectOption("circuito");
-    await button(host, "Crear").click();
-    const row = host.getByRole("listitem", { name: "Mi isla", exact: true });
-    await expect(row).toContainText("1 revisión");
-    const index = join(data, "library/worlds/mi-isla/index.json");
+    await button(host, /LOCAL WORLDS/).click();
+    await button(host, "New world").click();
+    const form = host.getByRole("form", { name: "New world" });
+    await form.getByLabel("Name").fill("My island");
+    await form.getByLabel("Template").selectOption("circuit");
+    await button(host, "Create").click();
+    const row = host.getByRole("listitem", { name: "My island", exact: true });
+    await expect(row).toContainText("1 revision");
+    const index = join(data, "library/worlds/my-island/index.json");
     const original = await readFile(index, "utf8");
     await host.reload();
     await button(host, /PLAY/).click();
-    await button(host, /MUNDOS LOCALES/).click();
-    await row.getByRole("button", { name: "JUGAR" }).click();
-    await expect(host.getByText(/Prepárate|Anillo 1\/4/)).toBeVisible({ timeout: 15000 });
+    await button(host, /LOCAL WORLDS/).click();
+    await row.getByRole("button", { name: "PLAY" }).click();
+    await expect(host.getByText(/Get ready|Ring 1\/4/)).toBeVisible({ timeout: 15000 });
     await host.keyboard.press("Escape");
     await expect(row).toBeVisible();
     await host.keyboard.press("Escape");
-    await button(host, /HOSTEAR PARTIDA/).click();
-    await host.getByRole("combobox", { name: "Mundo" }).selectOption("mi-isla");
-    await host.getByLabel("Jugadores").fill("2");
-    await host.getByLabel("Contraseña de acceso").fill("prueba-local");
-    await button(host, "Abrir sala").click();
-    const url = await host.getByLabel("Dirección de la sala").inputValue();
-    const code = await host.getByLabel("Código de invitación").inputValue();
+    await button(host, /HOST GAME/).click();
+    await host.getByRole("combobox", { name: "World" }).selectOption("my-island");
+    await host.getByLabel("Players").fill("2");
+    await host.getByLabel("Access password").fill("local-test");
+    await button(host, "Open room").click();
+    const url = await host.getByLabel("Room address").inputValue();
+    const code = await host.getByLabel("Invite code").inputValue();
     expect(Buffer.from(code.slice(2), "base64").toString()).toBe(url);
     const info = await (await fetch(url + "/info")).json();
     expect(info).toMatchObject({
-      world: "mi-isla",
+      world: "my-island",
       auth: "none",
       visibility: "private",
       passwordProtected: true,
     });
-    await button(host, "Entrar en mi partida").click();
+    await button(host, "Join my game").click();
     await page.goto("/?renderer=null");
     await button(page, /PLAY/).click();
-    await button(page, /CONECTAR A SERVIDOR/).click();
-    await page.getByLabel("Dirección o código").fill(code);
-    await button(page, "Consultar servidor").click();
-    await page.getByLabel("Contraseña de acceso").fill("prueba-local");
-    await button(page, "Aceptar y entrar").click();
+    await button(page, /CONNECT TO SERVER/).click();
+    await page.getByLabel("Address or code").fill(code);
+    await button(page, "Check server").click();
+    await page.getByLabel("Access password").fill("local-test");
+    await button(page, "Accept and join").click();
     for (const p of [host, page]) {
-      await expect(p.getByText(/2\/2 jugadores/)).toBeVisible({ timeout: 15000 });
-      await expect(p.getByText("Anillo 1/4")).toBeVisible({ timeout: 9000 });
+      await expect(p.getByText(/2\/2 players/)).toBeVisible({ timeout: 15000 });
+      await expect(p.getByText("Ring 1/4")).toBeVisible({ timeout: 9000 });
     }
-    await button(host, "Desconectar").click();
-    await expect(page.getByText(/1\/2 jugadores/)).toBeVisible();
-    await button(host, "Cerrar sala").click();
-    await expect(button(host, "Abrir sala")).toBeEnabled({ timeout: 16000 });
+    await button(host, "Disconnect").click();
+    await expect(page.getByText(/1\/2 players/)).toBeVisible();
+    await button(host, "Close room").click();
+    await expect(button(host, "Open room")).toBeEnabled({ timeout: 16000 });
     await expect(fetch(url + "/info")).rejects.toThrow();
     expect(await readFile(index, "utf8")).toBe(original);
     const copies = await readdir(join(data, "hosted"));
     expect(copies).toHaveLength(1);
-    const db = new DatabaseSync(join(data, "hosted", copies[0]!, "mi-isla/world.sqlite"), { readOnly: true });
+    const db = new DatabaseSync(join(data, "hosted", copies[0]!, "my-island/world.sqlite"), {
+      readOnly: true,
+    });
     try {
       expect(db.prepare("select count(*) as n from kv").get()!.n).toBeGreaterThanOrEqual(3);
     } finally {
       db.close();
     }
     await host.keyboard.press("Escape");
-    await expect(button(host, /HOSTEAR PARTIDA/)).toBeVisible();
+    await expect(button(host, /HOST GAME/)).toBeVisible();
     await host.keyboard.press("Escape");
     await button(host, /COMMUNITY/).click();
-    await host.getByRole("link", { name: "Entrar con el simulador" }).click();
-    await expect(button(host, "Cerrar sesión")).toBeVisible({ timeout: 10000 });
-    await button(host, "Cerrar sesión").click();
-    await expect(host.getByRole("link", { name: "Entrar con el simulador" })).toBeVisible();
-    // Al cerrar la ventana, la partida también debe guardar y soltar el puerto.
+    await host.getByRole("link", { name: "Sign in with the simulator" }).click();
+    await expect(button(host, "Sign out")).toBeVisible({ timeout: 10000 });
+    await button(host, "Sign out").click();
+    await expect(host.getByRole("link", { name: "Sign in with the simulator" })).toBeVisible();
+    // Closing the window must also save the game and release the port.
     await host.keyboard.press("Escape");
     await button(host, /PLAY/).click();
-    await button(host, /HOSTEAR PARTIDA/).click();
-    await host.getByRole("combobox", { name: "Mundo" }).selectOption("mi-isla");
-    await button(host, "Abrir sala").click();
-    const reopened = await host.getByLabel("Dirección de la sala").inputValue();
+    await button(host, /HOST GAME/).click();
+    await host.getByRole("combobox", { name: "World" }).selectOption("my-island");
+    await button(host, "Open room").click();
+    const reopened = await host.getByLabel("Room address").inputValue();
     await host.close();
     await expect
       .poll(

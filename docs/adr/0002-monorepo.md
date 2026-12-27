@@ -1,15 +1,15 @@
-# ADR 0002 — Monorepo pnpm + Turborepo, TypeScript 6
+# ADR 0002 — pnpm + Turborepo monorepo, TypeScript 6
 
-- Estado: aceptada
-- Fecha: 2026-12-15
+- Status: accepted
+- Date: 2026-12-15
 
-## Decisión
+## Decision
 
-- pnpm workspaces (`apps/*`, `packages/*`, `plugins/*`, `gamemodes/*`) y Turborepo para builds y tests incrementales.
-- Las librerías compilan a `dist/` con `tsc` y exponen `exports` a `dist`. Turborepo construye dependencias antes (`^build`).
-- TypeScript 6.0: la 7.x (compilador nativo) no es compatible todavía con `typescript-eslint`. Revisar al actualizar.
-- ESM en todo el proyecto, Vitest para tests, ESLint (flat config) y Prettier.
+- pnpm workspaces (`apps/*`, `packages/*`, `plugins/*`, `gamemodes/*`) and Turborepo for incremental builds and tests.
+- Libraries compile to `dist/` with `tsc` and expose `exports` pointing to `dist`. Turborepo builds dependencies first (`^build`).
+- TypeScript 6.0: 7.x (native compiler) is not compatible with `typescript-eslint` yet. Review when upgrading.
+- ESM across the whole project, Vitest for tests, ESLint (flat config) and Prettier.
 
-## Consecuencias
+## Consequences
 
-- Cada plugin y Game Mode es un paquete del workspace: se puede compilar y probar aislado, igual que lo hará la CI con una propuesta.
+- Each plugin and Game Mode is a workspace package: it can be built and tested in isolation, just as the CI will do with a proposal.

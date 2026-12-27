@@ -20,18 +20,18 @@ const JumpPad = component(
       .min(1)
       .max(40)
       .default(10)
-      .meta({ title: "Fuerza (m/s)", description: "Velocidad de salida hacia arriba" }),
+      .meta({ title: "Force (m/s)", description: "Upward launch speed" }),
     cooldown: z
       .number()
       .min(0)
       .max(10)
       .default(0.5)
-      .meta({ title: "Espera (s)", description: "Segundos antes de volver a lanzar al mismo objeto" }),
+      .meta({ title: "Cooldown (s)", description: "Seconds before launching the same object again" }),
   }),
 );
 type JumpPadData = z.infer<typeof JumpPad.schema>;
 
-/** Último lanzamiento por pareja plataforma-objeto, para no lanzar dos veces seguidas. */
+/** Last launch per pad-object pair, to avoid launching twice in a row. */
 const lastLaunch = new Map<string, number>();
 
 const launch = defineSystem({
@@ -77,8 +77,8 @@ export default definePlugin({
   components: { JumpPad },
   prefabs: {
     pad: {
-      label: "Plataforma de salto",
-      description: "Lanza hacia arriba a quien la pise.",
+      label: "Jump pad",
+      description: "Launches anyone who steps on it upward.",
       components: {
         [CORE.Transform]: { position: [0, 0.1, 0] },
         [CORE.Renderable]: {

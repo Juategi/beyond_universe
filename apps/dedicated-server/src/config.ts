@@ -9,9 +9,9 @@ export function parseServerConfig(text: string): ServerConfig {
   const result = serverConfigSchema.safeParse(raw ?? {});
   if (!result.success) {
     const details = result.error.issues
-      .map((i) => `  - ${i.path.join(".") || "(raíz)"}: ${i.message}`)
+      .map((i) => `  - ${i.path.join(".") || "(root)"}: ${i.message}`)
       .join("\n");
-    throw new ServerConfigError(`Configuración no válida:\n${details}`);
+    throw new ServerConfigError(`Invalid configuration:\n${details}`);
   }
   return result.data;
 }

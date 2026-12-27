@@ -11,13 +11,13 @@ afterAll(async () => {
 });
 
 describe("platform", () => {
-  it("GET /health responde ok", async () => {
+  it("GET /health responds ok", async () => {
     const res = await app.inject({ method: "GET", url: "/health" });
     expect(res.statusCode).toBe(200);
     expect(healthResponseSchema.parse(res.json()).service).toBe("platform");
   });
 
-  it("publica el documento OpenAPI con /health", async () => {
+  it("publishes the OpenAPI document with /health", async () => {
     const res = await app.inject({ method: "GET", url: "/docs/json" });
     expect(res.statusCode).toBe(200);
     expect(res.json().paths).toHaveProperty("/health");

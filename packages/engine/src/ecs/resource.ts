@@ -1,7 +1,7 @@
-/** Clave tipada para recursos globales del mundo (entrada, tiempo, configuración...). */
+/** Typed key for global world resources (input, time, configuration...). */
 export interface ResourceKey<T> {
   readonly name: string;
-  /** Marca de tipo; no existe en tiempo de ejecución. */
+  /** Type brand; it does not exist at runtime. */
   readonly __type?: T;
 }
 

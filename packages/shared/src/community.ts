@@ -18,7 +18,7 @@ export const newProposal = z
       .optional(),
   })
   .refine((p) => p.category === "architecture" || !!p.target, {
-    message: "Indica el identificador de destino.",
+    message: "Enter the target identifier.",
   });
 
 export const policy = z.strictObject({

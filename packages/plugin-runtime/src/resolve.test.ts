@@ -7,8 +7,8 @@ const entry = (id: string, version: string, engine = "^0.1.0") => ({
   code: "",
 });
 
-describe("resolución del lockfile de plugins", () => {
-  it("carga versiones exactas y actualiza dentro del rango compatible", () => {
+describe("plugin lockfile resolution", () => {
+  it("loads exact versions and updates within the compatible range", () => {
     const r = resolvePlugins(
       { aa: "1.0.0", bb: "1.2.0", cc: "1.0.0", dd: "1.0.0" },
       [entry("aa", "1.0.0"), entry("bb", "1.3.1"), entry("cc", "2.0.0")],
@@ -23,7 +23,7 @@ describe("resolución del lockfile de plugins", () => {
     ]);
   });
 
-  it("no baja de versión ni carga plugins para otro motor", () => {
+  it("does not downgrade or load plugins for another engine", () => {
     const r = resolvePlugins(
       { aa: "1.4.0", bb: "1.0.0" },
       [entry("aa", "1.2.0"), entry("bb", "1.0.0", "^0.2.0")],
@@ -32,7 +32,7 @@ describe("resolución del lockfile de plugins", () => {
     expect(r.load).toEqual([]);
   });
 
-  it("interpreta los rangos de versión del motor", () => {
+  it("interprets engine version ranges", () => {
     expect(satisfiesEngine("^0.1.0", "0.1.4")).toBe(true);
     expect(satisfiesEngine("^0.1.2", "0.1.1")).toBe(false);
     expect(satisfiesEngine("^0.1.0", "0.2.0")).toBe(false);
@@ -42,7 +42,7 @@ describe("resolución del lockfile de plugins", () => {
     expect(satisfiesEngine(">=0.1.0", "0.1.0")).toBe(false);
   });
 
-  it("calcula la huella sha256 en base64", async () => {
+  it("computes the sha256 hash in base64", async () => {
     expect(await computeIntegrity("")).toBe("sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=");
   });
 });

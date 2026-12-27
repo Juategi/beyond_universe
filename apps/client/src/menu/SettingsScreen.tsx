@@ -6,21 +6,21 @@ interface Props {
   onBack: () => void;
 }
 
-/** Controles del juego (de momento fijos). */
+/** Game controls (fixed for now). */
 const BINDINGS: [string, string][] = [
-  ["Moverse", "WASD / flechas"],
-  ["Saltar", "Espacio"],
-  ["Correr", "Shift"],
-  ["Girar la cámara", "arrastrar con el ratón"],
-  ["Zoom", "rueda del ratón"],
-  ["Jugar / editar", "Tab"],
-  ["Guardar", "Ctrl+S"],
-  ["Deshacer / rehacer", "Ctrl+Z / Ctrl+Y"],
-  ["Mover / rotar / escalar", "1 / 2 / 3"],
-  ["Volver al menú", "Esc"],
+  ["Move", "WASD / arrows"],
+  ["Jump", "Space"],
+  ["Run", "Shift"],
+  ["Turn the camera", "drag with the mouse"],
+  ["Zoom", "mouse wheel"],
+  ["Play / edit", "Tab"],
+  ["Save", "Ctrl+S"],
+  ["Undo / redo", "Ctrl+Z / Ctrl+Y"],
+  ["Move / rotate / scale", "1 / 2 / 3"],
+  ["Back to the menu", "Esc"],
 ];
 
-/** SETTINGS: se guardan al momento y se aplican al entrar en un mundo. */
+/** SETTINGS: saved immediately and applied when entering a world. */
 export function SettingsScreen({ settings, onChange, onBack }: Props) {
   const set = <K extends keyof Settings>(key: K, value: Settings[K]) => {
     const next = { ...settings, [key]: value };
@@ -29,52 +29,52 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
   };
 
   return (
-    <section className="settings" aria-label="Ajustes">
+    <section className="settings" aria-label="Settings">
       <div className="worlds-head">
         <h2>SETTINGS</h2>
         <div className="group">
           <button type="button" onClick={() => onChange(resetSettings())}>
-            Restablecer valores
+            Restore defaults
           </button>
           <button type="button" className="back" onClick={onBack}>
-            Volver · Esc
+            Back · Esc
           </button>
         </div>
       </div>
-      <p className="muted">Los cambios se guardan al momento y se aplican al entrar en un mundo.</p>
+      <p className="muted">Changes are saved immediately and apply when you enter a world.</p>
 
       <fieldset>
-        <legend>GRÁFICOS</legend>
+        <legend>GRAPHICS</legend>
         <label className="setting">
-          <span>Renderizado</span>
+          <span>Rendering</span>
           <select
             value={settings.renderer}
             onChange={(e) => set("renderer", e.target.value as Settings["renderer"])}
           >
-            <option value="auto">Automático (WebGPU si está disponible, si no WebGL2)</option>
+            <option value="auto">Automatic (WebGPU if available, otherwise WebGL2)</option>
             <option value="webgl">WebGL2</option>
           </select>
         </label>
         <label className="setting">
-          <span>Resolución</span>
+          <span>Resolution</span>
           <select
             value={settings.resolution}
             onChange={(e) => set("resolution", Number(e.target.value) as Settings["resolution"])}
           >
-            <option value={1}>100 %</option>
-            <option value={0.75}>75 % · más rápido</option>
-            <option value={0.5}>50 % · el más rápido</option>
+            <option value={1}>100%</option>
+            <option value={0.75}>75% · faster</option>
+            <option value={0.5}>50% · fastest</option>
           </select>
         </label>
         <label className="setting">
-          <span>Sombras dinámicas</span>
+          <span>Dynamic shadows</span>
           <select
             value={settings.shadows}
             onChange={(e) => set("shadows", e.target.value as Settings["shadows"])}
           >
-            <option value="high">Altas · 2048 px</option>
-            <option value="medium">Medias · 1024 px</option>
-            <option value="off">Desactivadas</option>
+            <option value="high">High · 2048 px</option>
+            <option value="medium">Medium · 1024 px</option>
+            <option value="off">Off</option>
           </select>
         </label>
         <label className="setting check">
@@ -83,7 +83,7 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
             checked={settings.atmosphere}
             onChange={(e) => set("atmosphere", e.target.checked)}
           />
-          <span>Cielo panorámico y niebla</span>
+          <span>Panoramic sky and fog</span>
         </label>
         <label className="setting check">
           <input
@@ -91,16 +91,16 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
             checked={settings.showStats}
             onChange={(e) => set("showStats", e.target.checked)}
           />
-          <span>Mostrar FPS y tick de simulación</span>
+          <span>Show FPS and simulation tick</span>
         </label>
       </fieldset>
 
       <fieldset>
-        <legend>CÁMARA</legend>
-        {/* La etiqueta va aparte del <output>: dentro de un <label> se asociaría a él y no al rango. */}
+        <legend>CAMERA</legend>
+        {/* The label is separate from the <output>: inside a <label> it would bind to it and not to the range. */}
         <div className="setting">
           <span>
-            <label htmlFor="camera-sensitivity">Sensibilidad</label>
+            <label htmlFor="camera-sensitivity">Sensitivity</label>
             <output htmlFor="camera-sensitivity">{settings.cameraSensitivity.toFixed(2)}×</output>
           </span>
           <input
@@ -119,12 +119,12 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
             checked={settings.invertY}
             onChange={(e) => set("invertY", e.target.checked)}
           />
-          <span>Invertir el eje vertical</span>
+          <span>Invert vertical axis</span>
         </label>
       </fieldset>
 
       <fieldset>
-        <legend>CONTROLES</legend>
+        <legend>CONTROLS</legend>
         <dl className="bindings">
           {BINDINGS.map(([action, keys]) => (
             <div key={action}>
@@ -133,12 +133,12 @@ export function SettingsScreen({ settings, onChange, onBack }: Props) {
             </div>
           ))}
         </dl>
-        <p className="pending">Cambiar las teclas: pendiente.</p>
+        <p className="pending">Changing the keys: pending.</p>
       </fieldset>
 
       <fieldset>
         <legend>AUDIO</legend>
-        <p className="pending">Pendiente: el universo todavía no tiene sonido.</p>
+        <p className="pending">Pending: the universe has no sound yet.</p>
       </fieldset>
     </section>
   );

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Carrera por anillos de control con cuenta atrás, cronómetro y victoria.",
+  "description": "Race through checkpoint rings with a countdown, timer and victory.",
   "exports": {
     "./plugin.json": "./plugin.json",
     "./dist/index.js": "./dist/index.js",

@@ -1,5 +1,5 @@
 /**
- * Utilidades solo para Node (tests, CI, servidor dedicado). No se importan desde el navegador.
+ * Node-only utilities (tests, CI, dedicated server). They are not imported from the browser.
  */
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";

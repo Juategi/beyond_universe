@@ -5,11 +5,11 @@ import { fieldSchemaToZod, parseFieldSchema } from "./schema.js";
 const roundTrip = (schema: z.ZodType) =>
   fieldSchemaToZod(parseFieldSchema(z.toJSONSchema(schema, { io: "input" })));
 
-describe("esquemas de componentes de plugins", () => {
-  it("convierte objetos con números, enteros, textos, enumeraciones, tuplas y listas", () => {
+describe("plugin component schemas", () => {
+  it("converts objects with numbers, integers, strings, enums, tuples and lists", () => {
     const zod = roundTrip(
       z.object({
-        force: z.number().min(1).max(40).default(10).describe("Fuerza"),
+        force: z.number().min(1).max(40).default(10).describe("Force"),
         count: z.number().int(),
         label: z.string().max(20).optional(),
         mode: z.enum(["a", "b"]).default("a"),
@@ -33,14 +33,14 @@ describe("esquemas de componentes de plugins", () => {
     expect(zod.safeParse({ count: 1, tags: ["1", "2", "3", "4", "5"] }).success).toBe(false);
   });
 
-  it("conserva títulos y descripciones para el editor", () => {
+  it("keeps titles and descriptions for the editor", () => {
     const field = parseFieldSchema(
-      z.toJSONSchema(z.object({ f: z.number().describe("Velocidad") }), { io: "input" }),
+      z.toJSONSchema(z.object({ f: z.number().describe("Speed") }), { io: "input" }),
     );
-    expect(field.type === "object" && field.properties.f?.description).toBe("Velocidad");
+    expect(field.type === "object" && field.properties.f?.description).toBe("Speed");
   });
 
-  it("rechaza lo que no está en el subconjunto seguro", () => {
+  it("rejects anything outside the safe subset", () => {
     expect(() => parseFieldSchema({ type: "string", pattern: "(a+)+$" })).toThrow(/pattern/);
     expect(() => parseFieldSchema({ $ref: "#/x" })).toThrow(/\$ref/);
     expect(() => parseFieldSchema({ anyOf: [] })).toThrow(/anyOf/);
@@ -49,15 +49,15 @@ describe("esquemas de componentes de plugins", () => {
       parseFieldSchema({ type: "object", properties: { __proto__x: { type: "number" } } }),
     ).not.toThrow();
     expect(() => parseFieldSchema({ type: "object", properties: { "a-b": { type: "number" } } })).toThrow(
-      /propiedad/,
+      /property/,
     );
     expect(() => parseFieldSchema({ type: "number", default: "x" })).toThrow(/default/);
     let deep: Record<string, unknown> = { type: "number" };
     for (let i = 0; i < 10; i++) deep = { type: "object", properties: { a: deep } };
-    expect(() => parseFieldSchema(deep)).toThrow(/anidación/);
+    expect(() => parseFieldSchema(deep)).toThrow(/nesting/);
   });
 
-  it("limita la longitud de los textos aunque el plugin no la indique", () => {
+  it("limits the length of strings even if the plugin does not specify it", () => {
     const zod = fieldSchemaToZod(parseFieldSchema({ type: "string" }));
     expect(zod.safeParse("x".repeat(2000)).success).toBe(false);
   });

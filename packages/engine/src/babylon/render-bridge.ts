@@ -19,14 +19,14 @@ import { MaterialCache } from "./materials.js";
 
 interface NodeEntry {
   node: TransformNode;
-  /** false mientras un modelo se está cargando. */
+  /** false while a model is loading. */
   ready: boolean;
   model?: Promise<InstantiatedEntries | undefined>;
 }
 
 /**
- * Traduce entidades con `Renderable` a nodos de Babylon y mantiene sus transformaciones sincronizadas.
- * Es el único sitio donde el estado del ECS se convierte en objetos de escena.
+ * Translates entities with `Renderable` into Babylon nodes and keeps their transforms in sync.
+ * This is the only place where ECS state becomes scene objects.
  */
 export class RenderBridge implements System {
   readonly name = "core:render-sync";
@@ -34,7 +34,7 @@ export class RenderBridge implements System {
   readonly order = SystemOrder.render;
 
   readonly #nodes = new Map<Entity, NodeEntry>();
-  /** Entidades cuyo nodo mueve otra cosa (p. ej. un gizmo del editor) y no deben sobrescribirse. */
+  /** Entities whose node is moved by something else (e.g. an editor gizmo) and must not be overwritten. */
   readonly #locked = new Set<Entity>();
   readonly #materials: MaterialCache;
   readonly #unsubscribe: (() => void)[] = [];
@@ -184,7 +184,7 @@ function createPrimitive(
       return CreateTorus(
         name,
         {
-          // Babylon mide el diámetro hasta el centro del tubo; el componente, por fuera.
+          // Babylon measures the diameter to the center of the tube; the component, to the outside.
           diameter: Math.max(shape.diameter - shape.thickness, shape.thickness * 0.1),
           thickness: shape.thickness,
           tessellation: 32,

@@ -16,13 +16,13 @@ import type { ComponentData, Entity } from "../ecs/component.js";
 import type { PhysicsBody, Vec3 } from "../components/core.js";
 import type { CharacterHandle, CharacterSupport, PhysicsPort } from "./port.js";
 
-/** Módulo WASM de Havok ya inicializado. */
+/** Initialized Havok WASM module. */
 export type HavokModule = Awaited<ReturnType<typeof HavokPhysicsFactory>>;
 
 export interface LoadHavokOptions {
-  /** Binario WASM (Node, tests, servidor dedicado). */
+  /** WASM binary (Node, tests, dedicated server). */
   wasmBinary?: ArrayBuffer | Uint8Array;
-  /** Resuelve la URL del WASM (navegador). */
+  /** Resolves the WASM URL (browser). */
   locateFile?: (path: string) => string;
 }
 
@@ -84,8 +84,8 @@ class HavokCharacter implements CharacterHandle {
 }
 
 /**
- * Física con Havok (física V2 de Babylon). El paso de simulación lo controla el scheduler del motor
- * (tick fijo), no el bucle de render de Babylon: así cliente y servidor simulan igual.
+ * Physics with Havok (Babylon physics V2). The simulation step is driven by the engine scheduler
+ * (fixed tick), not by Babylon's render loop, so client and server simulate the same way.
  */
 export class HavokPhysics implements PhysicsPort {
   readonly backend = "havok";
@@ -99,14 +99,13 @@ export class HavokPhysics implements PhysicsPort {
     havok: HavokModule,
     gravity: Vec3,
   ) {
-    // false: Havok avanza siempre el paso fijo que le pasamos.
+    // false: Havok always advances by the fixed step we pass it.
     this.#plugin = new HavokPlugin(false, havok);
     scene.enablePhysics(toV(gravity), this.#plugin);
-    // Desactiva el paso automático dentro de scene.render(); lo hace step().
+    // Disables the automatic step inside scene.render(); step() does it.
     scene.physicsEnabled = false;
     const engine = scene.getPhysicsEngine();
-    if (!engine || engine.getPluginVersion() !== 2)
-      throw new Error("No se pudo iniciar la física V2 de Havok");
+    if (!engine || engine.getPluginVersion() !== 2) throw new Error("Could not start Havok physics V2");
     this.#engine = engine as PhysicsEngine;
   }
 

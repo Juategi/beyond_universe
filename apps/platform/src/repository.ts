@@ -36,17 +36,17 @@ export function validatePaths(p: Pick<Proposal, "target" | "category">, changes:
             /^(node_modules|dist|con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part),
         )
     )
-      throw bad("Ruta no válida: " + path);
+      throw bad("Invalid path: " + path);
     paths.add(path.toLowerCase());
     if (p.category === "content") {
       if (path.startsWith("worlds/") && !/^worlds\/[a-z][a-z0-9-]+\.world\.json$/.test(path))
-        throw bad("Se necesita un documento .world.json.");
+        throw bad("A .world.json document is required.");
     } else if (
       p.category !== "architecture" &&
       !/^(plugin\.json|src\/.+\.ts|assets\/.+)$/.test(path.slice(folder(p).length + 1))
     ) {
       throw bad(
-        "Solo se admiten plugin.json, fuentes TypeScript y assets. La plataforma genera la configuración.",
+        "Only plugin.json, TypeScript sources and assets are accepted. The platform generates the configuration.",
       );
     }
   }
@@ -65,7 +65,7 @@ async function scaffold(dir: string, p: Proposal) {
   const lock = join(dir, "pnpm-lock.yaml"),
     source = await readFile(lock, "utf8");
   const block = /^ {2}plugins\/jump-pads:\n(?: {4}.*\n)+/m.exec(source)?.[0];
-  if (!block) throw bad("Falta la plantilla del lockfile.");
+  if (!block) throw bad("The lockfile template is missing.");
   await writeFile(
     lock,
     source.replace("\n  worlds:", "\n" + block.replace("plugins/jump-pads", base) + "\n  worlds:"),
@@ -79,7 +79,7 @@ async function manifest(dir: string, p: Proposal) {
   try {
     raw = JSON.parse(content);
   } catch {
-    throw bad("Incluye un plugin.json válido en el primer envío.");
+    throw bad("Include a valid plugin.json in the first submission.");
   }
   const m = pluginManifestSchema.parse(raw);
   if (
@@ -88,7 +88,7 @@ async function manifest(dir: string, p: Proposal) {
     (m.kind === "gamemode") !== (p.category === "gamemode") ||
     (m.kind !== "gamemode" && m.permissions.includes("world.write:any"))
   )
-    throw bad("Revisa el id, tipo, entrada y permisos del manifiesto.");
+    throw bad("Check the id, kind, entry and permissions in the manifest.");
   return m.permissions;
 }
 
@@ -113,17 +113,17 @@ export class Repository {
         ),
       );
     if (path === undefined) return { files };
-    if (!files.includes(path)) throw new Problem(404, "Archivo desconocido.");
+    if (!files.includes(path)) throw new Problem(404, "Unknown file.");
     return { path, content: await git.raw(["show", "main:" + path]) };
   }
   async diff(revision: string) {
-    if (!/^[a-f0-9]{40}$/.test(revision)) throw bad("Revisión incorrecta.");
+    if (!/^[a-f0-9]{40}$/.test(revision)) throw bad("Incorrect revision.");
     return simpleGit(this.root).raw(["diff", "--no-ext-diff", "--no-textconv", "main..." + revision, "--"]);
   }
   async create(p: Pick<Proposal, "id" | "target">) {
     const git = simpleGit(this.root);
     if ((await git.raw(["rev-parse", "--is-bare-repository"])).trim() !== "true")
-      throw bad("Se necesita un repositorio bare independiente.");
+      throw bad("A separate bare repository is required.");
     await git.raw(["branch", branch(p), "main"]);
   }
   async ensureBranch(p: Proposal) {
@@ -138,9 +138,9 @@ export class Repository {
       await git.addConfig("user.name", "Universe");
       await git.addConfig("user.email", "platform@universe.invalid");
       if (/^(120000|160000) /m.test(await git.raw(["ls-tree", "-r", "HEAD"])))
-        throw bad("No se permiten enlaces ni submódulos.");
+        throw bad("Links and submodules are not allowed.");
       if (p.revision && (await git.revparse(["HEAD"])).trim() !== p.revision)
-        throw bad("La rama ya no coincide con la propuesta.");
+        throw bad("The branch no longer matches the proposal.");
       return await fn(dir, git);
     } finally {
       await rm(dir, { recursive: true, force: true, maxRetries: 3 });
@@ -151,7 +151,7 @@ export class Repository {
     validatePaths(p, changes);
     return this.checkout(p, async (dir, git) => {
       if (!p.revision && p.category !== "architecture" && p.category !== "content") {
-        if ((await git.raw(["ls-tree", "HEAD", folder(p)])).trim()) throw bad("Ese plugin ya existe.");
+        if ((await git.raw(["ls-tree", "HEAD", folder(p)])).trim()) throw bad("That plugin already exists.");
         await scaffold(dir, p);
       }
       for (const { path, content } of changes) {
@@ -161,8 +161,8 @@ export class Repository {
       }
       const permissions = await manifest(dir, p);
       await git.add(["-A"]);
-      if (!(await git.diff(["--cached", "--name-only"])).trim()) throw bad("No hay cambios.");
-      await git.commit("Propuesta " + p.id + " de " + p.author);
+      if (!(await git.diff(["--cached", "--name-only"])).trim()) throw bad("There are no changes.");
+      await git.commit("Proposal " + p.id + " by " + p.author);
       const revision = (await git.revparse(["HEAD"])).trim();
       const paths = (await git.diff(["--name-only", "origin/main...HEAD"])).trim().split("\n");
       await git.raw(["push", "origin", "HEAD:refs/heads/" + branch(p)]);
@@ -178,7 +178,7 @@ export class Repository {
         const source = join(dir, "packages/shared/src/version.ts");
         const versionFile = await readFile(source, "utf8");
         const version = /UNIVERSE_VERSION = "([\d.]+)"/.exec(versionFile)?.[1];
-        if (!version) throw bad("No se encontró la versión.");
+        if (!version) throw bad("Version not found.");
         const { major, minor, patch } = parseVersion(version);
         const next = [major, minor, patch + 1].join(".");
         release = "v" + next;
@@ -190,10 +190,10 @@ export class Repository {
           "## " + release + "\n\n- " + p.id + " · " + p.title.replace(/[\r\n]/g, " ") + "\n\n" + previous,
         );
         await git.add(["CHANGELOG.md", "packages/shared/src/version.ts"]);
-        await git.commit("Publicar " + release);
+        await git.commit("Release " + release);
       }
       if (p.category !== "content" && !p.changes.some((path) => /\.test\.[jt]sx?$/.test(path)))
-        throw bad("Faltan pruebas para la propuesta.");
+        throw bad("The proposal has no tests.");
       await manifest(dir, p);
       const artifact = await this.run(dir);
       const name = release ?? p.revision!;

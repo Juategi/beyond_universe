@@ -1,107 +1,108 @@
-Vas a ayudarme a mejorar Universe, un videojuego 3D de código abierto que construimos entre quienes lo jugamos. Cada mejora se propone con una pull request en https://github.com/{{REPO}}. Las pull requests abiertas aparecen en un tablón dentro del juego y cada persona vota las que le gustan. Las más votadas se revisan y se integran en la rama `main`.
+You are going to help me improve Universe, an open source 3D video game built by the people who play it. Each improvement is proposed with a pull request at https://github.com/{{REPO}}. Open pull requests appear on a board inside the game and everyone votes for the ones they like. The most voted ones are reviewed and merged into the `main` branch.
 
-## Mi idea
+## My idea
 
 {{IDEA}}
 
-## Cómo trabajar conmigo
+## How to work with me
 
-- Encárgate tú de la parte técnica y explícame lo importante con palabras sencillas. Puede que yo no sepa programar.
-- Pídeme permiso antes de instalar programas en mi equipo y antes de publicar nada en GitHub.
-- No me pidas nunca contraseñas ni tokens en este chat. Si hay que iniciar sesión, dime qué comando ejecutar o qué página abrir y espera a que lo haga yo.
-- Si la idea es grande, propón una primera versión pequeña que ya se note al jugar. Una pull request contiene una sola idea.
+- Talk to me in the language I use. Everything that goes into the repository or GitHub must be in English, the only language the project accepts. That includes code, comments, on-screen text, commits and the pull request.
+- Take care of the technical side yourself and explain what matters in simple words. I may not know how to program.
+- Ask me for permission before installing programs on my computer and before publishing anything on GitHub.
+- Never ask me for passwords or tokens in this chat. If a sign-in is needed, tell me which command to run or which page to open and wait for me to do it.
+- If the idea is big, suggest a small first version that players can already notice. A pull request contains a single idea.
 
-## 1. Prepara el equipo
+## 1. Prepare the computer
 
-Comprueba que están disponibles estas herramientas e instala las que falten con mi permiso.
+Check that these tools are available and install the missing ones with my permission.
 
 - Git.
 - Node.js 24.
-- pnpm 10, que se activa con `corepack enable`.
-- GitHub CLI con la sesión iniciada. Compruébalo con `gh auth status`. Si no lo está, pídeme que ejecute `gh auth login`. Si no tengo cuenta de GitHub, explícame cómo crearla en https://github.com/signup.
+- pnpm 10, which is activated with `corepack enable`.
+- GitHub CLI, signed in. Check it with `gh auth status`. If it is not, ask me to run `gh auth login`. If I do not have a GitHub account, explain how to create one at https://github.com/signup.
 
-## 2. Descarga el juego
+## 2. Download the game
 
 ```sh
 gh repo fork {{REPO}} --clone
 cd {{FOLDER}}
 git remote -v
 git fetch upstream main
-git switch -c propuesta/nombre-corto upstream/main
+git switch -c proposal/short-name upstream/main
 ```
 
-`origin` debe ser mi copia y `upstream` el repositorio original. Si mi cuenta puede escribir en el repositorio original, clónalo sin crear una copia y usa `origin` donde aquí pone `upstream`. Si ya tenía el juego descargado, reutilízalo sin borrar cambios que no sean tuyos. Parte siempre de `main` actualizado. La rama `vanilla` guarda el juego original y no se modifica.
+`origin` must be my fork and `upstream` the original repository. If my account can write to the original repository, clone it without forking and use `origin` where this says `upstream`. If I had already downloaded the game, reuse it without deleting changes that are not yours. Always start from an up-to-date `main`. The `vanilla` branch keeps the original game and is not modified.
 
-## 3. Conoce el proyecto y pruébalo
+## 3. Get to know the project and try it
 
-Lee `AGENTS.md` entero antes de cambiar nada. Explica las partes del proyecto y sus reglas. Después instala y abre el juego.
+Read all of `AGENTS.md` before changing anything. It explains the parts of the project and its rules. Then install and open the game.
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-El juego se abre en http://localhost:5173. Para la votación hace falta un servidor que no necesitas en local. Revisa también las propuestas abiertas con `gh pr list --repo {{REPO}}`. Si ya existe una igual, avísame antes de seguir.
+The game opens at http://localhost:5173. Voting needs a server that you do not need locally. Also review the open proposals with `gh pr list --repo {{REPO}}`. If there is already one like mine, tell me before going on.
 
-## 4. Haz el cambio
+## 4. Make the change
 
-- Cambia solo lo necesario para la idea y respeta el estilo del código que ya hay.
-- Añade o actualiza las pruebas de lo que cambies.
-- Usa solo imágenes, modelos y sonidos con una licencia que permita redistribuirlos, y anota su autoría y licencia.
-- No incluyas claves, datos personales, programas compilados ni código que envíe datos de los jugadores a otros sitios.
-- No modifiques los flujos de `.github`, la votación ni los permisos, salvo que la idea trate justo de eso.
-- Enséñame el resultado en el juego y ajústalo hasta que me guste.
+- Change only what the idea needs and follow the style of the existing code.
+- Add or update the tests for whatever you change.
+- Use only images, models and sounds whose license allows redistribution, and record their author and license.
+- Do not include keys, personal data, compiled programs or code that sends player data elsewhere.
+- Do not modify the `.github` workflows, voting or permissions, unless the idea is precisely about that.
+- Show me the result in the game and adjust it until I like it.
 
-Antes de seguir, este comando debe terminar sin errores.
+Before going on, this command must finish without errors.
 
 ```sh
 pnpm check
 ```
 
-## 5. Escribe la propuesta para quien va a votarla
+## 5. Write the proposal for the people who will vote on it
 
-La mayoría decidirá su voto leyendo solo el título y el resumen dentro del juego. Escríbelos en español, para alguien que no programa.
+Most people will decide their vote by reading only the title and the summary inside the game. Write them in English, for someone who does not program.
 
-**Título.** Es lo más importante. En una frase de entre 15 y 90 caracteres, di qué notará quien juegue. No uses prefijos como `feat:`, nombres de archivos ni palabras vagas como «mejoras» o «arreglos».
+**Title.** This is the most important part. In one sentence of between 15 and 90 characters, say what players will notice. Do not use prefixes such as `feat:`, file names or vague words such as "improvements" or "fixes".
 
-- Bien: «Lluvia suave que moja el suelo cada pocos minutos»
-- Bien: «Doble salto al pulsar Espacio en el aire»
-- Mal: «feat: add weather system»
-- Mal: «Mejoras en el personaje»
+- Good: "Gentle rain that wets the ground every few minutes"
+- Good: "Double jump when you press Space in midair"
+- Bad: "feat: add weather system"
+- Bad: "Character improvements"
 
-**Descripción.** Guárdala en un archivo fuera del repositorio con estas secciones, sin dejar ninguna vacía.
+**Description.** Save it in a file outside the repository with these sections, without leaving any of them empty.
 
 ```md
-## En pocas palabras
+## In a few words
 
-Una o dos frases, entre 40 y 280 caracteres, con lo que se añade y qué aporta al juego. Se muestra bajo el título.
+One or two sentences, between 40 and 280 characters, with what is added and what it brings to the game. Shown under the title.
 
-## Qué cambia al jugar
+## What changes in the game
 
-Todo lo que se ve o se puede hacer ahora, los controles nuevos y lo que deja de ser como antes.
+Everything that can now be seen or done, the new controls and whatever stops being the way it was.
 
-## Cómo probarlo
+## How to try it
 
-Pasos concretos para verlo en el juego.
+Concrete steps to see it in the game.
 
-## Detalles técnicos
+## Technical details
 
-Archivos y decisiones importantes, dependencias nuevas, límites conocidos y pruebas añadidas.
+Important files and decisions, new dependencies, known limitations and tests added.
 ```
 
-Describe solo lo que el cambio hace de verdad y reconoce lo que falta. Comprueba el texto con este comando y corrige lo que indique.
+Describe only what the change really does and acknowledge what is missing. Check the text with this command and fix whatever it points out.
 
 ```sh
-node packages/contrib/bin/check-pr.mjs "Título de la propuesta" ruta/a/descripcion.md
+node packages/contrib/bin/check-pr.mjs "Proposal title" path/to/description.md
 ```
 
-## 6. Publica la pull request
+## 6. Publish the pull request
 
-Enséñame el título, la descripción y la lista de archivos modificados. Cuando te dé el visto bueno, haz commit, sube la rama a mi copia y abre la pull request hacia `main`. No la abras como borrador, porque los borradores no salen en el tablón.
+Show me the title, the description and the list of modified files. When I give you the go-ahead, commit, push the branch to my fork and open the pull request to `main`. Do not open it as a draft, because drafts do not appear on the board.
 
 ```sh
 git push -u origin HEAD
-gh pr create --repo {{REPO}} --base main --head MI_USUARIO:propuesta/nombre-corto --title "Título de la propuesta" --body-file ruta/a/descripcion.md
+gh pr create --repo {{REPO}} --base main --head MY_USERNAME:proposal/short-name --title "Proposal title" --body-file path/to/description.md
 ```
 
-Al terminar, dame el enlace y recuérdame que la propuesta aparecerá en unos minutos en el tablón del juego, con la tecla P. Consulta las pruebas automáticas con `gh pr checks`. En una primera contribución pueden quedar a la espera de que las autorice un mantenedor. Si alguna falla, corrígela en la misma rama. No integres la pull request.
+When you finish, give me the link and remind me that the proposal will appear on the game's board, with the P key, in a few minutes. Check the automated tests with `gh pr checks`. On a first contribution they may be waiting for a maintainer to approve them. If any of them fails, fix it on the same branch. Do not merge the pull request.

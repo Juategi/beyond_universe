@@ -12,7 +12,7 @@ function camera(): FollowCamera {
   return new FollowCamera(renderer.scene);
 }
 
-it("conserva el zoom y la dirección al seguir al jugador", () => {
+it("keeps the zoom and direction when following the player", () => {
   const follow = camera();
   const world = new World(createCoreRegistry());
   follow.target = world.create();
@@ -30,24 +30,24 @@ it("conserva el zoom y la dirección al seguir al jugador", () => {
 });
 
 describe("FollowCamera.setControls", () => {
-  it("la sensibilidad 1 deja el giro de serie y una mayor lo acelera", () => {
+  it("sensitivity 1 keeps the default rotation and a higher one speeds it up", () => {
     const cam = camera();
     cam.setControls({ sensitivity: 1, invertY: false });
     expect(cam.camera.angularSensibilityX).toBe(1000);
     expect(cam.camera.angularSensibilityY).toBe(1000);
     cam.setControls({ sensitivity: 2, invertY: false });
-    // En Babylon, un valor menor gira más rápido.
+    // In Babylon, a lower value rotates faster.
     expect(cam.camera.angularSensibilityX).toBe(500);
   });
 
-  it("invertir el eje vertical solo cambia el signo de Y", () => {
+  it("inverting the vertical axis only changes the sign of Y", () => {
     const cam = camera();
     cam.setControls({ sensitivity: 0.5, invertY: true });
     expect(cam.camera.angularSensibilityX).toBe(2000);
     expect(cam.camera.angularSensibilityY).toBe(-2000);
   });
 
-  it("rechaza sensibilidades no positivas", () => {
+  it("rejects non-positive sensitivities", () => {
     const cam = camera();
     expect(() => cam.setControls({ sensitivity: 0, invertY: false })).toThrow(RangeError);
     expect(() => cam.setControls({ sensitivity: Number.NaN, invertY: false })).toThrow(RangeError);

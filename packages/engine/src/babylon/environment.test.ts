@@ -10,8 +10,8 @@ import { AssetLoader } from "./assets.js";
 import { setupEnvironment } from "./environment.js";
 import { RenderBridge } from "./render-bridge.js";
 
-describe("entorno visual", () => {
-  it("omite la panorámica, la niebla y las sombras en el servidor y libera las luces", () => {
+describe("visual environment", () => {
+  it("skips the panorama, fog and shadows on the server and disposes of the lights", () => {
     const renderer = createHeadlessRenderer();
     const settings = worldSettingsSchema.parse({
       skyColor: "#113366",
@@ -32,10 +32,10 @@ describe("entorno visual", () => {
   });
 
   it.each(["off", "medium", "high"] as const)(
-    "configura el mapa de sombras %s sin depender del cielo",
+    "configures the %s shadow map independently of the sky",
     (quality) => {
       const renderer = createHeadlessRenderer();
-      // Se prueba la configuración del mapa con el motor nulo, sin dibujar ni crear un canvas.
+      // The map configuration is tested with the null engine, without drawing or creating a canvas.
       const env = setupEnvironment(
         { ...renderer, backend: "webgl" },
         worldSettingsSchema.parse({}),
@@ -51,7 +51,7 @@ describe("entorno visual", () => {
     },
   );
 
-  it("solo proyecta los objetos opacos visibles y retira los sustituidos o eliminados", () => {
+  it("only visible opaque objects cast shadows, and replaced or deleted ones are removed", () => {
     const renderer = createHeadlessRenderer();
     const { scene } = renderer;
     const sun = new DirectionalLight("test", Vector3.Down(), scene);

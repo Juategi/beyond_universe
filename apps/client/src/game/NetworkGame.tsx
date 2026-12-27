@@ -80,7 +80,7 @@ export default function NetworkGame({ address, info, password, settings, exit }:
           body: JSON.stringify({ server: address }),
           signal,
         });
-        if (!r.ok) return fail("Inicia sesión con Steam antes de entrar.");
+        if (!r.ok) return fail("Sign in with Steam before joining.");
         token = z.object({ token: z.string() }).parse(await r.json()).token;
       }
       const response = await fetch(address + "/join", {
@@ -94,8 +94,8 @@ export default function NetworkGame({ address, info, password, settings, exit }:
       if (!response.ok)
         return fail(
           response.status === 409
-            ? "Servidor lleno."
-            : "Acceso denegado. Revisa la contraseña y los permisos de tu cuenta.",
+            ? "Server full."
+            : "Access denied. Check the password and your account's permissions.",
         );
       const seat = seatSchema.parse(await response.json());
       if (signal.aborted) return;
@@ -104,8 +104,8 @@ export default function NetworkGame({ address, info, password, settings, exit }:
       connection = client;
       room.current = client;
       client.reconnection.enabled = false;
-      client.onLeave(() => fail("Se cerró la conexión con el servidor."));
-      client.onError(() => fail("Error de conexión."));
+      client.onLeave(() => fail("The connection to the server was closed."));
+      client.onError(() => fail("Connection error."));
       client.onMessage("broadcast", (raw: unknown) => {
         const event = broadcastSchema.safeParse(raw);
         if (
@@ -179,14 +179,14 @@ export default function NetworkGame({ address, info, password, settings, exit }:
             if (frame.match.status !== "ended") dismiss(false);
           }
         } catch {
-          fail("Se recibieron datos de partida no válidos.");
+          fail("Received invalid game data.");
         }
       });
     }
     const timeout = setTimeout(() => {
-      if (!runtime) fail("El servidor no responde.");
+      if (!runtime) fail("The server is not responding.");
     }, 20000);
-    void connect().catch(() => fail("No se pudo iniciar la partida. Comprueba el servidor y tu conexión."));
+    void connect().catch(() => fail("Could not start the game. Check the server and your connection."));
     return () => {
       clearTimeout(timeout);
       if (!signal.aborted) stop();
@@ -195,17 +195,17 @@ export default function NetworkGame({ address, info, password, settings, exit }:
   const action = (plugin: string, action: string) => room.current?.send("action", { plugin, action });
   return (
     <div className="game mode-play network">
-      <canvas ref={canvas} className="viewport" tabIndex={0} aria-label="Mundo multijugador" />
+      <canvas ref={canvas} className="viewport" tabIndex={0} aria-label="Multiplayer world" />
       <div className="hud">
         <div className="toolbar">
           <strong>{info.name}</strong>
           {state && !error && (
             <span>
-              {state.player} · {state.online}/{info.players.max} jugadores
+              {state.player} · {state.online}/{info.players.max} players
             </span>
           )}
           <button type="button" className="hud-exit" onClick={exit}>
-            Desconectar
+            Disconnect
           </button>
         </div>
         {error ? (
@@ -213,7 +213,7 @@ export default function NetworkGame({ address, info, password, settings, exit }:
             {error}
           </p>
         ) : !state ? (
-          <p className="hud-center">Conectando…</p>
+          <p className="hud-center">Connecting…</p>
         ) : (
           <>
             {announcement && (
@@ -234,10 +234,10 @@ export default function NetworkGame({ address, info, password, settings, exit }:
               />
             )}
             {state.match.status === "failed" && (
-              <p role="alert">Falló el modo de juego. {state.match.reason}</p>
+              <p role="alert">The game mode failed. {state.match.reason}</p>
             )}
             <div className="hud-bottom">
-              <span>WASD · Espacio · Shift · Arrastrar para girar · Esc para salir</span>
+              <span>WASD · Space · Shift · Drag to look around · Esc to leave</span>
               {state.admin && (
                 <form
                   className="toolbar"
@@ -248,11 +248,11 @@ export default function NetworkGame({ address, info, password, settings, exit }:
                   }}
                 >
                   <input
-                    aria-label="Comando de administración"
+                    aria-label="Admin command"
                     value={command}
                     onChange={(e) => setCommand(e.target.value)}
                   />
-                  <button>Ejecutar</button>
+                  <button>Run</button>
                   <output>{notice}</output>
                 </form>
               )}

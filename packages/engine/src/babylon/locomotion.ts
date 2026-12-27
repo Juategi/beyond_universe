@@ -4,12 +4,12 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { Quaternion, Vector3 } from "@babylonjs/core/Maths/math.vector.js";
 
 export interface LocomotionPose {
-  /** Fases normalizadas. La de avance representa un ciclo de dos pasos. */
+  /** Normalized phases. The stride phase represents a two-step cycle. */
   idlePhase: number;
   stride: number;
   jumpPhase: number;
   runningJump: boolean;
-  /** Pesos de mezcla en [0,1]. */
+  /** Blend weights in [0,1]. */
   moving: number;
   running: number;
   jumping: number;
@@ -24,7 +24,7 @@ type Channel = {
   curves: Partial<Record<Clip, Animation>>;
 };
 
-/** Mezcla las pistas del esqueleto por articulación. Una pista ausente conserva la pose de enlace. */
+/** Blends the skeleton tracks per joint. A missing track keeps the bind pose. */
 export class LocomotionAnimator {
   readonly #channels = new Map<string, Channel>();
   readonly #duration = new Map<Clip, number>();
@@ -32,12 +32,12 @@ export class LocomotionAnimator {
   constructor(model: InstantiatedEntries, scale: number) {
     const root = model.rootNodes[0];
     if (!(root instanceof TransformNode) || !model.skeletons.length)
-      throw new Error("Falta el esqueleto del personaje.");
+      throw new Error("The character skeleton is missing.");
     this.#root = root;
     root.scaling.scaleInPlace(scale);
     for (const clip of clips) {
       const group = model.animationGroups.find((g) => g.name.split("/").at(-1) === clip);
-      if (!group) throw new Error("Falta la animación " + clip);
+      if (!group) throw new Error("Missing animation " + clip);
       group.stop();
       this.#duration.set(clip, group.to);
       for (const { target, animation } of group.targetedAnimations) {
@@ -62,7 +62,7 @@ export class LocomotionAnimator {
 
   apply(pose: LocomotionPose, feetOffset: number) {
     this.#root.position.y = feetOffset;
-    // En carrera, el despegue ocupa los fotogramas 4–7 y el vuelo termina en el 24 de 30.
+    // When running, takeoff spans frames 4–7 and the flight ends at frame 24 of 30.
     const phase = pose.jumpPhase;
     const runFrame =
       phase < 0.24
@@ -74,7 +74,7 @@ export class LocomotionAnimator {
       runningjump: (runFrame / 30) * this.#duration.get("runningjump")!,
       idle: pose.idlePhase * this.#duration.get("idle")!,
       walk: pose.stride * this.#duration.get("walk")!,
-      // Alinea el apoyo del mismo pie en ambos ciclos.
+      // Aligns the same foot's contact in both cycles.
       run: ((pose.stride + 0.38) % 1) * this.#duration.get("run")!,
       jump: pose.jumpPhase * this.#duration.get("jump")!,
     };

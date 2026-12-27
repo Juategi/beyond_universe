@@ -3,11 +3,11 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { expect, it, vi } from "vitest";
 import { agentServer } from "./mcp.js";
 
-it("MCP expone las operaciones de agente y conserva la autorización de REST", async () => {
+it("MCP exposes the agent operations and keeps the REST authorization", async () => {
   const server = agentServer("http://127.0.0.1:3000", "ua_test");
-  const client = new Client({ name: "prueba", version: "1" });
+  const client = new Client({ name: "test", version: "1" });
   const [a, b] = InMemoryTransport.createLinkedPair();
-  const call = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("denegado", { status: 403 }));
+  const call = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("denied", { status: 403 }));
   try {
     await server.connect(a);
     await client.connect(b);
@@ -17,7 +17,7 @@ it("MCP expone las operaciones de agente y conserva la autorización de REST", a
     expect(names).not.toContain("merge");
     const result = await client.callTool({
       name: "create_proposal",
-      arguments: { category: "system", target: "baliza", title: "Baliza", description: "Nueva señal" },
+      arguments: { category: "system", target: "beacon", title: "Beacon", description: "New signal" },
     });
     expect(result.isError).toBe(true);
     expect(call).toHaveBeenCalledWith(

@@ -1,4 +1,4 @@
-# Infraestructura local de la PLATAFORMA (gobernanza). Los servidores de juego no la necesitan.
+# Local infrastructure for the PLATFORM (governance). Game servers do not need it.
 services:
   postgres:
     image: postgres:17-alpine

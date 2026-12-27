@@ -1,7 +1,7 @@
 import type { Entity } from "../ecs/component.js";
 import type { OrphanComponent, World } from "../ecs/world.js";
 
-/** Estado completo de una entidad (o `null` si no existe), suficiente para restaurarla. */
+/** Complete state of an entity (or `null` if it does not exist), enough to restore it. */
 export type EntitySnapshot = {
   components: Record<string, unknown>;
   orphans: [string, OrphanComponent][];
@@ -20,7 +20,7 @@ export function snapshotEntity(world: World, entity: Entity): EntitySnapshot {
   return { components, orphans: structuredClone([...world.orphansOf(entity)]) };
 }
 
-/** Deja la entidad exactamente como en la instantánea (creándola o destruyéndola si hace falta). */
+/** Leaves the entity exactly as in the snapshot (creating or destroying it if needed). */
 export function applySnapshot(world: World, entity: Entity, snapshot: EntitySnapshot): void {
   if (snapshot === null) {
     world.destroy(entity);
@@ -40,11 +40,11 @@ export function applySnapshot(world: World, entity: Entity, snapshot: EntitySnap
   for (const [name, orphan] of snapshot.orphans) world.addOrphan(entity, name, structuredClone(orphan));
 }
 
-/** Pila de deshacer/rehacer. Cada entrada agrupa los cambios de una acción del usuario. */
+/** Undo/redo stack. Each entry groups the changes from one user action. */
 export class EditHistory {
   #undo: EntityChange[][] = [];
   #redo: EntityChange[][] = [];
-  /** Contador que cambia con cada acción, deshacer o rehacer (para saber si hay cambios sin guardar). */
+  /** Counter that changes with every action, undo or redo (to know whether there are unsaved changes). */
   #position = 0;
   #nextId = 1;
   #stackIds: number[] = [];
@@ -58,7 +58,7 @@ export class EditHistory {
   get canRedo(): boolean {
     return this.#redo.length > 0;
   }
-  /** Identifica el estado actual: dos estados con el mismo valor tienen el mismo contenido. */
+  /** Identifies the current state: two states with the same value have the same content. */
   get position(): number {
     return this.#position;
   }

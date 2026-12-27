@@ -35,11 +35,11 @@ export type RuntimeMode = "play" | "edit";
 export interface RuntimeOptions {
   renderer: Renderer;
   havok: HavokModule;
-  /** Documento de mundo (se valida). */
+  /** World document (it is validated). */
   world: unknown;
-  /** Canvas para los controles de cámara (cliente). */
+  /** Canvas for the camera controls (client). */
   canvas?: HTMLCanvasElement;
-  /** Fuente de entrada local (teclado). Sin ella, la entrada se escribe en `PlayerInputs` desde fuera. */
+  /** Local input source (keyboard). Without it, input is written to `PlayerInputs` from outside. */
   input?: InputSource;
   assets?: AssetLoaderOptions;
   registry?: ComponentRegistry;
@@ -49,8 +49,8 @@ export interface RuntimeOptions {
 }
 
 /**
- * Une ECS, render, física, cámara y entrada para ejecutar un mundo.
- * El mismo runtime funciona en el navegador y en Node (con `createHeadlessRenderer`).
+ * Ties together ECS, rendering, physics, camera and input to run a world.
+ * The same runtime works in the browser and in Node (with `createHeadlessRenderer`).
  */
 export class Runtime {
   readonly world: World;
@@ -107,12 +107,12 @@ export class Runtime {
       .add(this.bridge);
   }
 
-  /** Crea el personaje de un jugador en el punto de aparición. No se guarda con el mundo. */
+  /** Creates a player's character at the spawn point. It is not saved with the world. */
   spawnPlayer(playerId = LOCAL_PLAYER): Entity {
     const w = this.world;
     const e = w.create({ transient: true });
     const cfg = w.add(e, CharacterController, {});
-    w.add(e, Name, { value: playerId === LOCAL_PLAYER ? "Jugador" : playerId });
+    w.add(e, Name, { value: playerId === LOCAL_PLAYER ? "Player" : playerId });
     w.add(e, Transform, { position: findSpawn(w) });
     w.add(e, Renderable, {
       shape: { kind: "capsule", height: cfg.height, radius: cfg.radius },
@@ -131,8 +131,8 @@ export class Runtime {
   }
 
   /**
-   * `play`: simulación en marcha y cámara siguiendo al jugador.
-   * `edit`: simulación en pausa y cámara libre (WASD desplaza la vista).
+   * `play`: simulation running and camera following the player.
+   * `edit`: simulation paused and free camera (WASD moves the view).
    */
   setMode(mode: RuntimeMode): void {
     this.#mode = mode;
@@ -142,8 +142,8 @@ export class Runtime {
   }
 
   /**
-   * Suma un cambio de velocidad (m/s) a un personaje o a un cuerpo dinámico, independiente de la masa.
-   * Devuelve `false` si la entidad no es ninguna de las dos cosas.
+   * Adds a velocity change (m/s) to a character or a dynamic body, independent of mass.
+   * Returns `false` if the entity is neither.
    */
   addVelocity(entity: Entity, deltaV: Vec3): boolean {
     return (
@@ -151,7 +151,7 @@ export class Runtime {
     );
   }
 
-  /** Aplica un impulso (N·s) a un cuerpo dinámico. Los personajes no tienen masa: usa `addVelocity`. */
+  /** Applies an impulse (N·s) to a dynamic body. Characters have no mass: use `addVelocity`. */
   applyImpulse(entity: Entity, impulse: Vec3): boolean {
     return this.physics.applyImpulse(entity, impulse);
   }
@@ -160,7 +160,7 @@ export class Runtime {
     return this.#localPlayer;
   }
 
-  /** Avanza `ticks` ticks fijos sin bucle de render (tests, servidor). */
+  /** Advances `ticks` fixed ticks without a render loop (tests, server). */
   step(ticks = 1, options: { render?: boolean } = {}): void {
     for (let i = 0; i < ticks; i++) {
       this.scheduler.frame(this.scheduler.fixedDt);
@@ -168,12 +168,12 @@ export class Runtime {
     }
   }
 
-  /** Arranca el bucle de render del navegador. */
+  /** Starts the browser render loop. */
   start(): void {
     if (this.#running) return;
     this.#running = true;
     const { engine, scene } = this.#renderer;
-    // El tiempo se mide aquí y no con engine.getDeltaTime(): NullEngine no lo calcula (siempre 0).
+    // Time is measured here rather than with engine.getDeltaTime(): NullEngine does not compute it (always 0).
     let last = performance.now();
     engine.runRenderLoop(() => {
       const now = performance.now();
@@ -196,7 +196,7 @@ export class Runtime {
     return this.#renderer.engine.getFps();
   }
 
-  /** Documento del estado actual del mundo (sin jugadores). */
+  /** Document with the current state of the world (without players). */
   save(): WorldDocument {
     return serializeWorld(this.world, this.meta);
   }

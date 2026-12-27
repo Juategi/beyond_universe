@@ -32,9 +32,9 @@ export async function buildApp(
       error instanceof z.ZodError ||
       (error instanceof Error && "statusCode" in error && error.statusCode === 400)
     )
-      return reply.code(400).send({ message: "Datos no válidos. Revisa los campos." });
-    req.log.error({ name: error instanceof Error ? error.name : "Error" }, "Error de plataforma");
-    return reply.code(500).send({ message: "No se pudo completar la operación." });
+      return reply.code(400).send({ message: "Invalid data. Check the fields." });
+    req.log.error({ name: error instanceof Error ? error.name : "Error" }, "Platform error");
+    return reply.code(500).send({ message: "Could not complete the operation." });
   });
 
   await app.register(swagger, {
@@ -42,7 +42,7 @@ export async function buildApp(
       info: {
         title: "Universe Platform API",
         description:
-          "Propuestas, votos y agentes. Las escrituras humanas exigen la cookie de Steam y X-Universe con valor 1. Los agentes usan Bearer y nunca votan.",
+          "Proposals, votes and agents. Human writes require the Steam cookie and X-Universe set to 1. Agents use Bearer and never vote.",
         version: UNIVERSE_VERSION,
       },
       components: {
@@ -61,7 +61,7 @@ export async function buildApp(
     {
       schema: {
         tags: ["system"],
-        summary: "Estado del servicio",
+        summary: "Service status",
         response: {
           200: {
             type: "object",

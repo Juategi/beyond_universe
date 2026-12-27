@@ -24,7 +24,7 @@ interface WorldIndex {
 }
 
 export interface WorldStoreOptions {
-  /** Revisiones que se conservan por mundo (las más antiguas se eliminan). */
+  /** Revisions kept per world (the oldest ones are deleted). */
   keep?: number;
   now?: () => Date;
 }
@@ -32,8 +32,8 @@ export interface WorldStoreOptions {
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
- * Guarda mundos como revisiones inmutables: cada `save` crea una revisión nueva y nunca
- * sobrescribe las anteriores, de modo que siempre se puede volver atrás.
+ * Saves worlds as immutable revisions: each `save` creates a new revision and never
+ * overwrites the previous ones, so you can always go back.
  */
 export class WorldStore {
   readonly #keep: number;
@@ -59,12 +59,12 @@ export class WorldStore {
     return out.sort((a, b) => b.latest.savedAt.localeCompare(a.latest.savedAt));
   }
 
-  /** Revisiones de un mundo, de la más reciente a la más antigua. */
+  /** Revisions of a world, from newest to oldest. */
   async revisions(id: string): Promise<WorldRevisionInfo[]> {
     return [...((await this.#index(id))?.revisions ?? [])].reverse();
   }
 
-  /** Carga la última revisión (o la indicada). Aplica las mejoras de formato pendientes. */
+  /** Loads the latest revision (or the given one). Applies any pending format upgrades. */
   async load(id: string, revision?: number): Promise<WorldDocument | null> {
     const index = await this.#index(id);
     const rev = revision ?? index?.revisions.at(-1)?.revision;
@@ -75,7 +75,7 @@ export class WorldStore {
 
   async save(doc: WorldDocument, note?: string): Promise<WorldRevisionInfo> {
     const valid = parseWorldDocument(doc);
-    if (!ID_RE.test(valid.id)) throw new Error(`Id de mundo no válido: ${valid.id}`);
+    if (!ID_RE.test(valid.id)) throw new Error(`Invalid world id: ${valid.id}`);
     const index = (await this.#index(valid.id)) ?? { id: valid.id, name: valid.name, next: 1, revisions: [] };
     const info: WorldRevisionInfo = {
       revision: index.next,
@@ -84,7 +84,7 @@ export class WorldStore {
       engine: valid.engine,
       ...(note ? { note } : {}),
     };
-    // Primero el documento, después el índice: un fallo a mitad nunca deja el índice apuntando a la nada.
+    // Document first, then the index: a failure midway never leaves the index pointing at nothing.
     await this.backend.set(revKey(valid.id, info.revision), JSON.stringify(valid));
     index.name = valid.name;
     index.next++;
@@ -95,7 +95,7 @@ export class WorldStore {
     return info;
   }
 
-  /** Elimina un mundo y todas sus revisiones. */
+  /** Deletes a world and all its revisions. */
   async remove(id: string): Promise<void> {
     for (const key of await this.backend.keys(`worlds/${id}/`)) await this.backend.delete(key);
   }

@@ -28,12 +28,12 @@ export function routes(
 ) {
   const { now } = cfg;
   function pipeline() {
-    if (!repo) throw new Problem(503, "El operador aún no ha configurado Git y la CI.");
+    if (!repo) throw new Problem(503, "The operator has not configured Git and CI yet.");
     return repo;
   }
   async function get(id: string, user: string | null) {
     const [item] = await list(db, user, id);
-    if (!item) throw new Problem(404, "Propuesta desconocida.");
+    if (!item) throw new Problem(404, "Unknown proposal.");
     return proposal.parse(item);
   }
   app.get(
@@ -47,7 +47,7 @@ export function routes(
   app.get(path + "/diff", async (req) => {
     const { id } = identifier.parse(req.params);
     const { revision } = await get(id, null);
-    if (!revision) throw new Problem(404, "Aún no hay cambios.");
+    if (!revision) throw new Problem(404, "There are no changes yet.");
     return { revision, diff: await pipeline().diff(revision) };
   });
   app.get("/api/community", async (req) => {
@@ -106,8 +106,8 @@ export function routes(
     await db.transaction(async (tx) => {
       const p = await locked(tx, id, actor.user);
       if (!cfg.maintainers.includes(actor.user) || p.author === actor.user)
-        throw new Problem(403, "Hace falta otro mantenedor.");
-      if (p.status !== "preview_ready") throw new Problem(409, "Falta una preview validada.");
+        throw new Problem(403, "Another maintainer is required.");
+      if (p.status !== "preview_ready") throw new Problem(409, "A validated preview is missing.");
       await tx.execute(sql`update proposals set reviewer=${actor.user} where id=${id}`);
       await action(tx, id, actor, "review", now());
     });
@@ -118,11 +118,12 @@ export function routes(
     const { id } = identifier.parse(req.params);
     await db.transaction(async (tx) => {
       const p = await locked(tx, id, actor.user);
-      if (actor.user !== p.author) throw new Problem(403, "Solo el autor puede solicitar la integración.");
-      if (p.status !== "preview_ready" || !p.revision) throw new Problem(409, "Falta una preview validada.");
+      if (actor.user !== p.author) throw new Problem(403, "Only the author can request integration.");
+      if (p.status !== "preview_ready" || !p.revision)
+        throw new Problem(409, "A validated preview is missing.");
       const rules = await readRules(p.category, config);
       if (rules.requiresMaintainerReview && !p.reviewer)
-        throw new Problem(409, "Falta la revisión de un mantenedor.");
+        throw new Problem(409, "A maintainer review is missing.");
       await tx.execute(
         sql`update proposals set status='voting',rules=${JSON.stringify(rules)},closes=${now() + Math.ceil(rules.durationHours * 3600000)} where id=${id}`,
       );
@@ -144,20 +145,19 @@ export function routes(
       const p = await db.transaction(async (tx) => {
         const current = await locked(tx, id, actor.user);
         if (merge) {
-          if (!cfg.maintainers.includes(actor.user)) throw new Problem(403, "Se necesita un mantenedor.");
-          if (current.status !== "approved")
-            throw new Problem(409, "Se necesita la aprobación de la comunidad.");
+          if (!cfg.maintainers.includes(actor.user)) throw new Problem(403, "A maintainer is required.");
+          if (current.status !== "approved") throw new Problem(409, "Community approval is required.");
         } else {
-          if (current.author !== actor.user) throw new Problem(403, "La propuesta pertenece a otra persona.");
+          if (current.author !== actor.user) throw new Problem(403, "The proposal belongs to someone else.");
           if (!["draft", "in_development", "checks_failed", "preview_ready"].includes(current.status))
-            throw new Problem(409, "Esta propuesta está bloqueada.");
+            throw new Problem(409, "This proposal is locked.");
           if (operation === "files") {
             if (!current.revision) await git.ensureBranch(current);
             const { paths, permissions, revision } = await git.commit(current, files.parse(req.body).files);
             await tx.execute(
               sql`update proposals set revision=${revision},changes=${JSON.stringify(paths)},permissions=${JSON.stringify(permissions)},reviewer=null where id=${id}`,
             );
-          } else if (!current.revision) throw new Problem(409, "La rama aún no tiene cambios.");
+          } else if (!current.revision) throw new Problem(409, "The branch has no changes yet.");
         }
         await action(tx, id, actor, operation, now());
         await tx.execute(
@@ -165,17 +165,15 @@ export function routes(
         );
         return (await list(tx, null, id))[0]!;
       });
-      // No se retienen ni una conexión ni el bloqueo de la fila durante la CI.
+      // Neither a connection nor the row lock is held during CI.
       try {
         const release = await git.check(p, merge);
         await db.execute(
-          sql`update proposals set status=${merge ? "merged" : "preview_ready"},release=${release},report='Lint, tipos, manifiestos, tests, simulación headless y build superados.' where id=${id}`,
+          sql`update proposals set status=${merge ? "merged" : "preview_ready"},release=${release},report='Lint, types, manifests, tests, headless simulation and build passed.' where id=${id}`,
         );
       } catch (error) {
         const report =
-          error instanceof Problem
-            ? error.message
-            : "Falló Git o Docker. Consulta el registro de la plataforma.";
+          error instanceof Problem ? error.message : "Git or Docker failed. Check the platform log.";
         if (!(error instanceof Problem)) req.log.error(error);
         await db.execute(
           sql`update proposals set status=${merge ? "approved" : "checks_failed"},report=${report} where id=${id}`,
@@ -191,7 +189,7 @@ export function routes(
     const p = await get(id, null);
     const name = kind.startsWith("release") ? p.release : p.revision;
     if (!name || ["draft", "checks_running", "checks_failed", "in_development"].includes(p.status))
-      throw new Problem(404, "Paquete no disponible.");
+      throw new Problem(404, "Package not available.");
     const file = name + ".tar.gz" + (kind.endsWith(".sig") ? ".sig" : "");
     return reply
       .header("Content-Disposition", "attachment; filename=" + file)

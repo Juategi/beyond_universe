@@ -7,7 +7,7 @@ export function addressOf(value: string) {
   if (!raw.includes("://")) raw = (location.protocol === "https:" ? "https://" : "http://") + raw;
   const url = new URL(raw);
   if (url.pathname !== "/" || url.search || url.hash || url.username || url.password)
-    throw new Error("Indica solo la dirección y el puerto.");
+    throw new Error("Enter only the address and the port.");
   return originSchema.parse(url.origin);
 }
 export function compatible(info: ServerInfo) {
@@ -34,6 +34,6 @@ export function known(plugin: ServerInfo["lock"][number]) {
 }
 export function badge(info: ServerInfo) {
   return !info.modified && info.universeVersion === UNIVERSE_VERSION && info.lock.every(known)
-    ? "Plugins oficiales"
-    : "Modificado";
+    ? "Official plugins"
+    : "Modified";
 }

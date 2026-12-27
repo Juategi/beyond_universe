@@ -2,41 +2,41 @@ import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
 import { reviewPull, SECTIONS } from "../bin/pull-request.mjs";
 
-const title = "Lluvia suave que oscurece el suelo al empezar a caer";
-const body = `## En pocas palabras
+const title = "Gentle rain that darkens the ground as it starts to fall";
+const body = `## In a few words
 
-Cada pocos minutos llueve durante un rato y el suelo se ve mojado.
+Every few minutes it rains for a while and the ground looks wet.
 
-## Qué cambia al jugar
+## What changes in the game
 
-Se ven gotas alrededor del personaje.
+You can see raindrops around the character.
 
-## Cómo probarlo
+## How to try it
 
-Abre el juego y espera un minuto.
+Open the game and wait a minute.
 `;
 
-describe("Texto de una pull request", () => {
-  it("acepta una propuesta que se entiende desde el tablón", () => {
+describe("Pull request text", () => {
+  it("accepts a proposal that can be understood from the board", () => {
     expect(reviewPull({ title, body })).toEqual([]);
     expect(reviewPull({ title, body: body.replaceAll("\n", "\r\n") })).toEqual([]);
   });
   it.each([
-    "feat: lluvia en el suelo del mundo",
-    "fix(engine)!: corrige la lluvia",
-    "Lluvia",
+    "feat: rain on the ground of the world",
+    "fix(engine)!: correct the rain",
+    "Rain",
     "x ".repeat(60),
-  ])("rechaza el título «%s»", (bad) => expect(reviewPull({ title: bad, body })).not.toEqual([]));
-  it("exige las secciones rellenas y un resumen breve", () => {
+  ])("rejects the title “%s”", (bad) => expect(reviewPull({ title: bad, body })).not.toEqual([]));
+  it("requires filled-in sections and a short summary", () => {
     expect(reviewPull({ title, body: null })).toHaveLength(SECTIONS.length);
     expect(
-      reviewPull({ title, body: body.replace("Abre el juego y espera un minuto.", "<!-- pasos -->") }),
-    ).toEqual(["Falta rellenar la sección «## Cómo probarlo»."]);
-    expect(reviewPull({ title, body: body.replace("Cada pocos", "Cada pocos ".repeat(40)) })[0]).toContain(
+      reviewPull({ title, body: body.replace("Open the game and wait a minute.", "<!-- steps -->") }),
+    ).toEqual(["The “## How to try it” section is not filled in."]);
+    expect(reviewPull({ title, body: body.replace("Every few", "Every few ".repeat(40)) })[0]).toContain(
       "280",
     );
   });
-  it("la plantilla incluye todas las secciones y no pasa sin rellenar", async () => {
+  it("the template includes every section and does not pass until filled in", async () => {
     const template = await readFile(
       new URL("../../../.github/pull_request_template.md", import.meta.url),
       "utf8",

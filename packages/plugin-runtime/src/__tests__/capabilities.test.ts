@@ -21,7 +21,7 @@ afterEach(() => {
   }
 });
 
-/** Host con un único plugin hostil que, en el primer tick, envía `commands` saltándose el SDK. */
+/** Host with a single hostile plugin that, on the first tick, sends `commands` bypassing the SDK. */
 async function hostile(permissions: string[], commands: unknown[], extra: Record<string, unknown> = {}) {
   let sent = false;
   const sandbox = new FakeSandbox((m) => {
@@ -42,40 +42,40 @@ async function hostile(permissions: string[], commands: unknown[], extra: Record
   });
   const host = new PluginHost({
     createSandbox: () => sandbox,
-    ...(extra.kind === "gamemode" ? { gameMode: { id: "hostil", rules: {} } } : {}),
+    ...(extra.kind === "gamemode" ? { gameMode: { id: "hostile", rules: {} } } : {}),
   });
-  await host.load([{ manifest: manifest("hostil", { permissions, ...extra }), code: "" }]);
+  await host.load([{ manifest: manifest("hostile", { permissions, ...extra }), code: "" }]);
   const runtime = await bootRuntime(host, testWorld());
   open.push({ host, runtime });
   const player = runtime.spawnPlayer();
   await run(runtime, host, 3);
-  return { host, runtime, player, sandbox, info: () => host.plugin("hostil")! };
+  return { host, runtime, player, sandbox, info: () => host.plugin("hostile")! };
 }
 
 const rejections = (info: ReturnType<PluginHost["plugins"]>[number]) =>
-  info.logs.filter((l) => l.message.startsWith("Comando rechazado")).map((l) => l.message);
+  info.logs.filter((l) => l.message.startsWith("Command rejected")).map((l) => l.message);
 
-describe("capacidades denegadas (validación en el host)", () => {
-  it("solo difunde avisos autorizados y limita la frecuencia por plugin", async () => {
+describe("denied capabilities (validation in the host)", () => {
+  it("only broadcasts authorized notices and rate limits each plugin", async () => {
     const messages: string[] = [];
     const host = await nodeHost({ onBroadcast: (id, text) => messages.push(id + " " + text) });
-    const code = '{systems:[{name:"avisos",queries:{},onTick(ctx){ctx.net.broadcast("Salida")}}]}';
-    await host.load([source("avisos", code, { permissions: ["net.broadcast"] })]);
+    const code = '{systems:[{name:"notices",queries:{},onTick(ctx){ctx.net.broadcast("Start")}}]}';
+    await host.load([source("notices", code, { permissions: ["net.broadcast"] })]);
     const runtime = await bootRuntime(host, testWorld());
     open.push({ host, runtime });
     await run(runtime, host, 5);
-    expect(messages).toEqual(["avisos Salida"]);
-    expect(host.plugin("avisos")!.stats.rejected).toBeGreaterThan(0);
-    const { info } = await hostile([], [{ op: "broadcast", message: "Sin permiso" }]);
-    expect(rejections(info())).toContain("Comando rechazado (broadcast): falta la capacidad net.broadcast");
+    expect(messages).toEqual(["notices Start"]);
+    expect(host.plugin("notices")!.stats.rejected).toBeGreaterThan(0);
+    const { info } = await hostile([], [{ op: "broadcast", message: "No permission" }]);
+    expect(rejections(info())).toContain("Command rejected (broadcast): missing capability net.broadcast");
   });
-  it("sin physics.impulse no se puede lanzar a nadie, aunque se envíe el comando a mano", async () => {
+  it("without physics.impulse nobody can be launched, even if the command is sent by hand", async () => {
     const { info, runtime, player, host } = await hostile(
       ["world.read"],
       [{ op: "addVelocity", entity: 3, v: [0, 30, 0] }],
     );
     expect(rejections(info())).toEqual([
-      "Comando rechazado (addVelocity): falta la capacidad physics.impulse",
+      "Command rejected (addVelocity): missing capability physics.impulse",
     ]);
     let peak = 0;
     await run(runtime, host, 60, () => {
@@ -84,29 +84,29 @@ describe("capacidades denegadas (validación en el host)", () => {
     expect(peak).toBeLessThan(1.5);
   });
 
-  it("world.write:own permite crear y modificar lo propio, pero no lo del mundo", async () => {
+  it("world.write:own allows creating and modifying its own entities, but not the world's", async () => {
     const { info, runtime } = await hostile(
       ["world.write:own"],
       [
-        { op: "create", ref: -1, components: { "core:Name": { value: "mío" } } },
-        { op: "set", entity: -1, component: "core:Name", data: { value: "sigue siendo mío" } },
-        { op: "set", entity: 1, component: "core:Name", data: { value: "suelo robado" } },
+        { op: "create", ref: -1, components: { "core:Name": { value: "mine" } } },
+        { op: "set", entity: -1, component: "core:Name", data: { value: "still mine" } },
+        { op: "set", entity: 1, component: "core:Name", data: { value: "stolen ground" } },
         { op: "destroy", entity: 2 },
         { op: "remove", entity: 1, component: "core:PhysicsBody" },
       ],
     );
     const names = runtime.world.query(Name).map((e) => runtime.world.require(e, Name).value);
-    expect(names).toContain("sigue siendo mío");
-    expect(names).toContain("Suelo");
-    expect(names).not.toContain("suelo robado");
+    expect(names).toContain("still mine");
+    expect(names).toContain("Ground");
+    expect(names).not.toContain("stolen ground");
     expect(runtime.world.exists(2)).toBe(true);
     expect(rejections(info())).toHaveLength(3);
-    expect(rejections(info())[0]).toMatch(/no es del plugin/);
-    // Las entidades de un plugin no se guardan con el mundo.
+    expect(rejections(info())[0]).toMatch(/does not belong to the plugin/);
+    // A plugin's entities are not saved with the world.
     expect(runtime.save().entities.map((e) => e.id)).toEqual([1, 2]);
   });
 
-  it("world.write:own también permite modificar entidades que llevan un componente del plugin", async () => {
+  it("world.write:own also allows modifying entities that carry one of the plugin's components", async () => {
     let sent = false;
     const sandbox = new FakeSandbox((m) => {
       if (m.t === "load")
@@ -114,7 +114,7 @@ describe("capacidades denegadas (validación en el host)", () => {
           ...READY,
           components: [
             {
-              name: "marcas:Marca",
+              name: "marks:Mark",
               version: 1,
               schema: { type: "object", properties: {}, additionalProperties: false },
             },
@@ -134,12 +134,12 @@ describe("capacidades denegadas (validación en el host)", () => {
     const host = new PluginHost({ createSandbox: () => sandbox });
     await host.load([
       {
-        manifest: manifest("marcas", { permissions: ["world.write:own"], components: ["marcas:Marca"] }),
+        manifest: manifest("marks", { permissions: ["world.write:own"], components: ["marks:Mark"] }),
         code: "",
       },
     ]);
     const world = testWorld([
-      entity(3, { "core:Name": { value: "Marcada" }, "core:Transform": {}, "marcas:Marca": {} }),
+      entity(3, { "core:Name": { value: "Marked" }, "core:Transform": {}, "marks:Mark": {} }),
     ]);
     const runtime = await bootRuntime(host, world);
     open.push({ host, runtime });
@@ -147,10 +147,10 @@ describe("capacidades denegadas (validación en el host)", () => {
     expect(runtime.world.require(3, Transform).position).toEqual([4, 2, 0]);
     expect(runtime.world.require(1, Transform).position).toEqual([0, -0.5, 0]);
     expect(runtime.world.exists(3)).toBe(true);
-    expect(rejections(host.plugin("marcas")!)).toHaveLength(2);
+    expect(rejections(host.plugin("marks")!)).toHaveLength(2);
   });
 
-  it("sin ninguna capacidad de escritura no se puede crear ni modificar nada", async () => {
+  it("without any write capability nothing can be created or modified", async () => {
     const { info, runtime } = await hostile(
       [],
       [
@@ -159,63 +159,67 @@ describe("capacidades denegadas (validación en el host)", () => {
       ],
     );
     expect(rejections(info())).toEqual([
-      "Comando rechazado (create): falta la capacidad world.write:own",
-      "Comando rechazado (set): falta la capacidad world.write:own",
+      "Command rejected (create): missing capability world.write:own",
+      "Command rejected (set): missing capability world.write:own",
     ]);
-    expect(runtime.world.require(1, Name).value).toBe("Suelo");
+    expect(runtime.world.require(1, Name).value).toBe("Ground");
   });
 
-  it("world.write:any solo se concede a Game Modes", async () => {
+  it("world.write:any is only granted to Game Modes", async () => {
     const system = await hostile(
       ["world.write:any"],
       [{ op: "set", entity: 1, component: "core:Name", data: { value: "x" } }],
     );
     expect(system.info().permissions.denied[0]?.capability).toBe("world.write:any");
-    expect(system.runtime.world.require(1, Name).value).toBe("Suelo");
+    expect(system.runtime.world.require(1, Name).value).toBe("Ground");
 
     const mode = await hostile(
       ["world.write:any"],
-      [{ op: "set", entity: 1, component: "core:Name", data: { value: "Suelo de la carrera" } }],
+      [{ op: "set", entity: 1, component: "core:Name", data: { value: "Race ground" } }],
       { kind: "gamemode" },
     );
-    expect(mode.runtime.world.require(1, Name).value).toBe("Suelo de la carrera");
+    expect(mode.runtime.world.require(1, Name).value).toBe("Race ground");
   });
 
-  it("valida los datos contra el esquema y el límite de entidades", async () => {
+  it("validates the data against the schema and the entity limit", async () => {
     const { info } = await hostile(
       ["world.write:own"],
       [
         { op: "create", ref: -1, components: { "core:Name": { value: "" } } },
-        { op: "create", ref: -2, components: { "x:Inventado": {} } },
+        { op: "create", ref: -2, components: { "x:Invented": {} } },
         { op: "create", ref: -3, components: {} },
         { op: "create", ref: -4, components: {} },
       ],
       { limits: { maxEntities: 1 } },
     );
     const r = rejections(info());
-    expect(r[0]).toMatch(/core:Name no es válido/);
-    expect(r[1]).toMatch(/componente desconocido x:Inventado/);
-    expect(r[2]).toMatch(/límite de 1 entidades/);
+    expect(r[0]).toMatch(/core:Name is not valid/);
+    expect(r[1]).toMatch(/unknown component x:Invented/);
+    expect(r[2]).toMatch(/limit of 1 entities/);
   });
 
-  it("un mensaje mal formado desactiva el plugin", async () => {
+  it("a malformed message disables the plugin", async () => {
     const sandbox = new FakeSandbox((m) =>
-      m.t === "load" ? READY : m.t === "tick" ? { t: "result", tick: m.tick, commands: "todo" } : undefined,
+      m.t === "load"
+        ? READY
+        : m.t === "tick"
+          ? { t: "result", tick: m.tick, commands: "everything" }
+          : undefined,
     );
     const host = new PluginHost({ createSandbox: () => sandbox });
-    await host.load([{ manifest: manifest("raro"), code: "" }]);
+    await host.load([{ manifest: manifest("odd"), code: "" }]);
     const runtime = await bootRuntime(host, testWorld());
     open.push({ host, runtime });
     await run(runtime, host, 2);
-    expect(host.plugin("raro")?.status).toBe("disabled");
+    expect(host.plugin("odd")?.status).toBe("disabled");
     expect(sandbox.terminated).toBe(true);
   });
 });
 
-describe("capacidades en el SDK (dentro del worker)", () => {
-  it("la API lanza CapabilityError si falta la capacidad y el motor no recibe nada", async () => {
+describe("capabilities in the SDK (inside the worker)", () => {
+  it("the API throws CapabilityError if the capability is missing and the engine receives nothing", async () => {
     const plugin = source(
-      "sin-fisica",
+      "no-physics",
       `{ systems: [{ name: "s", queries: { p: ["core:PlayerControlled"] }, onTick(ctx, { p }) { for (const e of p) ctx.physics.addVelocity(e.id, [0, 20, 0]); } }] }`,
       { permissions: ["world.read"] },
     );
@@ -225,19 +229,19 @@ describe("capacidades en el SDK (dentro del worker)", () => {
     open.push({ host, runtime });
     runtime.spawnPlayer();
     await run(runtime, host, 5);
-    const info = host.plugin("sin-fisica")!;
+    const info = host.plugin("no-physics")!;
     expect(
-      info.logs.some((l) => l.message.includes("CapabilityError: Falta la capacidad physics.impulse")),
+      info.logs.some((l) => l.message.includes("CapabilityError: Missing capability physics.impulse")),
     ).toBe(true);
     expect(info.stats.rejected).toBe(0);
   });
 
-  it("sin world.read las consultas solo devuelven entidades propias", async () => {
+  it("without world.read queries only return the plugin's own entities", async () => {
     const plugin = source(
-      "ciego",
+      "blind",
       `{ systems: [{ name: "s", queries: { t: ["core:Transform"] }, onTick(ctx, { t }) {
           if (ctx.tick === 0) ctx.world.create({ "core:Transform": { position: [0, 50, 0] } });
-          ctx.log("veo", t.length, t.every((e) => e.owned));
+          ctx.log("see", t.length, t.every((e) => e.owned));
         } }] }`,
       { permissions: ["world.write:own"] },
     );
@@ -246,16 +250,16 @@ describe("capacidades en el SDK (dentro del worker)", () => {
     const runtime = await bootRuntime(host, testWorld());
     open.push({ host, runtime });
     await run(runtime, host, 4);
-    const seen = host.plugin("ciego")!.logs.map((l) => l.message);
-    expect(seen[0]).toBe("veo 0 true");
-    expect(seen.at(-1)).toBe("veo 1 true");
+    const seen = host.plugin("blind")!.logs.map((l) => l.message);
+    expect(seen[0]).toBe("see 0 true");
+    expect(seen.at(-1)).toBe("see 1 true");
   });
 
-  it("los ids provisionales se resuelven en el tick siguiente", async () => {
+  it("provisional ids are resolved on the next tick", async () => {
     const plugin = source(
-      "creador",
+      "creator",
       `(() => { let ref = 0; return { systems: [{ name: "s", queries: {}, onTick(ctx) {
-          if (ctx.tick === 0) ref = ctx.world.create({ "core:Name": { value: "nuevo" } });
+          if (ctx.tick === 0) ref = ctx.world.create({ "core:Name": { value: "new" } });
           else if (ctx.tick === 1) ctx.log("ref", ref, "id", ctx.world.resolve(ref));
         } }] }; })()`,
       { permissions: ["world.write:own"] },
@@ -265,9 +269,9 @@ describe("capacidades en el SDK (dentro del worker)", () => {
     const runtime = await bootRuntime(host, testWorld());
     open.push({ host, runtime });
     await run(runtime, host, 3);
-    const message = host.plugin("creador")!.logs.find((l) => l.message.startsWith("ref"))!.message;
+    const message = host.plugin("creator")!.logs.find((l) => l.message.startsWith("ref"))!.message;
     const [, ref, , id] = message.split(" ");
     expect(Number(ref)).toBe(-1);
-    expect(runtime.world.require(Number(id), Name).value).toBe("nuevo");
+    expect(runtime.world.require(Number(id), Name).value).toBe("new");
   });
 });

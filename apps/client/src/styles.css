@@ -21,14 +21,14 @@ body,
   overflow: hidden;
 }
 
-/* ---------- menú ---------- */
+/* ---------- menu ---------- */
 .menu-screen {
   height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   padding: 48px 56px;
-  /* Retícula de plano: el universo aún está en obras. */
+  /* Blueprint grid: the universe is still under construction. */
   background-color: var(--bg);
   background-image:
     linear-gradient(rgba(124, 243, 208, 0.07) 1px, transparent 1px),
@@ -85,7 +85,7 @@ h1 {
   border-style: dashed;
   color: var(--muted);
   cursor: not-allowed;
-  /* Cinta de obra muy tenue: esta parte del universo aún no está construida. */
+  /* Very faint barrier tape: this part of the universe is not built yet. */
   background-image: repeating-linear-gradient(-45deg, rgba(243, 210, 124, 0.06) 0 8px, transparent 8px 16px);
 }
 .menu .note {
@@ -113,13 +113,13 @@ h1 {
   display: flex;
   flex-direction: column;
 }
-/* Centrado vertical con márgenes automáticos: si el contenido no cabe, se desplaza sin cortarse por arriba. */
+/* Vertical centering with automatic margins: if the content does not fit, it scrolls without being cut off at the top. */
 .menu-body > * {
   margin-top: auto;
   margin-bottom: auto;
 }
 
-/* ---------- mundos locales y ajustes ---------- */
+/* ---------- local worlds and settings ---------- */
 .worlds,
 .settings {
   align-self: stretch;
@@ -403,7 +403,7 @@ h1 {
   color: var(--muted);
 }
 
-/* ---------- juego ---------- */
+/* ---------- game ---------- */
 .game {
   position: relative;
   height: 100%;
@@ -446,7 +446,7 @@ h1 {
   color: var(--fg);
 }
 
-/* ---------- barra superior y controles ---------- */
+/* ---------- top bar and controls ---------- */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -514,7 +514,7 @@ h1 {
   color: var(--fg);
 }
 
-/* ---------- paneles del editor ---------- */
+/* ---------- editor panels ---------- */
 .panel {
   position: absolute;
   top: 64px;
@@ -632,7 +632,7 @@ h1 {
   padding-bottom: 6px;
 }
 
-/* ---------- diálogo ---------- */
+/* ---------- dialog ---------- */
 .dialog-backdrop {
   position: absolute;
   inset: 0;
@@ -775,7 +775,7 @@ h1 {
   padding: 5px 4px;
 }
 
-/* ---------- UI de plugins y Game Modes ---------- */
+/* ---------- plugin and Game Mode UI ---------- */
 .menu .back .note {
   color: var(--muted);
 }
@@ -928,7 +928,7 @@ h1 {
   text-transform: uppercase;
 }
 
-/* ---------- propuestas ---------- */
+/* ---------- proposals ---------- */
 .proposals-open {
   position: absolute;
   top: 16px;

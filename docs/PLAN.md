@@ -1,169 +1,169 @@
-# Plan de desarrollo del MVP
+# MVP development plan
 
-Plataforma de juego construida por la comunidad y sus agentes de IA. Motor: **Babylon.js**. Multijugador: **servidores privados alojados por los propios jugadores**. Cuentas: **solo Steam**.
+A game platform built by the community and its AI agents. Engine: **Babylon.js**. Multiplayer: **private servers hosted by the players themselves**. Accounts: **Steam only**.
 
-Punto de partida: no hay repositorio previo, así que el proyecto se crea desde cero. Este plan sustituye los pasos 1–6 de la sección 12 del prompt («antes de programar»): el agente puede pasar directamente a la Fase 0.
+Starting point: there is no previous repository, so the project is created from scratch. This plan replaces steps 1–6 of section 12 of the prompt ("before programming"): the agent can go straight to Phase 0.
 
 ---
 
-## 0. Qué infraestructura operamos nosotros y cuál no
+## 0. Which infrastructure we operate and which we don't
 
-| Pieza | Quién la opera | Notas |
+| Piece | Who operates it | Notes |
 |---|---|---|
-| **Plataforma de gobernanza** (cuentas Steam, propuestas, votos, API de agentes) | Nosotros | Servicio pequeño y sin estado de juego: PostgreSQL + API. No guarda credenciales: la identidad la da Steam. |
-| **Repositorio universo + CI + publicación de versiones** | Nosotros | Produce los builds oficiales (cliente, servidor dedicado y plugins firmados). |
-| **Directorio de servidores públicos** | Nosotros (opcional y ligero) | Solo un listado: nombre, dirección, capacidad, versión, plugins y latido. No transporta tráfico de juego. Steam ofrece su propio navegador de servidores cuando exista App ID. |
-| **Servidores de juego** | **Los jugadores** | Binario/Docker del servidor dedicado o «hostear desde el cliente». Cada operador decide si es privado o público, cuántos jugadores admite, qué mundo carga y qué plugins usa. |
-| **Mundos multijugador** | **El operador del servidor** | Se guardan en su máquina (SQLite). Nosotros no almacenamos mundos de terceros. |
-| **Mundos de un jugador** | **El jugador** | Guardado local (sistema de archivos en escritorio, IndexedDB en web). |
+| **Governance platform** (Steam accounts, proposals, votes, agent API) | Us | Small service with no game state: PostgreSQL + API. It stores no credentials: Steam provides the identity. |
+| **Universe repository + CI + version publishing** | Us | Produces the official builds (client, dedicated server and signed plugins). |
+| **Public server directory** | Us (optional and lightweight) | Just a listing: name, address, capacity, version, plugins and heartbeat. It carries no game traffic. Steam offers its own server browser once there is an App ID. |
+| **Game servers** | **The players** | Dedicated server binary/Docker or "host from the client". Each operator decides whether it is private or public, how many players it admits, which world it loads and which plugins it uses. |
+| **Multiplayer worlds** | **The server operator** | They are saved on their machine (SQLite). We do not store third-party worlds. |
+| **Single-player worlds** | **The player** | Saved locally (file system on desktop, IndexedDB on the web). |
 
-Consecuencia: nuestro coste de infraestructura no crece con el número de jugadores conectados, solo con la actividad de la comunidad (propuestas, CI y previews).
+Consequence: our infrastructure cost does not grow with the number of connected players, only with community activity (proposals, CI and previews).
 
 ---
 
-## 1. Decisiones técnicas
+## 1. Technical decisions
 
-| Área | Decisión | Por qué |
+| Area | Decision | Why |
 |---|---|---|
-| Motor 3D | Babylon.js (paquetes `@babylonjs/*` ES) | Decisión tomada. Además aporta WebGPU + WebGL2, `NullEngine` para tests y servidor sin GPU, loaders glTF, GUI, gizmos de edición e inspector. |
-| Render backend | `WebGPUEngine` con fallback a `Engine` (WebGL2) | Rendimiento sin perder compatibilidad. |
-| Física | Havok (física V2 de Babylon) detrás de una interfaz `PhysicsPort` | Integración nativa (cuerpos, agregados, `PhysicsCharacterController`). La interfaz permite cambiar a Rapier determinista si se necesita. |
-| ECS | ECS propio, ligero, con componentes **JSON serializables** validados con Zod | Los componentes tienen que serializarse para guardado, red y sandbox. Babylon solo se usa como backend de render y física. |
-| UI | React (menús y paneles) en una capa HTML sobre el canvas; `@babylonjs/gui` solo para UI dentro del mundo | Mantiene la UI fuera del bucle de render y es más sencilla de extender. |
-| Monorepo | pnpm workspaces + Turborepo | Builds y tests incrementales por paquete. |
-| Plataforma (backend central) | Fastify + `@fastify/swagger` + PostgreSQL (Drizzle) | Validación por esquema y OpenAPI generado: la API de agentes queda documentada sola. |
-| Servidor dedicado | Proceso Node con Colyseus, Babylon `NullEngine` + Havok y SQLite (`better-sqlite3`) | Un único proceso autocontenido, fácil de distribuir y de ejecutar en cualquier máquina. Sin Redis ni Postgres para el operador. |
-| Distribución del servidor | Imagen Docker + paquete npm con CLI (`universe-server`) + servidor embebido en la app Electron | Cubre desde VPS hasta «abro una partida para mis amigos». |
-| Cuentas | **Solo Steam.** La identidad es el SteamID64. Inicio de sesión con Steam OpenID 2.0 (web; no hace falta ser partner de Steam) y con Steam session tickets en la app de escritorio (cuando haya App ID). Sin registro propio, contraseñas de usuario, correo ni otros proveedores | Una identidad por persona, ninguna credencial que custodiar y coherente con «una cuenta Steam = un voto». |
-| Identidad en servidores de terceros | Tokens firmados (Ed25519) que emite la plataforma tras iniciar sesión con Steam, con el SteamID como sujeto, verificables offline; Steam session tickets cuando exista App ID | El servidor del jugador no necesita llamar a nuestra API ni a la de Steam para validar a cada jugador, ni ver credenciales. La identidad sigue siendo la cuenta de Steam. |
-| Persistencia | `WorldStore` con implementaciones IndexedDB (web), archivos (escritorio) y SQLite (servidor dedicado) | Un solo formato de mundo, tres soportes. |
-| Sandbox de plugins (cliente) | Un Web Worker por plugin, con la API expuesta por mensajes | Sin acceso al DOM, a Babylon ni a la red. Se puede terminar si excede sus límites. Crítico porque un servidor de terceros puede enviar plugins al cliente. |
-| Sandbox de plugins (servidor dedicado y CI) | `isolated-vm` en el servidor dedicado; CI en contenedores Docker sin red | Protege la máquina del operador y nuestra CI. |
-| Git | `git` del sistema mediante `simple-git`, en un repositorio universo gestionado por la plataforma | Git de verdad: ramas, diffs, merges y tags reales. Se puede replicar en GitHub más adelante. |
-| API de agentes | REST/OpenAPI **+ servidor MCP** con las mismas operaciones | MCP es el formato nativo de herramientas para agentes. La API REST sigue disponible para cualquier otro cliente. |
-| Tests | Vitest, Babylon `NullEngine` (simulación headless), Playwright (e2e de UI) | Cada propuesta se puede validar en CI sin GPU. |
-| Escritorio | Electron + `steamworks.js` | Permite embeber el servidor dedicado y tiene la integración con Steam más madura. |
+| 3D engine | Babylon.js (`@babylonjs/*` ES packages) | Decision made. It also brings WebGPU + WebGL2, `NullEngine` for tests and servers without a GPU, glTF loaders, GUI, editing gizmos and an inspector. |
+| Render backend | `WebGPUEngine` with fallback to `Engine` (WebGL2) | Performance without losing compatibility. |
+| Physics | Havok (Babylon physics V2) behind a `PhysicsPort` interface | Native integration (bodies, aggregates, `PhysicsCharacterController`). The interface allows switching to deterministic Rapier if needed. |
+| ECS | Our own lightweight ECS, with **serializable JSON** components validated with Zod | Components have to be serialized for saving, networking and the sandbox. Babylon is only used as the render and physics backend. |
+| UI | React (menus and panels) in an HTML layer over the canvas; `@babylonjs/gui` only for in-world UI | Keeps the UI out of the render loop and is simpler to extend. |
+| Monorepo | pnpm workspaces + Turborepo | Incremental builds and tests per package. |
+| Platform (central backend) | Fastify + `@fastify/swagger` + PostgreSQL (Drizzle) | Schema validation and generated OpenAPI: the agent API documents itself. |
+| Dedicated server | Node process with Colyseus, Babylon `NullEngine` + Havok and SQLite (`better-sqlite3`) | A single self-contained process, easy to distribute and to run on any machine. No Redis or Postgres for the operator. |
+| Server distribution | Docker image + npm package with a CLI (`universe-server`) + server embedded in the Electron app | Covers everything from a VPS to "I'm opening a game for my friends". |
+| Accounts | **Steam only.** The identity is the SteamID64. Sign-in with Steam OpenID 2.0 (web; no need to be a Steam partner) and with Steam session tickets in the desktop app (once there is an App ID). No registration of our own, user passwords, email or other providers | One identity per person, no credentials to safeguard, and consistent with "one Steam account = one vote". |
+| Identity on third-party servers | Signed tokens (Ed25519) that the platform issues after signing in with Steam, with the SteamID as subject, verifiable offline; Steam session tickets once there is an App ID | The player's server does not need to call our API or Steam's to validate each player, or see any credentials. The identity is still the Steam account. |
+| Persistence | `WorldStore` with IndexedDB (web), file (desktop) and SQLite (dedicated server) implementations | A single world format, three storage media. |
+| Plugin sandbox (client) | One Web Worker per plugin, with the API exposed through messages | No access to the DOM, Babylon or the network. It can be terminated if it exceeds its limits. Critical because a third-party server can send plugins to the client. |
+| Plugin sandbox (dedicated server and CI) | `isolated-vm` on the dedicated server; CI in Docker containers without network | Protects the operator's machine and our CI. |
+| Git | System `git` through `simple-git`, in a universe repository managed by the platform | Real Git: real branches, diffs, merges and tags. It can be mirrored to GitHub later. |
+| Agent API | REST/OpenAPI **+ MCP server** with the same operations | MCP is the native tool format for agents. The REST API remains available for any other client. |
+| Tests | Vitest, Babylon `NullEngine` (headless simulation), Playwright (UI e2e) | Every proposal can be validated in CI without a GPU. |
+| Desktop | Electron + `steamworks.js` | Allows embedding the dedicated server and has the most mature Steam integration. |
 
-Cada decisión se documenta como ADR en `docs/adr/NNNN-titulo.md`.
+Each decision is documented as an ADR in `docs/adr/NNNN-title.md`.
 
 ---
 
-## 2. Arquitectura
+## 2. Architecture
 
 ```
-┌──────────────────────── CLIENTE (web / Electron) ────────────────────────┐
-│  React UI shell: PLAY · COMMUNITY · CONTRIBUTE · SETTINGS · HUD modo    │
+┌───────────────────────── CLIENT (web / Electron) ────────────────────────┐
+│  React UI shell: PLAY · COMMUNITY · CONTRIBUTE · SETTINGS · mode HUD     │
 │  ┌──────────────────────────── @universe/engine ───────────────────────┐ │
-│  │  World (ECS) ── Systems ── Scheduler (tick fijo)                    │ │
+│  │  World (ECS) ── Systems ── Scheduler (fixed tick)                   │ │
 │  │   RenderSystem → Babylon   PhysicsSystem → Havok   AssetSystem      │ │
-│  │   PluginHost ──postMessage──► [Worker plugin A] [Worker modo X]     │ │
-│  │   WorldStore (IndexedDB / archivos)    NetClient (Colyseus)         │ │
+│  │   PluginHost ──postMessage──► [Worker plugin A] [Worker mode X]     │ │
+│  │   WorldStore (IndexedDB / files)       NetClient (Colyseus)         │ │
 │  └─────────────────────────────────────────────────────────────────────┘ │
-│  [Electron] servidor dedicado embebido para «hostear partida»           │
+│  [Electron] embedded dedicated server for "host game"                    │
 └───────┬───────────────────────────────────────┬──────────────────────────┘
-        │ REST (gobernanza, login, directorio)  │ WebSocket (juego)
+        │ REST (governance, login, directory)   │ WebSocket (game)
         ▼                                       ▼
-┌──── PLATAFORMA (nosotros) ─────┐    ┌──── SERVIDOR DEDICADO (jugadores) ────┐
-│ Fastify: auth · proposals ·    │    │ Colyseus: una sala por mundo          │
-│ votes · agents (REST + MCP) ·  │◄───│ NullEngine + Havok (autoritativo)     │
-│ directorio de servidores       │ latido (solo si es público)            │
-│ Contrib: repo git · CI Docker  │    │ PluginHost (isolated-vm)              │
-│ Releases firmadas              │    │ SQLite: mundos, backups, bans          │
-│ PostgreSQL                     │    │ server.yaml: capacidad, visibilidad   │
+┌──────── PLATFORM (us) ─────────┐    ┌───── DEDICATED SERVER (players) ──────┐
+│ Fastify: auth · proposals ·    │    │ Colyseus: one room per world          │
+│ votes · agents (REST + MCP) ·  │◄───│ NullEngine + Havok (authoritative)    │
+│ server directory               │ heartbeat (only if public)                 │
+│ Contrib: git repo · Docker CI  │    │ PluginHost (isolated-vm)              │
+│ Signed releases                │    │ SQLite: worlds, backups, bans         │
+│ PostgreSQL                     │    │ server.yaml: capacity, visibility     │
 └────────────────────────────────┘    └───────────────────────────────────────┘
 ```
 
-### Principios que no se negocian
+### Non-negotiable principles
 
-1. **Los plugins nunca tocan Babylon.** Crean entidades y componentes (`Transform`, `Renderable`, `Collider`, `RigidBody`…). Los sistemas del núcleo traducen ese estado a Babylon. Esto permite el sandbox, la serialización, la red y que el render pueda evolucionar sin romper plugins.
-2. **Todo el estado del mundo es datos.** Si no se puede serializar, no forma parte del mundo.
-3. **El código y los datos están separados.** El código vive en Git y se distribuye en releases. Los mundos viven con quien los aloja.
-4. **El núcleo es neutral.** El núcleo no contiene vida, inventario, daño ni puntuación. Todo eso son plugins o Game Modes.
-5. **Los votos no saltan validaciones.** Integrar algo en `main` exige que los checks estén en verde *y* que la votación sea aprobada.
-6. **El mismo código corre en solitario y en servidor.** Un mundo de un jugador es un «servidor local» sin red: la lógica de juego y de plugins es idéntica en ambos casos.
+1. **Plugins never touch Babylon.** They create entities and components (`Transform`, `Renderable`, `Collider`, `RigidBody`…). The core systems translate that state to Babylon. This enables the sandbox, serialization and networking, and lets the render evolve without breaking plugins.
+2. **All world state is data.** If it can't be serialized, it isn't part of the world.
+3. **Code and data are separate.** Code lives in Git and is distributed in releases. Worlds live with whoever hosts them.
+4. **The core is neutral.** The core contains no health, inventory, damage or score. All of that is plugins or Game Modes.
+5. **Votes don't bypass validations.** Integrating something into `main` requires green checks *and* an approved vote.
+6. **The same code runs solo and on a server.** A single-player world is a "local server" without a network: the game and plugin logic is identical in both cases.
 
 ---
 
-## 3. Multijugador autohosteado
+## 3. Self-hosted multiplayer
 
-### Formas de alojar
+### Ways to host
 
-| Modo | Para quién | Cómo |
+| Mode | Who it's for | How |
 |---|---|---|
-| **Hostear desde el cliente** | Partidas entre amigos | Electron arranca el servidor dedicado embebido. Se invita con dirección o código. |
-| **Servidor dedicado (CLI)** | Comunidades con un PC o VPS | `npx universe-server --config server.yaml`. |
-| **Docker** | Operadores con infraestructura | `docker run -v ./data:/data -p 7777:7777 universe/server`. |
+| **Host from the client** | Games among friends | Electron starts the embedded dedicated server. Players are invited with an address or code. |
+| **Dedicated server (CLI)** | Communities with a PC or VPS | `npx universe-server --config server.yaml`. |
+| **Docker** | Operators with infrastructure | `docker run -v ./data:/data -p 7777:7777 universe/server`. |
 
 ### `server.yaml`
 
 ```yaml
-name: "Mundo de Ana"
+name: "Ana's world"
 port: 7777
 visibility: private        # private | unlisted | public
-password: null             # opcional: contraseña de acceso al servidor (no es una cuenta)
-maxPlayers: 16             # capacidad decidida por el operador
+password: null             # optional: server access password (not an account)
+maxPlayers: 16             # capacity decided by the operator
 tickRate: 30
 world: genesis
-gameMode: free             # o un Game Mode instalado
-universeVersion: "0.1.0"   # versión oficial de main que sirve
-plugins:                   # lockfile del servidor
+gameMode: free             # or an installed Game Mode
+universeVersion: "0.1.0"   # official version of main that it serves
+plugins:                   # server lockfile
   jump-pads: "1.0.0"
 allowUnofficialPlugins: false
-auth: steam                # steam | none (solo servidores privados o LAN, sin identidad)
+auth: steam                # steam | none (private or LAN servers only, no identity)
 admins: ["76561198000000000"]  # SteamID64
 whitelist: []
 backups: { everyMinutes: 30, keep: 20 }
 ```
 
-- **private**: solo se puede entrar con dirección y contraseña o invitación.
-- **unlisted**: se puede entrar con un código de conexión, pero no aparece en el directorio.
-- **public**: envía un latido al directorio con nombre, capacidad, ocupación, versión, Game Mode y plugins. El directorio elimina a los servidores que dejan de enviarlo.
+- **private**: players can only join with the address and password or an invitation.
+- **unlisted**: players can join with a connection code, but it does not appear in the directory.
+- **public**: sends a heartbeat to the directory with name, capacity, occupancy, version, Game Mode and plugins. The directory removes servers that stop sending it.
 
-### Confianza y seguridad
+### Trust and security
 
-- El cliente compara la versión del servidor con las releases oficiales. Los servidores muestran la insignia **Oficial** (solo `main`) o **Modificado** (plugins no integrados).
-- Antes de entrar a un servidor con plugins que el jugador no tiene, el cliente muestra la lista de plugins y los permisos que piden. Los plugins oficiales van firmados y se verifica su hash.
-- Los plugins del servidor siempre se ejecutan en el sandbox del cliente, aunque el servidor sea de un desconocido.
-- La identidad es siempre una cuenta de Steam: se valida con el token firmado por la plataforma (sujeto = SteamID) o con un ticket de Steam. El servidor nunca recibe contraseñas. Admins, whitelist y bans se configuran por SteamID64.
-- `auth: none` solo se permite en servidores privados o no listados: los jugadores entran sin identidad (útil en LAN o entre amigos) y no hay cuentas de ningún tipo.
-- Las herramientas de moderación son locales al servidor: bans, whitelist, admins y comandos de consola.
+- The client compares the server version with the official releases. Servers show the **Official** badge (`main` only) or the **Modified** badge (plugins that have not been integrated).
+- Before joining a server with plugins the player doesn't have, the client shows the list of plugins and the permissions they request. Official plugins are signed and their hash is verified.
+- Server plugins always run in the client's sandbox, even if the server belongs to a stranger.
+- The identity is always a Steam account: it is validated with the token signed by the platform (subject = SteamID) or with a Steam ticket. The server never receives passwords. Admins, whitelist and bans are configured by SteamID64.
+- `auth: none` is only allowed on private or unlisted servers: players join without an identity (useful on a LAN or among friends) and there are no accounts of any kind.
+- Moderation tools are local to the server: bans, whitelist, admins and console commands.
 
-### Conectividad
+### Connectivity
 
-- MVP: conexión directa (IP o dominio + puerto) y apertura de puerto documentada.
-- Más adelante: Steam Datagram Relay cuando haya App ID. Ofrecer un relay propio quedaría fuera de la filosofía de no operar infraestructura de juego, así que se descarta salvo que se decida lo contrario.
+- MVP: direct connection (IP or domain + port) and documented port forwarding.
+- Later: Steam Datagram Relay once there is an App ID. Offering a relay of our own would go against the philosophy of not operating game infrastructure, so it is ruled out unless decided otherwise.
 
 ---
 
-## 4. Estructura del monorepo
+## 4. Monorepo structure
 
 ```
 /
 ├─ AGENTS.md
 ├─ apps/
 │  ├─ client/                 # Vite + React + Babylon
-│  ├─ platform/               # Fastify: gobernanza, API de agentes, MCP, directorio
-│  ├─ dedicated-server/       # Colyseus + NullEngine + SQLite + CLI (autohosteable)
-│  └─ desktop/                # Electron, embebe dedicated-server (Fase 9)
+│  ├─ platform/               # Fastify: governance, agent API, MCP, directory
+│  ├─ dedicated-server/       # Colyseus + NullEngine + SQLite + CLI (self-hostable)
+│  └─ desktop/                # Electron, embeds dedicated-server (Phase 9)
 ├─ packages/
-│  ├─ engine/                 # ECS, scheduler, sistemas núcleo, adaptador Babylon
-│  ├─ plugin-sdk/             # tipos y helpers para autores de plugins
-│  ├─ plugin-runtime/         # host de sandbox, capacidades, límites
-│  ├─ protocol/               # mensajes de red cliente↔servidor, esquema de server.yaml
-│  ├─ shared/                 # esquemas Zod comunes, tipos de la API de plataforma
-│  └─ contrib/                # servicio git, pipeline CI, previews
+│  ├─ engine/                 # ECS, scheduler, core systems, Babylon adapter
+│  ├─ plugin-sdk/             # types and helpers for plugin authors
+│  ├─ plugin-runtime/         # sandbox host, capabilities, limits
+│  ├─ protocol/               # client↔server network messages, server.yaml schema
+│  ├─ shared/                 # common Zod schemas, platform API types
+│  └─ contrib/                # git service, CI pipeline, previews
 ├─ plugins/jump-pads/
 ├─ gamemodes/checkpoint-race/
 ├─ worlds/genesis.world.json
 ├─ docs/  (ARCHITECTURE, PLUGINS, AGENT_API, CONTRIBUTING_FLOW, SELF_HOSTING, adr/)
-└─ infra/ (docker-compose de la plataforma, Dockerfile del servidor dedicado, runner CI)
+└─ infra/ (platform docker-compose, dedicated server Dockerfile, CI runner)
 ```
 
 ---
 
-## 5. Plugins y Game Modes
+## 5. Plugins and Game Modes
 
-### Manifiesto (`plugin.json`)
+### Manifest (`plugin.json`)
 
 ```json
 {
@@ -180,30 +180,30 @@ backups: { everyMinutes: 30, keep: 20 }
 }
 ```
 
-`kind` puede ser `content`, `system` o `gamemode`. `runsOn` indica dónde se ejecuta la lógica: en multijugador, la lógica autoritativa corre en el servidor, y en el cliente solo la predicción y la UI.
+`kind` can be `content`, `system` or `gamemode`. `runsOn` indicates where the logic runs: in multiplayer, the authoritative logic runs on the server, and only prediction and UI run on the client.
 
-### Capacidades del MVP
+### MVP capabilities
 
-| Capacidad | Permite |
+| Capability | Allows |
 |---|---|
-| `world.read` | Hacer consultas sobre entidades y componentes. |
-| `world.write:own` | Crear, modificar y borrar solo las entidades que crea el propio plugin. |
-| `world.write:any` | Modificar cualquier entidad (solo Game Modes y con revisión reforzada). |
-| `physics.impulse` / `physics.query` | Aplicar impulsos y hacer raycasts. |
-| `input.read` | Leer acciones de entrada abstractas (no teclas crudas). |
-| `ui.panel` / `ui.hud` | Declarar paneles y HUD con un esquema declarativo. |
-| `storage.world` | Persistir datos propios en el mundo. |
-| `net.broadcast` | Enviar eventos a los jugadores de la sala. |
-| `players.read` | Leer la lista de jugadores conectados (sin datos personales). |
+| `world.read` | Querying entities and components. |
+| `world.write:own` | Creating, modifying and deleting only the entities the plugin itself creates. |
+| `world.write:any` | Modifying any entity (Game Modes only and with stricter review). |
+| `physics.impulse` / `physics.query` | Applying impulses and casting rays. |
+| `input.read` | Reading abstract input actions (not raw keys). |
+| `ui.panel` / `ui.hud` | Declaring panels and HUD with a declarative schema. |
+| `storage.world` | Persisting its own data in the world. |
+| `net.broadcast` | Sending events to the players in the room. |
+| `players.read` | Reading the list of connected players (no personal data). |
 
-No existe ninguna capacidad de red externa, sistema de archivos, DOM ni `eval`.
+There is no capability for external network access, the file system, the DOM or `eval`.
 
-### Ciclo de vida y API (SDK)
+### Life cycle and API (SDK)
 
 ```ts
 export default definePlugin({
   components: { JumpPad: z.object({ force: z.number().min(0).max(50) }) },
-  onLoad(ctx) { /* registra sistemas y paneles */ },
+  onLoad(ctx) { /* registers systems and panels */ },
   systems: [{
     name: "jumpPadTrigger",
     query: ["JumpPad", "Transform"],
@@ -213,56 +213,56 @@ export default definePlugin({
 });
 ```
 
-Un **Game Mode** es un plugin `kind: "gamemode"` que añade:
+A **Game Mode** is a `kind: "gamemode"` plugin that adds:
 
-- `rules`: configuración propia validada con Zod.
+- `rules`: its own configuration validated with Zod.
 - `onStart / onPlayerJoin / onPlayerLeave / onEnd`.
 - `checkVictory(ctx) → { winner?, reason } | null`.
-- `ui`: HUD y pantallas propias (con esquema declarativo).
-- Sus propios sistemas y componentes. No está limitado a ajustar parámetros.
+- `ui`: its own HUD and screens (with a declarative schema).
+- Its own systems and components. It is not limited to adjusting parameters.
 
-Cada mundo y cada servidor declaran un `gameMode` y plugins con versiones fijadas (lockfile).
+Each world and each server declare a `gameMode` and plugins with pinned versions (lockfile).
 
-### Límites y aislamiento
+### Limits and isolation
 
-- El host mide el tiempo de cada `onTick`. Si un plugin supera su presupuesto de forma sostenida, recibe un aviso y después se desactiva.
-- Si hay un bucle infinito, se termina el Worker (o el aislamiento de `isolated-vm`) y el mundo sigue funcionando.
-- Los cambios que hace un plugin se aplican como un lote de comandos validado contra sus capacidades y esquemas.
+- The host measures the time of each `onTick`. If a plugin consistently exceeds its budget, it gets a warning and is then disabled.
+- If there is an infinite loop, the Worker (or the `isolated-vm` isolate) is terminated and the world keeps running.
+- The changes a plugin makes are applied as a batch of commands validated against its capabilities and schemas.
 
-### Ejemplos del MVP
+### MVP examples
 
-- **Plugin `jump-pads`**: plataformas colocables que lanzan al jugador.
-- **Game Mode `checkpoint-race`**: anillos de control, cronómetro, HUD y condición de victoria. Funciona en solitario y en un servidor con varios jugadores.
+- **`jump-pads` plugin**: placeable pads that launch the player.
+- **`checkpoint-race` Game Mode**: checkpoint rings, stopwatch, HUD and victory condition. It works solo and on a server with several players.
 
 ---
 
-## 6. Flujo de contribuciones
+## 6. Contribution flow
 
 ```
-draft → in_development → checks_running → ┬─ checks_failed ─(nuevo commit)─┐
+draft → in_development → checks_running → ┬─ checks_failed ─(new commit)───┐
                                           └─ preview_ready → voting ──┬─ approved → merging → merged
                                                                       ├─ rejected
-                                                                      └─ expired (sin quórum)
+                                                                      └─ expired (no quorum)
 ```
 
-1. Un jugador o un agente crea una propuesta. La plataforma crea la rama `proposal/<id>-<slug>` desde `main`.
-2. El agente modifica archivos **solo dentro de las rutas permitidas para la categoría**:
-   - contenido → `plugins/<nuevo>/assets/**`, `worlds/**`;
-   - sistema o mecánica → `plugins/<nuevo>/**`;
-   - Game Mode → `gamemodes/<nuevo>/**`;
-   - arquitectura → `packages/**`, `apps/**`, que requiere además revisión de mantenedores.
-3. Cada push lanza el pipeline en un contenedor sin red: lint → typecheck → validación de manifiesto → diff de permisos → tests → simulación headless con `NullEngine` → build.
-4. Si todo está en verde, se genera una **preview**: un paquete de plugins de la rama que el cliente carga **en local** (solitario o en el servidor propio del jugador). No hace falta un servidor nuestro por cada preview.
-5. Se abre la votación.
-6. Si la propuesta se aprueba: rebase sobre `main`, se vuelve a ejecutar el pipeline, merge, tag `vX.Y.Z`, `CHANGELOG`, y se publica la release firmada (cliente, servidor dedicado y plugins).
-7. Los operadores de servidores actualizan cuando quieren. El cliente sabe con qué versiones es compatible.
-8. Los **community worlds** son servidores o mundos locales con su propio lockfile. Pueden usar plugins no integrados (insignia **Modificado**).
+1. A player or an agent creates a proposal. The platform creates the `proposal/<id>-<slug>` branch from `main`.
+2. The agent modifies files **only within the paths allowed for the category**:
+   - content → `plugins/<new>/assets/**`, `worlds/**`;
+   - system or mechanic → `plugins/<new>/**`;
+   - Game Mode → `gamemodes/<new>/**`;
+   - architecture → `packages/**`, `apps/**`, which also requires maintainer review.
+3. Each push starts the pipeline in a container without network: lint → typecheck → manifest validation → permissions diff → tests → headless simulation with `NullEngine` → build.
+4. If everything is green, a **preview** is generated: a bundle of the branch's plugins that the client loads **locally** (solo or on the player's own server). There is no need for a server of ours for each preview.
+5. Voting opens.
+6. If the proposal is approved: rebase onto `main`, the pipeline runs again, merge, `vX.Y.Z` tag, `CHANGELOG`, and the signed release is published (client, dedicated server and plugins).
+7. Server operators update whenever they want. The client knows which versions it is compatible with.
+8. **Community worlds** are servers or local worlds with their own lockfile. They can use plugins that have not been integrated (**Modified** badge).
 
 ---
 
-## 7. Votación
+## 7. Voting
 
-Configuración en `apps/platform/config/governance.yaml`, que se recarga sin reiniciar:
+Configuration in `apps/platform/config/governance.yaml`, reloaded without a restart:
 
 ```yaml
 voting:
@@ -277,132 +277,132 @@ voting:
     architecture: { quorum: 100, approval: 0.80, requiresMaintainerReview: true }
 ```
 
-- `accounts(id, steam_id UNIQUE, ...)`: **una cuenta por SteamID y ninguna cuenta sin Steam**. No se guardan contraseñas ni correos.
-- `votes(proposal_id, account_id)` con `UNIQUE` y `UPSERT` mientras la votación siga abierta.
-- Los agentes no tienen cuenta propia: usan tokens con scopes que una persona crea desde su cuenta (`agent_tokens`). Sus acciones quedan registradas como hechas por un agente en nombre de esa cuenta. Un trigger impide votar con una sesión de agente: solo vota la persona, con su sesión de Steam.
-- Inicio de sesión: Steam OpenID 2.0 en web (funciona sin ser partner de Steam) y Steam session tickets en escritorio. `minAccountAgeDays` usa la antigüedad de la cuenta de Steam cuando el perfil la muestra.
-- **No hay login de desarrollo.** Los tests y el desarrollo local usan un *simulador de Steam* que implementa la misma interfaz de verificación con SteamIDs de prueba. No es otro sistema de cuentas: la plataforma se niega a arrancar con él si `NODE_ENV=production`.
+- `accounts(id, steam_id UNIQUE, ...)`: **one account per SteamID and no account without Steam**. No passwords or emails are stored.
+- `votes(proposal_id, account_id)` with `UNIQUE` and `UPSERT` while voting is still open.
+- Agents have no account of their own: they use tokens with scopes that a person creates from their account (`agent_tokens`). Their actions are recorded as done by an agent on behalf of that account. A trigger prevents voting with an agent session: only the person votes, with their Steam session.
+- Sign-in: Steam OpenID 2.0 on the web (works without being a Steam partner) and Steam session tickets on desktop. `minAccountAgeDays` uses the age of the Steam account when the profile shows it.
+- **There is no development login.** Tests and local development use a *Steam simulator* that implements the same verification interface with test SteamIDs. It is not another account system: the platform refuses to start with it if `NODE_ENV=production`.
 
 ---
 
-## 8. Persistencia, versionado y rollback
+## 8. Persistence, versioning and rollback
 
-- **Formato de mundo** único: JSON del ECS con `schemaVersion` por componente, más el lockfile de plugins.
-- **Soportes**: IndexedDB (cliente web), archivos (Electron) y SQLite (servidor dedicado). Todos detrás de `WorldStore`.
-- Cada componente declara `version` y `migrations`. Al cargar un mundo se migra y se guarda una copia nueva. **El original nunca se sobrescribe.**
-- El servidor dedicado hace backups periódicos y **un backup obligatorio antes de actualizar** a una nueva versión del universo.
-- Rollback para el operador: volver a la versión anterior del servidor (`universe-server@0.1.x` o la imagen Docker anterior) y restaurar el backup con `universe-server restore <id>`.
-- Rollback del universo oficial: revertir el merge en `main` y publicar una release correctiva.
-- Si falta un plugin, sus componentes se conservan como datos huérfanos sin ejecutarse.
-- Exportar e importar mundos (archivo `.world`) para mover un mundo de solitario a servidor o entre servidores.
-
----
-
-## 9. Fases
-
-Cada fase termina con `pnpm build && pnpm test` en verde, la documentación actualizada y un resumen de qué funciona y qué queda pendiente.
-
-### Fase 0 — Andamiaje y decisiones
-- Monorepo pnpm + Turborepo, TS estricto, ESLint, Prettier, Vitest.
-- Esqueletos de `apps/client` (escena Babylon vacía), `apps/platform` (endpoint `/health`), `apps/dedicated-server` (CLI que valida `server.yaml` y responde `/health`) y paquetes base.
-- `docker-compose` con Postgres para la plataforma.
-- `docs/ARCHITECTURE.md`, ADRs iniciales y primer borrador de `AGENTS.md`.
-- **Hecho cuando**: todo compila y cada paquete tiene un test en verde.
-
-### Fase 1 — Núcleo del motor
-- ECS, scheduler de tick fijo, adaptador Babylon (WebGPU con fallback), render, assets glTF.
-- Havok tras `PhysicsPort`, personaje con `PhysicsCharacterController`, cámara en tercera persona e input por acciones.
-- Mundo `genesis` vacío.
-- **Hecho cuando**: el personaje se mueve en el navegador y pasa una simulación de 600 ticks con `NullEngine`.
-
-### Fase 2 — Mundos editables y persistencia local
-- Modo edición con `GizmoManager`, `WorldStore` (IndexedDB y archivos), migraciones, exportar e importar `.world`.
-- **Hecho cuando**: al editar, guardar, recargar y cargar, el mundo queda idéntico. Hay tests de migración.
-
-### Fase 3 — Sistema de plugins
-- `plugin-sdk`, `plugin-runtime` (Workers, capacidades, presupuestos), lockfile y plugin `jump-pads`.
-- **Hecho cuando**: `jump-pads` funciona sin tocar `packages/engine` y hay tests de capacidades denegadas y de aislamiento de bucles infinitos.
-
-### Fase 4 — Game Modes
-- Contrato de Game Mode, UI declarativa y Game Mode `checkpoint-race` en solitario.
-- **Hecho cuando**: desde PLAY se entra a modo libre o a una carrera que termina con victoria y tiempo.
-
-### Fase 5 — Shell de interfaz
-- Menú PLAY / COMMUNITY / CONTRIBUTE / SETTINGS con estética de «universo en construcción».
-- PLAY con tres opciones: mundos locales, conectar a un servidor (dirección) y explorar servidores públicos (esta última conectada en la Fase 9).
-- Todo lo que aún no funcione se marca de forma explícita como «pendiente».
-- **Hecho cuando**: los tests e2e navegan por todo el menú.
-
-### Fase 6 — Plataforma: cuentas, propuestas y votación
-- Fastify, Drizzle, inicio de sesión solo con Steam (OpenID 2.0; simulador de Steam para tests y desarrollo local), emisión de tokens de identidad firmados con el SteamID como sujeto, propuestas, votación configurable y OpenAPI.
-- COMMUNITY conectada.
-- **Hecho cuando**: hay tests de integración de todas las reglas de voto.
-
-### Fase 7 — Flujo Git, CI y releases
-- Repositorio universo, ramas por propuesta, allowlist de rutas, pipeline en Docker, paquetes de preview que el cliente carga en local, merge, tags, changelog y releases firmadas.
-- **Hecho cuando**: una propuesta de prueba recorre todo el flujo y la release resultante se carga en el cliente.
-
-### Fase 8 — API para agentes
-- Tokens de agente con scopes, creados por una persona desde su cuenta de Steam; REST + MCP y CONTRIBUTE conectada.
-- `AGENTS.md`, `docs/AGENT_API.md` y `examples/agent-demo`.
-- **Hecho cuando**: el script de ejemplo obtiene una preview en verde sin intervención humana.
-
-### Fase 9 — Servidor dedicado autohosteable
-- Sala Colyseus por mundo, simulación autoritativa (`NullEngine` + Havok), interpolación y predicción en el cliente.
-- Plugins en el servidor con `isolated-vm`, sincronización del lockfile con el cliente y pantalla de permisos antes de entrar.
-- `server.yaml` completo (capacidad, visibilidad, contraseña de acceso, whitelist y admins por SteamID64), SQLite, backups, `restore` y consola de administración.
-- Validación offline de tokens de identidad.
-- Directorio de servidores públicos en la plataforma (latido, listado con capacidad y ocupación) y navegador en PLAY.
-- Imagen Docker, paquete CLI y `docs/SELF_HOSTING.md`.
-- **Hecho cuando**: dos clientes juegan `checkpoint-race` en un servidor levantado con Docker, el servidor aparece en el navegador al ser público y desaparece al ser privado.
-
-### Fase 10 — Escritorio
-- Electron con servidor embebido («Hostear partida»), guardado en archivos y pasos documentados para Steam (App ID, session tickets, navegador de servidores de Steam, Steam Datagram Relay).
-- **Hecho cuando**: desde la app de escritorio se hostea una partida y otro cliente se une.
-
-### Fase 11 — Calidad visual (ampliación del plan original)
-- Iluminación, sombras dinámicas, cielo, niebla y materiales en el cliente local y de red. Mantener la compatibilidad con los mundos guardados y el servidor sin GPU.
-- Se verifica en Genesis y Circuito con WebGPU y WebGL2, incluyendo la selección del editor y el movimiento con teclado.
-
-### Fase 12 — Personaje humano y movimiento
-
-- Abrir una escena individual vacía con cámara en tercera persona. El único control de juego es mover al personaje. Dejar fuera la construcción, los objetos interactivos, los menús, los objetivos y el audio.
-- Mezclar las animaciones de reposo, marcha, carrera y salto con la simulación física y probar el personaje tanto en web como en Windows. Conservar los datos y las pruebas de fases anteriores por separado.
-
-### Fase 13 — Propuestas mediante pull requests
-
-- Usar el repositorio público de GitHub para las propuestas. Conservar el juego original en la rama `vanilla` e integrar en `main` los cambios más votados.
-- Ofrecer dentro del juego el tablón de pull requests abiertas, con un voto por persona y propuesta, y un prompt para que un agente descargue el juego, haga el cambio y publique una propuesta que se entienda de un vistazo.
-- **Hecho cuando**: una pull request real aparece en el juego, dos cuentas de Steam la votan y un mantenedor la integra. Falta desplegar en la nube el servidor de votos para completarlo.
-
-> Las fases 1–4 (motor) y 6 (plataforma) pueden avanzar en paralelo. La 9 depende de 1–4 y de la emisión de tokens de la 6.
+- **A single world format**: ECS JSON with a `schemaVersion` per component, plus the plugin lockfile.
+- **Storage media**: IndexedDB (web client), files (Electron) and SQLite (dedicated server). All behind `WorldStore`.
+- Each component declares `version` and `migrations`. When a world is loaded, it is migrated and a new copy is saved. **The original is never overwritten.**
+- The dedicated server makes periodic backups and **a mandatory backup before updating** to a new version of the universe.
+- Rollback for the operator: go back to the previous server version (`universe-server@0.1.x` or the previous Docker image) and restore the backup with `universe-server restore <id>`.
+- Rollback of the official universe: revert the merge in `main` and publish a corrective release.
+- If a plugin is missing, its components are kept as orphan data without running.
+- Exporting and importing worlds (`.world` file) to move a world from solo to a server or between servers.
 
 ---
 
-## 10. Riesgos y mitigaciones
+## 9. Phases
 
-| Riesgo | Mitigación |
+Each phase ends with `pnpm build && pnpm test` green, the documentation updated and a summary of what works and what is still pending.
+
+### Phase 0 — Scaffolding and decisions
+- pnpm + Turborepo monorepo, strict TS, ESLint, Prettier, Vitest.
+- Skeletons of `apps/client` (empty Babylon scene), `apps/platform` (`/health` endpoint), `apps/dedicated-server` (CLI that validates `server.yaml` and answers `/health`) and base packages.
+- `docker-compose` with Postgres for the platform.
+- `docs/ARCHITECTURE.md`, initial ADRs and first draft of `AGENTS.md`.
+- **Done when**: everything compiles and each package has a green test.
+
+### Phase 1 — Engine core
+- ECS, fixed-tick scheduler, Babylon adapter (WebGPU with fallback), rendering, glTF assets.
+- Havok behind `PhysicsPort`, character with `PhysicsCharacterController`, third-person camera and action-based input.
+- Empty `genesis` world.
+- **Done when**: the character moves in the browser and passes a 600-tick simulation with `NullEngine`.
+
+### Phase 2 — Editable worlds and local persistence
+- Edit mode with `GizmoManager`, `WorldStore` (IndexedDB and files), migrations, exporting and importing `.world`.
+- **Done when**: after editing, saving, reloading and loading, the world is identical. There are migration tests.
+
+### Phase 3 — Plugin system
+- `plugin-sdk`, `plugin-runtime` (Workers, capabilities, budgets), lockfile and `jump-pads` plugin.
+- **Done when**: `jump-pads` works without touching `packages/engine` and there are tests for denied capabilities and for infinite loop isolation.
+
+### Phase 4 — Game Modes
+- Game Mode contract, declarative UI and `checkpoint-race` Game Mode in solo.
+- **Done when**: from PLAY, players enter free mode or a race that ends with a victory and a time.
+
+### Phase 5 — Interface shell
+- PLAY / COMMUNITY / CONTRIBUTE / SETTINGS menu with a "universe under construction" look.
+- PLAY with three options: local worlds, connect to a server (address) and browse public servers (the last one connected in Phase 9).
+- Everything that doesn't work yet is explicitly marked as "pending".
+- **Done when**: the e2e tests navigate the whole menu.
+
+### Phase 6 — Platform: accounts, proposals and voting
+- Fastify, Drizzle, Steam-only sign-in (OpenID 2.0; Steam simulator for tests and local development), issuing signed identity tokens with the SteamID as subject, proposals, configurable voting and OpenAPI.
+- COMMUNITY connected.
+- **Done when**: there are integration tests for all the voting rules.
+
+### Phase 7 — Git flow, CI and releases
+- Universe repository, branches per proposal, path allowlist, pipeline in Docker, preview bundles that the client loads locally, merge, tags, changelog and signed releases.
+- **Done when**: a test proposal goes through the whole flow and the resulting release loads in the client.
+
+### Phase 8 — API for agents
+- Agent tokens with scopes, created by a person from their Steam account; REST + MCP and CONTRIBUTE connected.
+- `AGENTS.md`, `docs/AGENT_API.md` and `examples/agent-demo`.
+- **Done when**: the example script gets a green preview without human intervention.
+
+### Phase 9 — Self-hostable dedicated server
+- One Colyseus room per world, authoritative simulation (`NullEngine` + Havok), interpolation and prediction on the client.
+- Plugins on the server with `isolated-vm`, lockfile synchronization with the client and a permissions screen before joining.
+- Complete `server.yaml` (capacity, visibility, access password, whitelist and admins by SteamID64), SQLite, backups, `restore` and admin console.
+- Offline validation of identity tokens.
+- Public server directory on the platform (heartbeat, listing with capacity and occupancy) and browser in PLAY.
+- Docker image, CLI package and `docs/SELF_HOSTING.md`.
+- **Done when**: two clients play `checkpoint-race` on a server started with Docker, and the server appears in the browser when public and disappears when private.
+
+### Phase 10 — Desktop
+- Electron with an embedded server ("Host game"), saving to files and documented steps for Steam (App ID, session tickets, Steam server browser, Steam Datagram Relay).
+- **Done when**: a game is hosted from the desktop app and another client joins.
+
+### Phase 11 — Visual quality (extension of the original plan)
+- Lighting, dynamic shadows, sky, fog and materials in the local and network client. Keep compatibility with saved worlds and with the server without a GPU.
+- Verified in Genesis and Circuit with WebGPU and WebGL2, including editor selection and keyboard movement.
+
+### Phase 12 — Human character and movement
+
+- Open an empty single-player scene with a third-person camera. The only game control is moving the character. Leave out building, interactive objects, menus, objectives and audio.
+- Blend the idle, walk, run and jump animations with the physics simulation and test the character both on the web and on Windows. Keep the data and tests from earlier phases separate.
+
+### Phase 13 — Proposals through pull requests
+
+- Use the public GitHub repository for proposals. Keep the original game in the `vanilla` branch and integrate the most voted changes into `main`.
+- Offer, inside the game, the board of open pull requests, with one vote per person and proposal, and a prompt for an agent to download the game, make the change and publish a proposal that can be understood at a glance.
+- **Done when**: a real pull request appears in the game, two Steam accounts vote on it and a maintainer integrates it. Deploying the votes server to the cloud is still needed to complete it.
+
+> Phases 1–4 (engine) and 6 (platform) can progress in parallel. Phase 9 depends on 1–4 and on the token issuing from phase 6.
+
+---
+
+## 10. Risks and mitigations
+
+| Risk | Mitigation |
 |---|---|
-| Un servidor malicioso envía plugins dañinos al cliente | Sandbox obligatorio en cliente, pantalla de permisos antes de entrar, insignia Oficial o Modificado y firma y hash de los plugins oficiales. |
-| Un plugin daña la máquina del operador | `isolated-vm` con límites de memoria y CPU. Sin capacidades de red ni de archivos. |
-| Suplantación de identidad en servidores de terceros | Solo identidades de Steam: tokens firmados por la plataforma (sujeto = SteamID) y verificados offline, o tickets de Steam. Los servidores nunca ven credenciales. |
-| Spam o datos falsos en el directorio público | Latido firmado con un token de la cuenta de Steam del operador, comprobación de alcanzabilidad desde el directorio y límites por cuenta. |
-| NAT y puertos cerrados en jugadores domésticos | Documentar la apertura de puertos y usar Steam Datagram Relay cuando haya App ID. |
-| Fragmentación de versiones entre servidores | Versionado semántico del protocolo, el cliente admite el rango N-1 y la incompatibilidad se muestra en el navegador antes de entrar. |
-| Migraciones que rompen mundos de operadores | Backup obligatorio antes de actualizar, migraciones testeadas en CI y `restore` documentado. |
-| Escape del sandbox en CI | Contenedores sin red con CPU y memoria limitadas. |
-| Latencia de mensajes Worker↔motor | Lotes de comandos por tick, snapshots compactos y transferencia de `ArrayBuffer`. |
-| Havok no determinista | El servidor es la fuente de verdad. Si hace falta, Rapier determinista detrás de `PhysicsPort`. |
-| Manipulación de votos | Una cuenta Steam por voto, antigüedad mínima de cuenta y prohibición de votar a los agentes en la BD. |
-| Tamaño del bundle de Babylon | Imports ES por módulo y carga diferida del inspector y de los loaders. |
+| A malicious server sends harmful plugins to the client | Mandatory sandbox on the client, permissions screen before joining, Official or Modified badge, and signature and hash of the official plugins. |
+| A plugin damages the operator's machine | `isolated-vm` with memory and CPU limits. No network or file capabilities. |
+| Identity spoofing on third-party servers | Steam identities only: tokens signed by the platform (subject = SteamID) and verified offline, or Steam tickets. Servers never see credentials. |
+| Spam or false data in the public directory | Heartbeat signed with a token from the operator's Steam account, reachability check from the directory and per-account limits. |
+| NAT and closed ports for home players | Document port forwarding and use Steam Datagram Relay once there is an App ID. |
+| Version fragmentation across servers | Semantic versioning of the protocol, the client supports the N-1 range, and incompatibility is shown in the browser before joining. |
+| Migrations that break operators' worlds | Mandatory backup before updating, migrations tested in CI and documented `restore`. |
+| Sandbox escape in CI | Containers without network and with limited CPU and memory. |
+| Worker↔engine message latency | Batches of commands per tick, compact snapshots and `ArrayBuffer` transfer. |
+| Non-deterministic Havok | The server is the source of truth. If needed, deterministic Rapier behind `PhysicsPort`. |
+| Vote manipulation | One Steam account per vote, minimum account age and a ban on agent votes in the database. |
+| Babylon bundle size | ES imports per module and lazy loading of the inspector and the loaders. |
 
 ---
 
-## 11. Fuera del MVP o simulado
+## 11. Outside the MVP or simulated
 
-- **Vídeo de preview**: solo preview jugable local.
-- **Funciones de Steam con App ID**: verificación de propiedad, session tickets, navegador de servidores de Steam y Steam Datagram Relay. Sin App ID, el inicio de sesión funciona igualmente con Steam OpenID.
-- **Relay de tráfico propio**: descartado por diseño.
-- **Hosting gestionado de servidores**: no lo ofrecemos. Los jugadores lo alojan.
-- **UI de plugins con React propio en iframe sandbox**.
-- **Marketplace, reputación de autores y moderación de contenido central**.
+- **Preview video**: local playable preview only.
+- **Steam features with an App ID**: ownership verification, session tickets, Steam server browser and Steam Datagram Relay. Without an App ID, sign-in still works with Steam OpenID.
+- **Traffic relay of our own**: ruled out by design.
+- **Managed server hosting**: we don't offer it. Players host their own.
+- **Plugin UI with their own React in a sandboxed iframe**.
+- **Marketplace, author reputation and central content moderation**.

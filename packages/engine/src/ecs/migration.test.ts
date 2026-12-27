@@ -32,24 +32,24 @@ const doc = (components: Record<string, { v: number; data: unknown }>) =>
     entities: [{ id: 1, components }],
   });
 
-describe("migraciones de componentes", () => {
-  it("encadena migraciones v1 → v3 sin tocar el original", () => {
+describe("component migrations", () => {
+  it("chains migrations v1 → v3 without touching the original", () => {
     const original = { hp: 40 };
     expect(migrateComponentData(Health, 1, original)).toEqual({ health: { current: 40, max: 100 } });
     expect(original).toEqual({ hp: 40 });
   });
 
-  it("no acepta migraciones fuera de rango al definir el componente", () => {
+  it("rejects out-of-range migrations when defining the component", () => {
     expect(() =>
       defineComponent("test:Bad", z.object({}), { version: 2, migrations: { 2: (d) => d } }),
     ).toThrow();
   });
 
-  it("rechaza datos de una versión más nueva", () => {
+  it("rejects data from a newer version", () => {
     expect(() => migrateComponentData(Health, 4, {})).toThrow(MigrationError);
   });
 
-  it("al cargar un mundo migra en memoria y lo informa", () => {
+  it("migrates in memory when loading a world and reports it", () => {
     const d = doc({ "test:Health": { v: 1, data: { hp: 7 } } });
     const world = new World(new ComponentRegistry().register(Health));
     const report = loadWorldDocument(d, world);
@@ -70,26 +70,26 @@ describe("migraciones de componentes", () => {
     expect(saved.entities[0]?.components["test:Health"]?.v).toBe(3);
   });
 
-  it("si falta una migración, conserva el componente como huérfano", () => {
+  it("keeps the component as an orphan if a migration is missing", () => {
     const Partial = defineComponent("test:Partial", z.object({ b: z.number() }), {
       version: 3,
       migrations: { 2: (d) => d },
     });
     const world = new World(new ComponentRegistry().register(Partial));
     const report = loadWorldDocument(doc({ "test:Partial": { v: 1, data: { a: 1 } } }), world);
-    expect(report.orphaned[0]?.reason).toMatch(/Falta la migración de v1 a v2/);
+    expect(report.orphaned[0]?.reason).toMatch(/Missing migration from v1 to v2/);
     expect(world.orphansOf(1).get("test:Partial")?.data).toEqual({ a: 1 });
   });
 });
 
-describe("formato de documento", () => {
-  it("rechaza documentos de un formato más nuevo con un mensaje claro", () => {
+describe("document format", () => {
+  it("rejects documents in a newer format with a clear message", () => {
     expect(() => upgradeWorldDocument({ format: "universe.world", formatVersion: 99 })).toThrow(
       WorldFormatError,
     );
   });
 
-  it("deja intacto un documento v1", () => {
+  it("leaves a v1 document untouched", () => {
     const input = {
       format: "universe.world",
       formatVersion: 1,

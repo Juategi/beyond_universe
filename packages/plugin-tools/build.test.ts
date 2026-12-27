@@ -30,7 +30,7 @@ async function fixture(id: string, source: string, manifest: Record<string, unkn
 }
 
 describe("universe-plugin build", () => {
-  it("empaqueta en CommonJS con el SDK como único import y escribe la huella", async () => {
+  it("bundles as CommonJS with the SDK as the only import and writes the integrity hash", async () => {
     const dir = await fixture(
       "demo",
       `import { definePlugin } from "@universe/plugin-sdk";\nconst x: number = 2;\nexport default definePlugin({ onLoad(ctx) { ctx.log(x); } });\n`,
@@ -43,18 +43,18 @@ describe("universe-plugin build", () => {
     expect(meta).toMatchObject({ id: "demo", version: "1.0.0", integrity });
   });
 
-  it("rechaza imports de Node o de paquetes no permitidos", async () => {
+  it("rejects imports from Node or from packages that are not allowed", async () => {
     const dir = await fixture(
-      "malo",
+      "bad",
       `import { readFileSync } from "node:fs";\nexport default { onLoad() { readFileSync("/etc/passwd"); } };\n`,
     );
-    await expect(buildPlugin(dir)).rejects.toThrow(/solo puede importar/);
+    await expect(buildPlugin(dir)).rejects.toThrow(/can only import/);
   });
 
-  it("rechaza manifiestos no válidos o una carpeta que no coincide con el id", async () => {
-    const bad = await fixture("raro", `export default {};`, { permissions: ["fs.write"] });
-    await expect(buildPlugin(bad)).rejects.toThrow(/plugin.json no es válido/);
-    const mismatch = await fixture("carpeta", `export default {};`, { id: "otro" });
-    await expect(buildPlugin(mismatch)).rejects.toThrow(/debe llamarse como el id/);
+  it("rejects invalid manifests or a folder that does not match the id", async () => {
+    const bad = await fixture("odd", `export default {};`, { permissions: ["fs.write"] });
+    await expect(buildPlugin(bad)).rejects.toThrow(/plugin.json is not valid/);
+    const mismatch = await fixture("folder", `export default {};`, { id: "other" });
+    await expect(buildPlugin(mismatch)).rejects.toThrow(/must be named after the plugin id/);
   });
 });

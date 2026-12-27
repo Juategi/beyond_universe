@@ -52,7 +52,7 @@ afterAll(async () => {
   await rm(temp, { recursive: true, force: true });
 });
 
-const draft = { title: "Prueba", description: "Un nuevo mundo", category: "content", target: "isla" };
+const draft = { title: "Test", description: "A new world", category: "content", target: "island" };
 async function ready(kind = "content") {
   await writeFile(config, policy);
   const res = await post("proposals", a, { ...draft, category: kind });
@@ -72,8 +72,8 @@ async function open() {
 }
 const current = async (path: string) => (await app.inject("/api/" + path)).json();
 
-describe("Gobernanza con Steam", () => {
-  it("un voto por SteamID incluso con dos sesiones, cambio y umbral exacto al cierre", async () => {
+describe("Governance with Steam", () => {
+  it("one vote per SteamID even with two sessions, vote change and exact threshold at closing", async () => {
     const p = await open();
     const other = await login(first);
     expect((await post(p + "/vote", a, { approve: false })).json()).toMatchObject({
@@ -92,7 +92,7 @@ describe("Gobernanza con Steam", () => {
     expect((await post(p + "/vote", b, { approve: true })).statusCode).toBe(409);
     expect(await current(p)).toMatchObject({ status: "approved", yes: 1, no: 1 });
   });
-  it("distingue falta de quórum y rechazo", async () => {
+  it("distinguishes lack of quorum from rejection", async () => {
     const empty = await open(),
       low = await open(),
       rejected = await open();
@@ -104,7 +104,7 @@ describe("Gobernanza con Steam", () => {
     expect((await current(low)).status).toBe("expired");
     expect((await current(rejected)).status).toBe("rejected");
   });
-  it("recarga YAML sin cambiar reglas ya abiertas y prohíbe modificar el voto si se configura", async () => {
+  it("reloads YAML without changing rules already open and forbids changing the vote if configured", async () => {
     const old = await open(),
       p = await ready();
     await writeFile(config, policy.replace("allowVoteChange: true", "allowVoteChange: false"));
@@ -114,14 +114,14 @@ describe("Gobernanza con Steam", () => {
     expect((await post(p + "/vote", a, { approve: false })).statusCode).toBe(409);
     expect((await post(old + "/vote", a, { approve: false })).statusCode).toBe(200);
   });
-  it("exige antigüedad verificable y usa la primera sesión si el perfil es privado", async () => {
+  it("requires a verifiable account age and uses the first session if the profile is private", async () => {
     const p = await open();
     await db.execute(sql`update accounts set steam_created=null,first_seen=${time} where steam_id=${second}`);
     expect((await post(p + "/vote", b, { approve: true })).statusCode).toBe(403);
     await db.execute(sql`update accounts set first_seen=${time - 7 * 86400000} where steam_id=${second}`);
     expect((await post(p + "/vote", b, { approve: true })).statusCode).toBe(200);
   });
-  it("reserva la revisión técnica a otro mantenedor y la solicitud al autor", async () => {
+  it("reserves the technical review for another maintainer and the request for the author", async () => {
     const p = await ready("architecture");
     expect((await post(p + "/integration", b)).statusCode).toBe(403);
     expect((await post(p + "/integration", a)).statusCode).toBe(409);
@@ -133,7 +133,7 @@ describe("Gobernanza con Steam", () => {
     });
     expect((await post(p + "/integration", a)).statusCode).toBe(409);
   });
-  it("comprueba las cinco categorías y rechaza quitar la revisión obligatoria", async () => {
+  it("checks the five categories and rejects removing the mandatory review", async () => {
     for (const [kind, quorum] of [
       ["content", 10],
       ["mechanic", 20],
@@ -148,7 +148,7 @@ describe("Gobernanza con Steam", () => {
     );
     await expect(readRules("architecture", config)).rejects.toThrow();
   });
-  it("impide votar a un agente aun con cookie válida y lo impide por separado en PostgreSQL", async () => {
+  it("prevents an agent from voting even with a valid cookie, and separately in PostgreSQL", async () => {
     const p = await open();
     const { token } = (await post("tokens", a, { name: "Robot", scopes: ["proposals:create"] })).json();
     expect((await post("proposals", a, draft, token)).json()).toMatchObject({
@@ -182,7 +182,7 @@ describe("Gobernanza con Steam", () => {
     });
     expect((await post("proposals", a, draft, token)).statusCode).toBe(401);
   });
-  it("rechaza anónimos, orígenes ajenos y datos ajenos al esquema", async () => {
+  it("rejects anonymous users, foreign origins and data outside the schema", async () => {
     expect((await post("proposals", "", draft)).statusCode).toBe(401);
     expect((await post("proposals", a, { ...draft, status: "approved" })).statusCode).toBe(400);
     expect(
@@ -196,15 +196,15 @@ describe("Gobernanza con Steam", () => {
       ).statusCode,
     ).toBe(403);
   });
-  it("el operador puede revocar su anuncio y el directorio elimina latidos caducados", async () => {
+  it("the operator can revoke their listing and the directory drops expired heartbeats", async () => {
     const { token, id } = (await post("servers/keys", a)).json();
     expect(token).toMatch(/^us_/);
     const info = {
-      name: "Carrera",
+      name: "Race",
       visibility: "public",
       passwordProtected: false,
       players: { online: 2, max: 4 },
-      world: "circuito",
+      world: "circuit",
       gameMode: "free",
       universeVersion: "0.1.0",
       protocolVersion: "0.1.0",
@@ -234,7 +234,7 @@ describe("Gobernanza con Steam", () => {
     await remove(a);
     expect((await post("servers/heartbeat", a, { active: false, address }, token)).statusCode).toBe(403);
   });
-  it("rechaza la publicación anónima y destinos internos", async () => {
+  it("rejects anonymous publishing and internal destinations", async () => {
     expect((await post("servers/keys", "")).statusCode).toBe(401);
     const { token } = (await post("servers/keys", b)).json();
     expect(
@@ -242,7 +242,7 @@ describe("Gobernanza con Steam", () => {
     ).toBe(422);
     expect((await app.inject("/api/servers")).json()).toEqual([]);
   });
-  it("firma una identidad Ed25519 de cinco minutos y revoca la sesión al salir", async () => {
+  it("signs a five-minute Ed25519 identity and revokes the session on sign-out", async () => {
     const session = await login(first);
     const { token } = (await post("identity", session)).json();
     const [header, data, sig] = token.split(".");
@@ -255,15 +255,15 @@ describe("Gobernanza con Steam", () => {
     expect((await post("logout", session)).statusCode).toBe(204);
     expect((await post("identity", session)).statusCode).toBe(401);
   });
-  it("prohíbe el simulador en producción", () => {
+  it("forbids the simulator in production", () => {
     vi.stubEnv("NODE_ENV", "production");
     try {
-      expect(() => new Steam(first)).toThrow(/producción/);
+      expect(() => new Steam(first)).toThrow(/production/);
     } finally {
       vi.unstubAllEnvs();
     }
   });
-  it("OpenID exige confirmación directa, campos firmados y retorno exacto", async () => {
+  it("OpenID requires direct confirmation, signed fields and an exact return URL", async () => {
     const steam = new Steam(undefined),
       callback = cfg.origin + "/api/steam/callback?state=test";
     const id = "https://steamcommunity.com/openid/id/" + first;

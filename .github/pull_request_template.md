@@ -1,20 +1,21 @@
 <!--
-El título y «En pocas palabras» son lo que se lee en el tablón del juego antes de votar.
-Título: di qué notará quien juegue, en una frase. Por ejemplo, «Lluvia suave que moja el suelo cada pocos minutos».
+The title and "In a few words" are what people read on the game's board before voting.
+Write everything in English.
+Title: say what players will notice, in one sentence. For example, "Gentle rain that wets the ground every few minutes".
 -->
 
-## En pocas palabras
+## In a few words
 
-<!-- Una o dos frases, entre 40 y 280 caracteres, sin términos técnicos. -->
+<!-- One or two sentences, between 40 and 280 characters, with no technical terms. -->
 
-## Qué cambia al jugar
+## What changes in the game
 
-<!-- Qué se ve, qué se puede hacer ahora y qué deja de ser como antes. Incluye los controles nuevos. -->
+<!-- What you see, what you can do now and what stops being the way it was. Include any new controls. -->
 
-## Cómo probarlo
+## How to try it
 
-<!-- Pasos para verlo en el juego. -->
+<!-- Steps to see it in the game. -->
 
-## Detalles técnicos
+## Technical details
 
-<!-- Archivos y decisiones importantes, dependencias nuevas, límites conocidos y pruebas añadidas. -->
+<!-- Important files and decisions, new dependencies, known limitations and tests added. -->

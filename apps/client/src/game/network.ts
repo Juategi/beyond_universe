@@ -37,7 +37,7 @@ export const stateSchema = z.object({
 export type Frame = z.infer<typeof stateSchema>;
 type Sample = { seq: number; input: PlayerInput; dt: number };
 
-/** Proyección horizontal limitada. La altura, colisiones y teletransportes los resuelve el servidor. */
+/** Limited horizontal projection. The server resolves height, collisions and teleports. */
 export function predict(base: Vec3, samples: Sample[], state: Pick<Frame, "ack" | "speeds">): Vec3 {
   const out: Vec3 = [...base];
   let budget = 0.15;

@@ -1,4 +1,4 @@
-// Registra en Babylon la intersección del rayo del puntero con las mallas.
+// Registers pointer ray–mesh intersection in Babylon.
 import "@babylonjs/core/Culling/ray.js";
 import type { Gizmo } from "@babylonjs/core/Gizmos/gizmo.js";
 import { GizmoManager } from "@babylonjs/core/Gizmos/gizmoManager.js";
@@ -35,18 +35,18 @@ export interface EditorState {
   gizmo: GizmoMode;
   canUndo: boolean;
   canRedo: boolean;
-  /** Hay cambios desde el último guardado. */
+  /** There are changes since the last save. */
   dirty: boolean;
-  /** Se incrementa con cada cambio de estado (útil para refrescar la UI). */
+  /** Incremented on every state change (useful for refreshing the UI). */
   version: number;
 }
 
 const LABELS: Record<PlaceableKind, string> = {
-  box: "Cubo",
-  sphere: "Esfera",
-  cylinder: "Cilindro",
-  capsule: "Cápsula",
-  spawn: "Punto de aparición",
+  box: "Cube",
+  sphere: "Sphere",
+  cylinder: "Cylinder",
+  capsule: "Capsule",
+  spawn: "Spawn point",
 };
 
 const SHAPES: Record<Exclude<PlaceableKind, "spawn">, Shape> = {
@@ -59,8 +59,8 @@ const SHAPES: Record<Exclude<PlaceableKind, "spawn">, Shape> = {
 const PHYSICS_SHAPE = { box: "box", sphere: "sphere", cylinder: "cylinder", capsule: "capsule" } as const;
 
 /**
- * Editor de mundos. Todas las modificaciones pasan por aquí para tener deshacer/rehacer
- * y para que el estado del ECS siga siendo la única fuente de verdad.
+ * World editor. All modifications go through here to get undo/redo
+ * and to keep the ECS state as the single source of truth.
  */
 export class Editor {
   readonly history = new EditHistory();
@@ -91,7 +91,7 @@ export class Editor {
     );
   }
 
-  // ---------- estado ----------
+  // ---------- state ----------
 
   get state(): EditorState {
     return {
@@ -109,24 +109,24 @@ export class Editor {
     return () => this.#listeners.delete(fn);
   }
 
-  /** Marca el estado actual como guardado. */
+  /** Marks the current state as saved. */
   markSaved(): void {
     this.#savedPosition = this.history.position;
     this.#emit();
   }
 
-  /** Marca el estado actual como no guardado (p. ej. tras cambiar los plugins del mundo). */
+  /** Marks the current state as unsaved (e.g. after changing the world's plugins). */
   markUnsaved(): void {
     this.#savedPosition = -1;
     this.#emit();
   }
 
-  /** Una entidad es editable si existe y no es transitoria (los personajes de los jugadores no lo son). */
+  /** An entity is editable if it exists and is not transient (player characters are not editable). */
   isEditable(entity: Entity): boolean {
     return this.runtime.world.exists(entity) && !this.runtime.world.isTransient(entity);
   }
 
-  // ---------- activación (solo afecta a la parte visual: gizmos, selección con ratón, ayudas) ----------
+  // ---------- activation (only affects the visual side: gizmos, mouse selection, helpers) ----------
 
   enable(): void {
     if (this.#enabled) return;
@@ -156,7 +156,7 @@ export class Editor {
     for (const e of [...this.#helpers.keys()]) this.#removeHelper(e);
   }
 
-  // ---------- selección ----------
+  // ---------- selection ----------
 
   select(entity: Entity | null): void {
     if (entity !== null && !this.isEditable(entity)) entity = null;
@@ -180,9 +180,9 @@ export class Editor {
     if (t) this.runtime.camera.focus(new Vector3(...t.position));
   }
 
-  // ---------- operaciones ----------
+  // ---------- operations ----------
 
-  /** Coloca una primitiva (o un punto de aparición) donde mira la cámara. */
+  /** Places a primitive (or a spawn point) where the camera is looking. */
   place(kind: PlaceableKind, at?: Vec3): Entity {
     const w = this.runtime.world;
     const target = this.runtime.camera.camera.target;
@@ -205,14 +205,14 @@ export class Editor {
   }
 
   /**
-   * Coloca un prefab: un conjunto de componentes por nombre (p. ej. los que declara un plugin).
-   * Todos se validan; si alguno no es válido no se crea nada. La posición se toma de la cámara.
+   * Places a prefab: a set of components by name (e.g. those declared by a plugin).
+   * All of them are validated; if any is invalid, nothing is created. The position is taken from the camera.
    */
   placePrefab(prefab: { label: string; components: Record<string, unknown> }, at?: Vec3): Entity {
     const w = this.runtime.world;
     const resolved = Object.entries(prefab.components).map(([name, data]) => {
       const type = w.registry.get(name);
-      if (!type) throw new Error(`El prefab usa un componente desconocido: ${name}`);
+      if (!type) throw new Error(`The prefab uses an unknown component: ${name}`);
       return { type, data: structuredClone(data) as Record<string, unknown> };
     });
     const target = this.runtime.camera.camera.target;
@@ -258,7 +258,7 @@ export class Editor {
         (clone as ComponentData<typeof Transform>).position = [p[0] + 1.5, p[1], p[2]];
       }
       if (type === Name)
-        (clone as ComponentData<typeof Name>).value = `${(data as { value: string }).value} (copia)`.slice(
+        (clone as ComponentData<typeof Name>).value = `${(data as { value: string }).value} (copy)`.slice(
           0,
           64,
         );
@@ -269,7 +269,7 @@ export class Editor {
     return copy;
   }
 
-  /** Reemplaza un componente de una entidad (validado), con deshacer. */
+  /** Replaces a component of an entity (validated), with undo. */
   update<C extends ComponentType>(entity: Entity, type: C, data: ComponentInput<C>): void {
     if (!this.isEditable(entity)) return;
     const w = this.runtime.world;
@@ -279,7 +279,7 @@ export class Editor {
     if (entity === this.#selected) this.#refreshAttachment();
   }
 
-  /** Quita un componente de una entidad, con deshacer. */
+  /** Removes a component from an entity, with undo. */
   removeComponent(entity: Entity, type: ComponentType): void {
     if (!this.isEditable(entity) || !this.runtime.world.has(entity, type)) return;
     const w = this.runtime.world;
@@ -306,7 +306,7 @@ export class Editor {
     this.#listeners.clear();
   }
 
-  // ---------- internos ----------
+  // ---------- internals ----------
 
   #commit(changes: EntityChange[]): void {
     this.history.push(changes);
@@ -379,7 +379,7 @@ export class Editor {
     if (!node || !current) return;
     const next = structuredClone(current);
     readTransform(node, next);
-    // Las ayudas (punto de aparición) no rotan ni escalan la entidad.
+    // Helpers (spawn point) do not rotate or scale the entity.
     if (!this.runtime.bridge.getNode(drag.entity)) {
       next.rotation = current.rotation;
       next.scale = current.scale;

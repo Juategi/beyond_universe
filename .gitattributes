@@ -1,2 +1,2 @@
-# Finales de línea LF en todas las plataformas (Prettier los exige; en Windows Git convertiría a CRLF).
+# LF line endings on every platform (Prettier requires them; on Windows, Git would convert to CRLF).
 * text=auto eol=lf

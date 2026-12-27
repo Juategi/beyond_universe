@@ -21,7 +21,7 @@ async function open() {
   Menu.setApplicationMenu(null);
   const community = session.fromPartition("persist:community");
   for (const s of [community, session.defaultSession]) {
-    // El juego solo puede copiar texto al portapapeles, para el prompt del agente.
+    // The game can only copy text to the clipboard, for the agent prompt.
     const allowed = (permission: string) =>
       s === session.defaultSession && permission === "clipboard-sanitized-write";
     s.setPermissionRequestHandler((_contents, permission, answer) => answer(allowed(permission)));

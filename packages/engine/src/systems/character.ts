@@ -12,30 +12,30 @@ import { emptyInput, PlayerInputs } from "../input/actions.js";
 import type { PhysicsPort } from "../physics/port.js";
 import type { WorldSettings } from "../world-format/document.js";
 
-/** Cuaternión de una rotación alrededor de Y. */
+/** Quaternion for a rotation around Y. */
 export function yawToQuat(yaw: number): [number, number, number, number] {
   return [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)];
 }
 
-/** Dirección en el plano XZ para una entrada de movimiento y una orientación de vista. */
+/** Direction in the XZ plane for a movement input and a view orientation. */
 export function moveDirection(move: { x: number; y: number }, yaw: number): [number, number] {
   const fx = Math.sin(yaw);
   const fz = Math.cos(yaw);
-  // Babylon es levógiro con Y arriba: mirando a +Z, la derecha es +X.
+  // Babylon is left-handed with Y up: facing +Z, right is +X.
   const rx = Math.cos(yaw);
   const rz = -Math.sin(yaw);
   return [fx * move.y + rx * move.x, fz * move.y + rz * move.x];
 }
 
-/** Mueve personajes a partir de la entrada de su jugador, con colisiones resueltas por la física. */
+/** Moves characters from their player's input, with collisions resolved by the physics. */
 export class CharacterSystem implements System {
   readonly name = "core:character";
   readonly phase = "fixed" as const;
   readonly order = SystemOrder.gameplay;
   readonly #unsubscribe: (() => void)[];
-  /** Cambios de velocidad externos (plataformas de salto, explosiones…) pendientes de aplicar. */
+  /** External velocity changes (jump pads, explosions…) waiting to be applied. */
   readonly #pending = new Map<Entity, Vec3>();
-  /** Personajes lanzados hacia arriba: siguen en el aire mientras suban, aunque el suelo aún esté cerca. */
+  /** Characters launched upward: they stay airborne while rising, even if the ground is still close. */
   readonly #launched = new Set<Entity>();
 
   constructor(
@@ -54,8 +54,8 @@ export class CharacterSystem implements System {
   }
 
   /**
-   * Suma un cambio de velocidad (m/s) a un personaje en el siguiente tick. Se aplica después de la
-   * entrada del jugador, así que un impulso hacia arriba despega al personaje aunque esté apoyado.
+   * Adds a velocity change (m/s) to a character on the next tick. It is applied after the
+   * player's input, so an upward impulse lifts the character off even if it is grounded.
    */
   addVelocity(world: World, entity: Entity, deltaV: Vec3): boolean {
     if (!world.has(entity, CharacterController)) return false;
@@ -87,7 +87,7 @@ export class CharacterSystem implements System {
       if (this.#launched.has(entity) && current[1] <= 0) this.#launched.delete(entity);
       let velocity: Vec3;
       if (support.supported && !this.#launched.has(entity)) {
-        // Havok puede seguir detectando apoyo durante los primeros centímetros del despegue.
+        // Havok may keep detecting support during the first few centimeters of takeoff.
         if (input.jump && cfg.jumpSpeed > 0) this.#launched.add(entity);
         velocity = [desired[0], input.jump ? cfg.jumpSpeed : 0, desired[2]];
       } else {
@@ -129,7 +129,7 @@ export class CharacterSystem implements System {
   }
 }
 
-/** Posición del primer punto de aparición con la etiqueta pedida (o el origen elevado si no hay). */
+/** Position of the first spawn point with the requested tag (or the raised origin if there is none). */
 export function findSpawn(world: World, tag = "default"): Vec3 {
   for (const e of world.query(SpawnPoint, Transform)) {
     if (world.require(e, SpawnPoint).tag === tag) return [...world.require(e, Transform).position];

@@ -5,15 +5,15 @@ import { WorldLibrary } from "../library/library";
 export interface LocalStore {
   store: LocalWorldStore;
   library: WorldLibrary;
-  /** false si IndexedDB no está disponible: lo guardado se pierde al cerrar. */
+  /** false if IndexedDB is unavailable: saved data is lost on close. */
   persistent: boolean;
 }
 
 let cached: LocalStore | null = null;
 
 /**
- * Almacén local de mundos del jugador (archivos en escritorio o IndexedDB en web). Usa la entrada ligera del motor,
- * así que el menú puede listar mundos sin descargar Babylon.
+ * The player's local world store (files on desktop or IndexedDB on the web). It uses the engine's light
+ * entry point, so the menu can list worlds without downloading Babylon.
  */
 export function getLocalStore(): LocalStore {
   if (cached) return cached;

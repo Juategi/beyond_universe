@@ -23,7 +23,7 @@ interface Props {
   host: PluginHost;
 }
 
-/** Propiedades de la entidad seleccionada. Cada cambio pasa por el editor (validado y con deshacer). */
+/** Properties of the selected entity. Every change goes through the editor (validated and undoable). */
 export function Inspector({ editor, world, entity, host }: Props) {
   const name = world.get(entity, Name);
   const t = world.get(entity, Transform);
@@ -35,7 +35,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
     try {
       fn();
     } catch (err) {
-      window.alert(`Valor no válido: ${(err as Error).message}`);
+      window.alert(`Invalid value: ${(err as Error).message}`);
     }
   };
   const setTransform = (patch: Partial<ComponentData<typeof Transform>>) =>
@@ -51,7 +51,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
       <div className="inspector-head">
         <span className="entity-id">#{entity}</span>
         <TextField
-          label="Nombre"
+          label="Name"
           value={name?.value ?? ""}
           onCommit={(v) => safe(() => editor.update(entity, Name, { value: v }))}
         />
@@ -59,22 +59,22 @@ export function Inspector({ editor, world, entity, host }: Props) {
 
       {t && (
         <section>
-          <h3>Transformación</h3>
+          <h3>Transform</h3>
           <Vec3Field
-            label="Posición"
+            label="Position"
             value={t.position}
             onCommit={(position) => setTransform({ position })}
           />
           {!spawn && (
             <>
               <Vec3Field
-                label="Rotación °"
+                label="Rotation °"
                 step={5}
                 value={quatToEulerDegrees(t.rotation)}
                 onCommit={(e) => setTransform({ rotation: eulerDegreesToQuat(e) })}
               />
               <Vec3Field
-                label="Escala"
+                label="Scale"
                 min={0.01}
                 value={t.scale}
                 onCommit={(scale) => setTransform({ scale })}
@@ -86,7 +86,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
 
       {r && (
         <section>
-          <h3>Forma</h3>
+          <h3>Shape</h3>
           <ShapeFields shape={r.shape} onChange={setShape} />
           <div className="row">
             <label className="field">
@@ -98,7 +98,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
               />
             </label>
             <label className="field">
-              <span>Estilo</span>
+              <span>Style</span>
               <select
                 value={r.material.style}
                 onChange={(e) =>
@@ -107,9 +107,9 @@ export function Inspector({ editor, world, entity, host }: Props) {
                   })
                 }
               >
-                <option value="standard">sólido</option>
-                <option value="grid">retícula</option>
-                <option value="wireframe">aristas</option>
+                <option value="standard">solid</option>
+                <option value="grid">grid</option>
+                <option value="wireframe">wireframe</option>
               </select>
             </label>
             <label className="field check">
@@ -126,12 +126,12 @@ export function Inspector({ editor, world, entity, host }: Props) {
 
       {r && r.shape.kind !== "model" && (
         <section>
-          <h3>Física</h3>
+          <h3>Physics</h3>
           {body ? (
             <>
               <div className="row">
                 <label className="field">
-                  <span>Movimiento</span>
+                  <span>Motion</span>
                   <select
                     value={body.motion}
                     onChange={(e) => {
@@ -139,14 +139,14 @@ export function Inspector({ editor, world, entity, host }: Props) {
                       setBody({ motion, mass: motion === "dynamic" ? Math.max(body.mass, 1) : 0 });
                     }}
                   >
-                    <option value="static">estático</option>
-                    <option value="dynamic">dinámico</option>
-                    <option value="animated">animado</option>
+                    <option value="static">static</option>
+                    <option value="dynamic">dynamic</option>
+                    <option value="animated">animated</option>
                   </select>
                 </label>
                 {body.motion === "dynamic" && (
                   <NumberField
-                    label="Masa"
+                    label="Mass"
                     min={0.01}
                     value={body.mass}
                     onCommit={(mass) => setBody({ mass })}
@@ -155,13 +155,13 @@ export function Inspector({ editor, world, entity, host }: Props) {
               </div>
               <div className="row">
                 <NumberField
-                  label="Fricción"
+                  label="Friction"
                   min={0}
                   value={body.friction}
                   onCommit={(friction) => setBody({ friction })}
                 />
                 <NumberField
-                  label="Rebote"
+                  label="Bounce"
                   min={0}
                   step={0.05}
                   value={body.restitution}
@@ -173,7 +173,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
                 className="link"
                 onClick={() => editor.removeComponent(entity, PhysicsBody)}
               >
-                Quitar física (sin colisión)
+                Remove physics (no collision)
               </button>
             </>
           ) : (
@@ -190,7 +190,7 @@ export function Inspector({ editor, world, entity, host }: Props) {
                 )
               }
             >
-              Añadir física (colisión)
+              Add physics (collision)
             </button>
           )}
         </section>
@@ -198,9 +198,9 @@ export function Inspector({ editor, world, entity, host }: Props) {
 
       {spawn && (
         <section>
-          <h3>Punto de aparición</h3>
+          <h3>Spawn point</h3>
           <TextField
-            label="Etiqueta"
+            label="Tag"
             value={spawn.tag}
             onCommit={(tag) => safe(() => editor.update(entity, SpawnPoint, { tag }))}
           />
@@ -211,13 +211,13 @@ export function Inspector({ editor, world, entity, host }: Props) {
 
       <div className="inspector-actions">
         <button type="button" onClick={() => editor.focusSelected()} title="F">
-          Centrar
+          Center
         </button>
         <button type="button" onClick={() => editor.duplicate(entity)} title="Ctrl+D">
-          Duplicar
+          Duplicate
         </button>
-        <button type="button" className="danger" onClick={() => editor.remove(entity)} title="Supr">
-          Borrar
+        <button type="button" className="danger" onClick={() => editor.remove(entity)} title="Del">
+          Delete
         </button>
       </div>
     </div>
@@ -229,7 +229,7 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
     case "box":
       return (
         <Vec3Field
-          label="Tamaño"
+          label="Size"
           min={0.01}
           value={shape.size}
           onCommit={(size) => onChange({ ...shape, size })}
@@ -238,7 +238,7 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
     case "sphere":
       return (
         <NumberField
-          label="Diámetro"
+          label="Diameter"
           min={0.01}
           value={shape.diameter}
           onCommit={(diameter) => onChange({ ...shape, diameter })}
@@ -248,13 +248,13 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
       return (
         <div className="row">
           <NumberField
-            label="Altura"
+            label="Height"
             min={0.01}
             value={shape.height}
             onCommit={(height) => onChange({ ...shape, height })}
           />
           <NumberField
-            label="Diámetro"
+            label="Diameter"
             min={0.01}
             value={shape.diameter}
             onCommit={(diameter) => onChange({ ...shape, diameter })}
@@ -265,13 +265,13 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
       return (
         <div className="row">
           <NumberField
-            label="Altura"
+            label="Height"
             min={0.01}
             value={shape.height}
             onCommit={(height) => onChange({ ...shape, height })}
           />
           <NumberField
-            label="Radio"
+            label="Radius"
             min={0.01}
             value={shape.radius}
             onCommit={(radius) => onChange({ ...shape, radius })}
@@ -282,13 +282,13 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
       return (
         <div className="row">
           <NumberField
-            label="Diámetro"
+            label="Diameter"
             min={0.01}
             value={shape.diameter}
             onCommit={(diameter) => onChange({ ...shape, diameter })}
           />
           <NumberField
-            label="Grosor"
+            label="Thickness"
             min={0.01}
             value={shape.thickness}
             onCommit={(thickness) => onChange({ ...shape, thickness })}
@@ -296,7 +296,7 @@ function ShapeFields({ shape, onChange }: { shape: Shape; onChange: (s: Shape) =
         </div>
       );
     case "model":
-      return <p className="muted">Modelo: {shape.asset.slice(0, 60)}</p>;
+      return <p className="muted">Model: {shape.asset.slice(0, 60)}</p>;
   }
 }
 

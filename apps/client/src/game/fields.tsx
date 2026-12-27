@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 
-/** Campo numérico que confirma el valor al salir del campo o pulsar Enter (una sola entrada de deshacer). */
+/** Number field that commits its value on blur or when pressing Enter (a single undo entry). */
 export function NumberField({
   label,
   value,
@@ -14,7 +14,7 @@ export function NumberField({
   step?: number;
   min?: number;
 }) {
-  // Mientras se escribe se muestra el borrador; si no, el valor real (sin copiar props a estado).
+  // While typing it shows the draft; otherwise, the real value (without copying props to state).
   const [draft, setDraft] = useState<string | null>(null);
   const text = draft ?? format(value);
 

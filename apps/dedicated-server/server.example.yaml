@@ -1,19 +1,19 @@
-# Ejemplo de configuración de un servidor autohosteado.
-name: "Mundo de prueba"
+# Example configuration for a self-hosted server.
+name: "Test world"
 port: 7777
 visibility: private # private | unlisted | public
-password: null # opcional: contraseña de acceso al servidor (no es una cuenta)
-maxPlayers: 16 # capacidad decidida por el operador
+password: null # optional: password to join the server (not an account)
+maxPlayers: 16 # capacity chosen by the operator
 tickRate: 30
 world: genesis
 gameMode: free
 universeVersion: "0.1.0"
 plugins: {}
 allowUnofficialPlugins: false
-auth: none # steam | none (sin identidad; solo servidores privados o no listados)
+auth: none # steam | none (no identity; private or unlisted servers only)
 bans: []
-admins: [] # SteamID64, p. ej. "76561198000000000"
-whitelist: [] # SteamID64; vacía = cualquiera
+admins: [] # SteamID64, e.g. "76561198000000000"
+whitelist: [] # SteamID64; empty = anyone
 backups:
   everyMinutes: 30
   keep: 20

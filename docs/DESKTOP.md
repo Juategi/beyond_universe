@@ -1,52 +1,52 @@
-# Universe en escritorio
+# Universe on desktop
 
-## Abrir el juego
+## Opening the game
 
-En Windows x64, abre `Universe.exe` y conserva junto a él el resto de la carpeta. Es una compilación local de prueba sin firma ni instalador. Incluye Electron y el juego. No hace falta servidor, conexión a Internet ni cuenta para jugar.
+On Windows x64, open `Universe.exe` and keep the rest of the folder next to it. It is a local test build with no signature or installer. It includes Electron and the game. You do not need a server, an Internet connection or an account to play.
 
-El juego abre directamente al personaje. Usa WASD o las flechas, mantén Mayús para correr y pulsa Espacio para saltar. Arrastra el ratón para girar la cámara y usa la rueda para acercarla. No hay menús, editor, objetos interactivos ni audio. La escena usa un perfil independiente en `%APPDATA%/Universe/movement` y no abre los mundos guardados.
+The game opens directly on the character. Use WASD or the arrows, hold Shift to run and press Space to jump. Drag the mouse to rotate the camera and use the wheel to zoom in. There are no menus, editor, interactive objects or audio. The scene uses a separate profile in `%APPDATA%/Universe/movement` and does not open saved worlds.
 
-La tecla P abre las propuestas. Se leen de GitHub y necesitan conexión. Para votar, define `UNIVERSE_PLATFORM` en el entorno con el origen del servidor de votos, por ejemplo `http://localhost:5170` en el despliegue local. Usa HTTPS excepto en localhost o 127.0.0.1. El acceso con Steam se abre en una ventana separada y los enlaces a GitHub, en el navegador del sistema. [ADR 0016](adr/0016-propuestas-por-pull-request.md).
+The P key opens the proposals. They are read from GitHub and need a connection. To vote, set `UNIVERSE_PLATFORM` in the environment to the origin of the votes server, for example `http://localhost:5170` in the local deployment. Use HTTPS except on localhost or 127.0.0.1. Steam sign-in opens in a separate window, and links to GitHub open in the system browser. [ADR 0016](adr/0016-proposals-by-pull-request.md).
 
-Desde el repositorio con Node 24 y pnpm 10 ejecuta `pnpm install` y después `pnpm desktop`. Para crear una carpeta nueva en `dist/Universe-win32-x64-*/`, usa `pnpm desktop:package` en Windows x64. Las carpetas anteriores se conservan.
+From the repository, with Node 24 and pnpm 10, run `pnpm install` and then `pnpm desktop`. To create a new folder in `dist/Universe-win32-x64-*/`, use `pnpm desktop:package` on Windows x64. Previous folders are kept.
 
-Para verificar la escena con renderizado gráfico, ejecuta `pnpm desktop:graphics`. Usa perfiles temporales en modo automático y WebGL2. Las capturas quedan en `apps/client/test-results/` hasta la siguiente prueba de Playwright. Puedes indicar un ejecutable empaquetado con `UNIVERSE_EXE`.
+To verify the scene with graphics rendering, run `pnpm desktop:graphics`. It uses temporary profiles in automatic mode and WebGL2. The screenshots stay in `apps/client/test-results/` until the next Playwright run. You can point to a packaged executable with `UNIVERSE_EXE`.
 
-Con Chromium instalado mediante `pnpm --filter @universe/client e2e:install`, `pnpm desktop:test` comprueba el arranque sin acceso a mundos y con el audio silenciado, y el tablón con el acceso de Steam, el voto y la copia del prompt. Por separado prueba la sala privada de fases anteriores. Usa perfiles temporales y comparte puertos con `pnpm e2e`, por lo que las suites se ejecutan por separado. [ADR 0015](adr/0015-personaje.md).
+With Chromium installed through `pnpm --filter @universe/client e2e:install`, `pnpm desktop:test` checks startup without access to worlds and with audio muted, and the board with Steam sign-in, voting and copying the prompt. Separately, it tests the private room from earlier phases. It uses temporary profiles and shares ports with `pnpm e2e`, so the suites are run separately. [ADR 0015](adr/0015-character.md).
 
-## Referencia histórica de las fases 10 y 11
+## Historical reference for phases 10 and 11
 
-Las secciones siguientes documentan la aplicación anterior. Estas opciones quedan fuera de la versión jugable de la fase 12.
+The following sections document the previous application. These options are left out of the playable version of phase 12.
 
-### Jugar con otra persona
+### Playing with someone else
 
-1. Abre **PLAY → HOSTEAR PARTIDA**. Elige un mundo de la biblioteca o una plantilla. Para llevar un mundo del navegador al escritorio, expórtalo como `.world` e impórtalo desde **MUNDOS LOCALES**.
-2. Deja **Solo este equipo** para probar con otro cliente en el mismo ordenador. Para jugar en la misma red, selecciona la IPv4 privada de tu adaptador de red. El puerto 0 elige un puerto libre. Ajusta el aforo y, si quieres, escribe una contraseña de acceso.
-3. Pulsa **Abrir sala**. Comparte la dirección o el código que aparece. El código solo contiene la dirección. Comunica la contraseña por separado. El anfitrión debe pulsar **Entrar en mi partida** para ocupar una plaza.
-4. En el segundo cliente abre **PLAY → CONECTAR A SERVIDOR**, pega el código, pulsa **Consultar servidor**, revisa los permisos y entra. Si usas un navegador, abre el cliente local de desarrollo con HTTP. Una página HTTPS puede bloquear una sala HTTP.
-5. **Desconectar** deja la sala disponible para el resto. **Cerrar sala** guarda la copia multijugador y desconecta a todos. Cerrar la ventana de Universe también detiene el servidor.
+1. Open **PLAY → HOST GAME**. Choose a world from the library or a template. To bring a world from the browser to the desktop, export it as `.world` and import it from **LOCAL WORLDS**.
+2. Leave **This computer only** to test with another client on the same computer. To play on the same network, select the private IPv4 of your network adapter. Port 0 picks a free port. Adjust the capacity and, if you want, enter an access password.
+3. Press **Open room**. Share the address or code that appears. The code only contains the address. Share the password separately. The host must press **Join my game** to take a seat.
+4. In the second client, open **PLAY → CONNECT TO SERVER**, paste the code, press **Check server**, review the permissions and join. If you use a browser, open the local development client over HTTP. An HTTPS page can block an HTTP room.
+5. **Disconnect** leaves the room available for everyone else. **Close room** saves the multiplayer copy and disconnects everyone. Closing the Universe window also stops the server.
 
-La sala es privada, admite invitados y queda fuera del directorio. La contraseña solo controla la entrada. El transporte HTTP/WebSocket va sin cifrar, así que usa una red de confianza. Si la partida no aparece, comprueba la dirección, la red de ambos equipos y los permisos del cortafuegos para el puerto elegido. Para servidores públicos consulta la [guía del operador](SELF_HOSTING.md).
+The room is private, admits guests and is left out of the directory. The password only controls entry. The HTTP/WebSocket transport is unencrypted, so use a trusted network. If the game does not appear, check the address, the network of both computers and the firewall permissions for the chosen port. For public servers, see the [operator's guide](SELF_HOSTING.md).
 
-### Datos y copias
+### Data and backups
 
-En Windows, los datos están en `%APPDATA%/Universe`. Haz una copia de la carpeta con la aplicación cerrada antes de cambiar de equipo.
+On Windows, the data is in `%APPDATA%/Universe`. Make a copy of the folder with the application closed before switching computers.
 
-- `library/worlds/<id>/` contiene el índice y hasta 20 revisiones de cada mundo individual. `library/library/meta.json` guarda la plantilla y la papelera. El navegador mantiene su propia biblioteca en IndexedDB.
-- `hosted/<huella>/<id>/world.sqlite` y los archivos `backup-*.sqlite` corresponden al servidor. Volver a alojar un documento idéntico recupera su copia. Editar el original y guardarlo con contenido distinto genera otra huella. Las copias anteriores se conservan y no se mezclan con el historial individual. Eliminar un mundo de la papelera deja sus copias multijugador en disco.
-- Se guarda el mundo persistente. Los jugadores, las entidades transitorias y la cuenta atrás de la carrera se recrean al iniciar una sala.
+- `library/worlds/<id>/` contains the index and up to 20 revisions of each single-player world. `library/library/meta.json` stores the template and the trash. The browser keeps its own library in IndexedDB.
+- `hosted/<hash>/<id>/world.sqlite` and the `backup-*.sqlite` files belong to the server. Hosting an identical document again recovers its copy. Editing the original and saving it with different content produces another hash. Previous copies are kept and are not mixed with the single-player history. Deleting a world from the trash leaves its multiplayer copies on disk.
+- The persistent world is saved. Players, transient entities and the race countdown are recreated when a room starts.
 
-### Comunidad y Steam OpenID
+### Community and Steam OpenID
 
-El juego individual y las salas privadas funcionan sin plataforma. Para COMMUNITY, CONTRIBUTE, el directorio y los servidores con Steam, define `UNIVERSE_PLATFORM` en el entorno de la aplicación con el mismo origen que `CLIENT_ORIGIN` de la plataforma, sin ruta ni barra final. Usa HTTPS excepto en localhost o 127.0.0.1. El origen debe servir las rutas `/api`. El acceso Steam se abre en una ventana separada.
+The single-player game and private rooms work without a platform. For COMMUNITY, CONTRIBUTE, the directory and servers with Steam, set `UNIVERSE_PLATFORM` in the application's environment to the same origin as the platform's `CLIENT_ORIGIN`, with no path or trailing slash. Use HTTPS except on localhost or 127.0.0.1. The origin must serve the `/api` routes. Steam sign-in opens in a separate window.
 
-### Steamworks pendiente
+### Steamworks pending
 
-La cuenta sigue identificada por el SteamID64. La integración nativa requiere una decisión del responsable del proyecto y pruebas con Steam real.
+The account is still identified by the SteamID64. Native integration requires a decision from the project owner and tests with real Steam.
 
-1. Tramitar [Steam Direct y el App ID](https://partner.steamgames.com/doc/gettingstarted/appfee). Configurar la aplicación y un depósito de pruebas para Windows, incluir toda la distribución y definir el ejecutable de arranque. Verificar los enlaces nativos del SDK con la versión de Electron antes de incorporarlos.
-2. Para la [autenticación de Steamworks](https://partner.steamgames.com/doc/features/auth), solicitar un ticket con `ISteamUser::GetAuthTicketForWebApi` desde el proceso de confianza. Esperar la respuesta y enviar el ticket hexadecimal por HTTPS a la plataforma. Validarlo allí con `ISteamUserAuth/AuthenticateUserTicket`, el App ID y la misma identidad de servicio. Mantener la clave del editor en el servidor. Usar solo el SteamID64 verificado, comprobar la propiedad cuando corresponda y emitir la sesión habitual. Cancelar los tickets que ya no se usen y probar rechazos y caducidad.
-3. Para el [navegador de servidores de Steam](https://partner.steamgames.com/doc/api/ISteamMatchmakingServers), registrar y anunciar servidores compatibles mediante el SDK de servidor. Consultar `RequestInternetServerList` con el App ID, cancelar consultas al salir y validar versión, huellas y permisos antes de entrar.
-4. Para [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay), implementar un transporte compatible con Steam Networking y probar el establecimiento de conexiones, la identidad y el tráfico entre redes diferentes. El transporte actual de Colyseus usa WebSocket. Activar el App ID por sí solo no lo convierte en tráfico SDR.
+1. Complete [Steam Direct and the App ID](https://partner.steamgames.com/doc/gettingstarted/appfee). Configure the application and a test depot for Windows, include the whole distribution and define the launch executable. Verify the SDK's native bindings with the Electron version before adding them.
+2. For [Steamworks authentication](https://partner.steamgames.com/doc/features/auth), request a ticket with `ISteamUser::GetAuthTicketForWebApi` from the trusted process. Wait for the response and send the hexadecimal ticket to the platform over HTTPS. Validate it there with `ISteamUserAuth/AuthenticateUserTicket`, the App ID and the same service identity. Keep the publisher key on the server. Use only the verified SteamID64, check ownership where appropriate and issue the usual session. Cancel tickets that are no longer used and test rejections and expiry.
+3. For the [Steam server browser](https://partner.steamgames.com/doc/api/ISteamMatchmakingServers), register and announce compatible servers through the server SDK. Query `RequestInternetServerList` with the App ID, cancel queries on exit and validate version, integrity hashes and permissions before joining.
+4. For [Steam Datagram Relay](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay), implement a transport compatible with Steam Networking and test connection setup, identity and traffic between different networks. The current Colyseus transport uses WebSocket. Enabling the App ID does not by itself turn it into SDR traffic.
 
-Consulta también [ADR 0013](adr/0013-escritorio.md).
+See also [ADR 0013](adr/0013-desktop.md).

@@ -13,7 +13,7 @@ export type ShadowQuality = "off" | "medium" | "high";
 
 const span = 48;
 
-/** Ajusta el centro del mapa a su rejilla en el plano de la luz para evitar vibración al caminar. */
+/** Snaps the map center to its grid in the light plane to avoid shimmering while walking. */
 function followCamera(scene: Scene, sun: DirectionalLight, resolution: number) {
   const forward = sun.direction;
   const right = Vector3.Cross(Vector3.Up(), forward).normalize();

@@ -12,15 +12,15 @@ type Form =
   | { kind: "new"; name: string; template: string }
   | { kind: "rename" | "duplicate"; id: string; name: string };
 
-const modeLabel = (gameMode: string) => (gameMode === "free" ? "modo libre" : gameMode);
+const modeLabel = (gameMode: string) => (gameMode === "free" ? "free mode" : gameMode);
 
-/** Selector de mundos locales: los mundos guardados en este navegador y los mundos semilla. */
+/** Local world selector: the worlds saved in this browser and the seed worlds. */
 export function WorldsScreen({ onPlay, onBack }: Props) {
   const { library, persistent } = useMemo(() => getLocalStore(), []);
   const [listing, setListing] = useState<LibraryListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(
-    persistent ? null : "Sin IndexedDB: los mundos que guardes se perderán al cerrar.",
+    persistent ? null : "No IndexedDB: the worlds you save will be lost when you close.",
   );
   const [form, setForm] = useState<Form | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
           setListing(l);
           setError(null);
         },
-        (err: unknown) => setError(`No se pudieron leer los mundos guardados: ${(err as Error).message}`),
+        (err: unknown) => setError(`Could not read the saved worlds: ${(err as Error).message}`),
       ),
     [library],
   );
@@ -41,7 +41,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
     void refresh();
   }, [refresh]);
 
-  /** Ejecuta una acción sobre la biblioteca, muestra el resultado y vuelve a leer la lista. */
+  /** Runs an action on the library, shows the result and reads the list again. */
   const run = useCallback(
     async (action: () => Promise<string | void>) => {
       setBusy(true);
@@ -65,17 +65,17 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
     if (form.kind === "new")
       void run(async () => {
         const id = await library.create(form.template, form.name);
-        return `Mundo creado: «${form.name.trim()}» (${id}).`;
+        return `World created: “${form.name.trim()}” (${id}).`;
       });
     else if (form.kind === "rename")
       void run(async () => {
         await library.rename(form.id, form.name);
-        return "Nombre cambiado. La revisión anterior sigue en el historial.";
+        return "Name changed. The previous revision is still in the history.";
       });
     else
       void run(async () => {
         await library.duplicate(form.id, form.name);
-        return `Copia creada: «${form.name.trim()}».`;
+        return `Copy created: “${form.name.trim()}”.`;
       });
   };
 
@@ -88,7 +88,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
       a.download = `${doc.id}.world`;
       a.click();
       URL.revokeObjectURL(url);
-      return `Exportado ${doc.id}.world.`;
+      return `Exported ${doc.id}.world.`;
     });
 
   const importFile = (file: File) =>
@@ -97,44 +97,44 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
       try {
         raw = JSON.parse(await file.text());
       } catch {
-        throw new Error(`«${file.name}» no es un archivo .world válido (no es JSON).`);
+        throw new Error(`“${file.name}” is not a valid .world file (it is not JSON).`);
       }
       const id = await library.importWorld(raw, file.name);
       const doc = await library.document(id);
-      return `Importado «${doc.name}» como mundo nuevo.`;
+      return `Imported “${doc.name}” as a new world.`;
     });
 
   const purge = (entry: LibraryEntry) => {
     const ok = window.confirm(
-      `¿Eliminar «${entry.name}» para siempre? Se borrarán sus ${entry.revisions} revisiones y no se puede deshacer. ` +
-        "Si quieres conservar una copia, expórtalo antes.",
+      `Delete “${entry.name}” forever? This deletes all its revisions (${entry.revisions}) and cannot be undone. ` +
+        "To keep a copy, export it first.",
     );
     if (ok)
       void run(async () => {
         await library.purge(entry.id);
-        return `«${entry.name}» eliminado definitivamente.`;
+        return `“${entry.name}” permanently deleted.`;
       });
   };
 
   const formFor = (id: string) => (form && form.kind !== "new" && form.id === id ? form : null);
 
   return (
-    <section className="worlds" aria-label="Mundos locales">
+    <section className="worlds" aria-label="Local worlds">
       <div className="worlds-head">
-        <h2>MUNDOS LOCALES</h2>
+        <h2>LOCAL WORLDS</h2>
         <div className="group">
           <button
             type="button"
             disabled={busy}
             onClick={() => setForm({ kind: "new", name: "", template: TEMPLATES[0]!.id })}
           >
-            Nuevo mundo
+            New world
           </button>
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>
-            Importar .world
+            Import .world
           </button>
           <button type="button" className="back" onClick={onBack}>
-            Volver · Esc
+            Back · Esc
           </button>
         </div>
         <input
@@ -142,7 +142,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
           type="file"
           accept=".world,.json,application/json"
           hidden
-          aria-label="Archivo .world para importar"
+          aria-label=".world file to import"
           onChange={(e) => {
             const file = e.target.files?.[0];
             e.target.value = "";
@@ -163,9 +163,9 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
       )}
 
       {form?.kind === "new" && (
-        <form className="world-form" onSubmit={submit} aria-label="Nuevo mundo">
+        <form className="world-form" onSubmit={submit} aria-label="New world">
           <label className="setting">
-            <span>Nombre</span>
+            <span>Name</span>
             <input
               autoFocus
               maxLength={64}
@@ -174,7 +174,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
             />
           </label>
           <label className="setting">
-            <span>Plantilla</span>
+            <span>Template</span>
             <select value={form.template} onChange={(e) => setForm({ ...form, template: e.target.value })}>
               {TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -185,16 +185,16 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
           </label>
           <div className="group">
             <button type="submit" disabled={busy}>
-              Crear
+              Create
             </button>
             <button type="button" onClick={() => setForm(null)}>
-              Cancelar
+              Cancel
             </button>
           </div>
         </form>
       )}
 
-      {listing === null && !error && <p className="muted">Cargando mundos…</p>}
+      {listing === null && !error && <p className="muted">Loading worlds…</p>}
       <ul className="world-list">
         {listing?.worlds.map((w) => {
           const edit = formFor(w.id);
@@ -204,20 +204,20 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
                 <strong>{w.name}</strong> <span className="badge">{modeLabel(w.gameMode)}</span>
                 <p className="muted">
                   {w.saved
-                    ? `${w.revisions} ${w.revisions === 1 ? "revisión" : "revisiones"} · guardado ${new Date(w.savedAt!).toLocaleString()}`
-                    : "original · sin guardar"}
+                    ? `${w.revisions} ${w.revisions === 1 ? "revision" : "revisions"} · saved ${new Date(w.savedAt!).toLocaleString()}`
+                    : "original · not saved"}
                   {w.description ? ` · ${w.description}` : ""}
                 </p>
-                {w.error && <p className="error">No se pudo leer la última revisión: {w.error}</p>}
+                {w.error && <p className="error">Could not read the latest revision: {w.error}</p>}
               </div>
               {edit ? (
                 <form
                   className="world-form inline"
                   onSubmit={submit}
-                  aria-label={edit.kind === "rename" ? "Renombrar" : "Duplicar"}
+                  aria-label={edit.kind === "rename" ? "Rename" : "Duplicate"}
                 >
                   <label className="setting">
-                    <span>{edit.kind === "rename" ? "Nuevo nombre" : "Nombre de la copia"}</span>
+                    <span>{edit.kind === "rename" ? "New name" : "Name of the copy"}</span>
                     <input
                       autoFocus
                       maxLength={64}
@@ -227,34 +227,34 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
                   </label>
                   <div className="group">
                     <button type="submit" disabled={busy}>
-                      {edit.kind === "rename" ? "Renombrar" : "Duplicar"}
+                      {edit.kind === "rename" ? "Rename" : "Duplicate"}
                     </button>
                     <button type="button" onClick={() => setForm(null)}>
-                      Cancelar
+                      Cancel
                     </button>
                   </div>
                 </form>
               ) : (
                 <div className="group world-actions">
                   <button type="button" className="primary" disabled={busy} onClick={() => onPlay(w.id)}>
-                    JUGAR
+                    PLAY
                   </button>
                   <button
                     type="button"
                     disabled={busy}
                     onClick={() => setForm({ kind: "rename", id: w.id, name: w.name })}
                   >
-                    Renombrar
+                    Rename
                   </button>
                   <button
                     type="button"
                     disabled={busy}
-                    onClick={() => setForm({ kind: "duplicate", id: w.id, name: `${w.name} (copia)` })}
+                    onClick={() => setForm({ kind: "duplicate", id: w.id, name: `${w.name} (copy)` })}
                   >
-                    Duplicar
+                    Duplicate
                   </button>
                   <button type="button" disabled={busy} onClick={() => exportWorld(w)}>
-                    Exportar
+                    Export
                   </button>
                   {w.saved && (
                     <button
@@ -263,11 +263,11 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
                       onClick={() =>
                         void run(async () => {
                           await library.trash(w.id);
-                          return `«${w.name}» está en la papelera. Puedes restaurarlo desde allí.`;
+                          return `“${w.name}” is in the trash. You can restore it from there.`;
                         })
                       }
                     >
-                      Papelera
+                      Trash
                     </button>
                   )}
                 </div>
@@ -279,9 +279,9 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
 
       {listing && listing.trash.length > 0 && (
         <details className="trash">
-          <summary>Papelera ({listing.trash.length})</summary>
+          <summary>Trash ({listing.trash.length})</summary>
           <p className="muted">
-            Los mundos de la papelera siguen guardados con todas sus revisiones hasta que los elimines.
+            Worlds in the trash stay saved with all their revisions until you delete them.
           </p>
           <ul className="world-list">
             {listing.trash.map((w) => (
@@ -289,7 +289,7 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
                 <div className="world-info">
                   <strong>{w.name}</strong> <span className="badge">{modeLabel(w.gameMode)}</span>
                   <p className="muted">
-                    {w.revisions} {w.revisions === 1 ? "revisión" : "revisiones"} · en la papelera desde{" "}
+                    {w.revisions} {w.revisions === 1 ? "revision" : "revisions"} · in the trash since{" "}
                     {new Date(w.trashedAt!).toLocaleString()}
                   </p>
                 </div>
@@ -300,17 +300,17 @@ export function WorldsScreen({ onPlay, onBack }: Props) {
                     onClick={() =>
                       void run(async () => {
                         await library.restore(w.id);
-                        return `«${w.name}» restaurado.`;
+                        return `“${w.name}” restored.`;
                       })
                     }
                   >
-                    Restaurar
+                    Restore
                   </button>
                   <button type="button" disabled={busy} onClick={() => exportWorld(w)}>
-                    Exportar
+                    Export
                   </button>
                   <button type="button" className="danger" disabled={busy} onClick={() => purge(w)}>
-                    Eliminar para siempre
+                    Delete forever
                   </button>
                 </div>
               </li>

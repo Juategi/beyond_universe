@@ -11,8 +11,8 @@ function memoryStorage(initial: Record<string, string> = {}) {
   };
 }
 
-describe("ajustes", () => {
-  it("sin nada guardado devuelve los valores de serie", () => {
+describe("settings", () => {
+  it("with nothing saved, returns the defaults", () => {
     expect(loadSettings(memoryStorage())).toEqual(DEFAULT_SETTINGS);
     expect(DEFAULT_SETTINGS).toEqual({
       renderer: "auto",
@@ -26,7 +26,7 @@ describe("ajustes", () => {
     expect(loadSettings(null)).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("guarda y vuelve a leer", () => {
+  it("saves and reads back", () => {
     const storage = memoryStorage();
     const changed = {
       ...DEFAULT_SETTINGS,
@@ -40,7 +40,7 @@ describe("ajustes", () => {
     expect(loadSettings(storage)).toEqual(changed);
   });
 
-  it("cambia solo los valores no válidos por los de serie", () => {
+  it("replaces only the invalid values with the defaults", () => {
     const storage = memoryStorage({
       "universe.settings": JSON.stringify({
         renderer: "vulkan",
@@ -53,16 +53,16 @@ describe("ajustes", () => {
     expect(loadSettings(storage)).toEqual({ ...DEFAULT_SETTINGS, resolution: 0.5 });
   });
 
-  it("aguanta datos dañados", () => {
-    expect(loadSettings(memoryStorage({ "universe.settings": "{roto" }))).toEqual(DEFAULT_SETTINGS);
+  it("survives damaged data", () => {
+    expect(loadSettings(memoryStorage({ "universe.settings": "{broken" }))).toEqual(DEFAULT_SETTINGS);
     expect(loadSettings(memoryStorage({ "universe.settings": "42" }))).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("no guarda valores fuera de rango", () => {
+  it("does not save out-of-range values", () => {
     expect(() => saveSettings({ ...DEFAULT_SETTINGS, cameraSensitivity: 10 }, memoryStorage())).toThrow();
   });
 
-  it("restablecer borra lo guardado", () => {
+  it("reset deletes what was saved", () => {
     const storage = memoryStorage();
     saveSettings({ ...DEFAULT_SETTINGS, showStats: false }, storage);
     expect(resetSettings(storage)).toEqual(DEFAULT_SETTINGS);

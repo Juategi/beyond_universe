@@ -5,8 +5,8 @@ import type { Scene } from "@babylonjs/core/scene.js";
 import "@babylonjs/loaders/glTF/2.0/index.js";
 
 /**
- * Política de URLs de assets: solo rutas relativas a la carpeta de assets del juego o URIs `data:`.
- * Así un mundo o plugin no puede hacer peticiones a servidores arbitrarios (rastreo, exfiltración).
+ * Asset URL policy: only paths relative to the game's assets folder or `data:` URIs.
+ * This way a world or plugin cannot make requests to arbitrary servers (tracking, exfiltration).
  */
 export function isAllowedAssetUrl(url: string): boolean {
   if (url.startsWith("data:")) return true;
@@ -15,22 +15,22 @@ export function isAllowedAssetUrl(url: string): boolean {
   return !url.split("/").some((segment) => segment === "..");
 }
 
-/** Las URIs `data:` no tienen extensión: se indica el formato a partir del tipo MIME. */
+/** `data:` URIs have no extension: the format is derived from the MIME type. */
 function dataUriOptions(url: string): { pluginExtension?: string } {
   if (!url.startsWith("data:")) return {};
   return { pluginExtension: url.startsWith("data:model/gltf+json") ? ".gltf" : ".glb" };
 }
 
 export interface AssetLoaderOptions {
-  /** Prefijo para rutas relativas, p. ej. "/assets/". */
+  /** Prefix for relative paths, e.g. "/assets/". */
   baseUrl?: string;
-  /** En red no se cargan modelos de terceros. */
+  /** Third-party models are not loaded in networked play. */
   allowModels?: boolean;
-  /** Modelos empaquetados por el cliente. El mundo solo guarda su nombre lógico. */
+  /** Models bundled by the client. The world only stores their logical name. */
   embedded?: ReadonlyMap<string, string>;
 }
 
-/** Carga glTF/GLB una vez por URL y crea instancias independientes para cada entidad. */
+/** Loads glTF/GLB once per URL and creates independent instances for each entity. */
 export class AssetLoader {
   readonly #containers = new Map<string, Promise<AssetContainer>>();
   readonly #baseUrl: string;
@@ -43,8 +43,8 @@ export class AssetLoader {
   }
 
   resolve(url: string): string {
-    if (this.options.allowModels === false) throw new Error("Modelos desactivados en esta sesión");
-    if (!isAllowedAssetUrl(url)) throw new Error(`URL de asset no permitida: ${url.slice(0, 80)}`);
+    if (this.options.allowModels === false) throw new Error("Models are disabled in this session");
+    if (!isAllowedAssetUrl(url)) throw new Error(`Asset URL not allowed: ${url.slice(0, 80)}`);
     const embedded = this.options.embedded?.get(url);
     if (embedded?.startsWith("data:model/gltf-binary;base64,")) return embedded;
     return url.startsWith("data:") ? url : this.#baseUrl + url;

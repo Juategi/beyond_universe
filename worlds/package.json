@@ -2,7 +2,7 @@
   "name": "@universe/worlds",
   "version": "0.1.0",
   "private": true,
-  "description": "Mundos semilla versionados con el universo.",
+  "description": "Seed worlds versioned with the universe.",
   "exports": {
     "./*.world.json": "./*.world.json"
   }

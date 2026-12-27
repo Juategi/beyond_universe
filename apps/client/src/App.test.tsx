@@ -7,24 +7,24 @@ import { DEFAULT_SETTINGS } from "./settings";
 const noop = () => {};
 
 describe("App", () => {
-  it("muestra las cuatro secciones activas", () => {
+  it("shows the four active sections", () => {
     const html = renderToString(<App />);
     for (const label of ["PLAY", "COMMUNITY", "CONTRIBUTE", "SETTINGS"]) expect(html).toContain(label);
     expect(html).not.toContain('disabled=""');
-    expect(html).toContain("propuestas y votaciones");
+    expect(html).toContain("proposals and votes");
   });
 
-  it("PLAY ofrece mundos locales; conectar y explorar servidores están activos", () => {
+  it("PLAY offers local worlds; connecting to and browsing servers are active", () => {
     const html = renderToString(<PlayMenu onServers={noop} onLocal={noop} onBack={noop} />);
-    expect(html).toContain("MUNDOS LOCALES");
-    expect(html).toContain("CONECTAR A SERVIDOR");
-    expect(html).toContain("EXPLORAR SERVIDORES");
+    expect(html).toContain("LOCAL WORLDS");
+    expect(html).toContain("CONNECT TO SERVER");
+    expect(html).toContain("BROWSE SERVERS");
     expect(html).not.toContain('disabled=""');
   });
 
-  it("SETTINGS muestra los ajustes y marca como pendiente lo que no existe", () => {
+  it("SETTINGS shows the settings and marks what does not exist as pending", () => {
     const html = renderToString(<SettingsScreen settings={DEFAULT_SETTINGS} onChange={noop} onBack={noop} />);
-    for (const label of ["Renderizado", "Resolución", "Sensibilidad", "Invertir el eje vertical", "AUDIO"])
+    for (const label of ["Rendering", "Resolution", "Sensitivity", "Invert vertical axis", "AUDIO"])
       expect(html).toContain(label);
     expect(html.match(/class="pending"/g)).toHaveLength(2);
   });

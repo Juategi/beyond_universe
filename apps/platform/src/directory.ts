@@ -11,7 +11,7 @@ import { rows, type Database } from "./database.js";
 import { Problem } from "./governance.js";
 import { hash, secret } from "./steam.js";
 
-// Una sola resolución. Se fija la IP pública en el socket y se conserva el nombre para TLS.
+// A single resolution. The public IP is pinned on the socket and the name is kept for TLS.
 async function probe(url: URL, local: boolean): Promise<unknown> {
   const signal = AbortSignal.timeout(3500);
   if (
@@ -74,7 +74,7 @@ export function directoryRoutes(app: FastifyInstance, db: Database, cfg: Setting
     await db.transaction(async (tx) => {
       await tx.execute(sql`select 1 from accounts where steam_id=${owner} for update`);
       if ((await rows(tx, sql`select 1 from servers where owner=${owner}`)).length >= 5)
-        throw new Problem(409, "Límite de cinco servidores por cuenta.");
+        throw new Problem(409, "Limit of five servers per account.");
       await tx.execute(sql`insert into servers(id,owner,hash) values(${id},${owner},${hash(token)})`);
     });
     return { id, token };
@@ -87,7 +87,7 @@ export function directoryRoutes(app: FastifyInstance, db: Database, cfg: Setting
   });
   app.post("/api/servers/heartbeat", async (req, reply) => {
     const token = /^Bearer (us_[\w-]{43})$/.exec(req.headers.authorization ?? "")?.[1];
-    if (!token) throw new Problem(401, "Falta la credencial de servidor.");
+    if (!token) throw new Problem(401, "The server credential is missing.");
     const { address, active } = z
       .object({ address: z.union([originSchema, z.literal("")]), active: z.boolean() })
       .parse(req.body);
@@ -97,7 +97,7 @@ export function directoryRoutes(app: FastifyInstance, db: Database, cfg: Setting
       sql`update servers set last_beat=${active ? now : 0},expires=case when ${active} then expires else 0 end
  where hash=${hash(token)} and (not ${active} or last_beat<=${now - 10000}) returning id`,
     );
-    if (!item) throw new Problem(403, "Credencial no válida o latidos demasiado frecuentes.");
+    if (!item) throw new Problem(403, "Invalid credential or heartbeats too frequent.");
     if (active) {
       const challenge = randomBytes(16).toString("hex");
       const data = await probe(
@@ -111,7 +111,7 @@ export function directoryRoutes(app: FastifyInstance, db: Database, cfg: Setting
         })
         .safeParse(data);
       if (!result.success || result.data.info.visibility !== "public" || result.data.info.auth !== "steam")
-        throw new Problem(422, "No se ha podido verificar el servidor público.");
+        throw new Problem(422, "Could not verify the public server.");
       await db.execute(
         sql`update servers set address=${address},info=${JSON.stringify(result.data.info)},expires=${now + 60000} where id=${item.id} and last_beat=${now}`,
       );

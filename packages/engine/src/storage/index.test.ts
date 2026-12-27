@@ -7,7 +7,7 @@ import { MemoryBackend, parseWorldDocument, WorldStore } from "./index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** Recorre los imports relativos (no `import type`) a partir de un archivo y devuelve todos los módulos externos. */
+/** Follows relative imports (not `import type`) starting from a file and returns all external modules. */
 async function externalImports(entry: string, seen = new Set<string>()): Promise<Set<string>> {
   const out = new Set<string>();
   if (seen.has(entry)) return out;
@@ -25,13 +25,13 @@ async function externalImports(entry: string, seen = new Set<string>()): Promise
 }
 
 describe("@universe/engine/storage", () => {
-  it("no arrastra Babylon ni Havok (el menú lo importa sin descargar el motor)", async () => {
+  it("does not pull in Babylon or Havok (the menu imports it without downloading the engine)", async () => {
     const deps = await externalImports(resolve(here, "index.ts"));
     expect([...deps].filter((d) => d.startsWith("@babylonjs"))).toEqual([]);
     expect([...deps]).toContain("zod");
   });
 
-  it("guarda y carga un mundo con lo que exporta", async () => {
+  it("saves and loads a world with what it exports", async () => {
     const store = new WorldStore(new MemoryBackend());
     await store.save(parseWorldDocument(genesis));
     expect((await store.load("genesis"))?.name).toBe("Genesis");

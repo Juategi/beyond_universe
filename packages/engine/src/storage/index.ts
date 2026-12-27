@@ -1,6 +1,6 @@
 /**
- * Entrada ligera `@universe/engine/storage`: almacén de mundos y formato de documento, sin Babylon ni Havok.
- * La usa el menú del cliente para listar y gestionar mundos sin descargar el motor.
+ * Lightweight entry point `@universe/engine/storage`: world store and document format, without Babylon or Havok.
+ * The client menu uses it to list and manage worlds without downloading the engine.
  */
 export { IndexedDBBackend, MemoryBackend, type KeyValueBackend } from "./kv.js";
 export {

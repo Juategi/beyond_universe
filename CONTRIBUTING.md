@@ -1,47 +1,51 @@
-# Cómo proponer un cambio
+# How to propose a change
 
-Universe lo construyen quienes lo juegan. Cada propuesta es una pull request hacia `main`. Las abiertas aparecen en el tablón del juego y cada persona vota las que le gustan.
+Universe is built by the people who play it. Each proposal is a pull request to `main`. Open ones appear on the game's board and everyone votes for the ones they like.
 
-## Con un agente de IA
+## Language
 
-1. Abre el juego y pulsa **P**.
-2. En **Crear la mía**, escribe tu idea y pulsa **Copiar el prompt**.
-3. Pégalo en un agente que pueda usar tu equipo, como Claude Code o Codex.
+English is the only language accepted in this repository. That covers code, identifiers, comments, tests, the interface, documentation, commits, and the title and description of the pull request.
 
-El agente descarga el juego, hace el cambio contigo y publica la pull request cuando le des el visto bueno. El texto completo está en [agent-prompt.md](apps/client/src/proposals/agent-prompt.md).
+## With an AI agent
 
-## Por tu cuenta
+1. Open the game and press **P**.
+2. In **Create mine**, write your idea and press **Copy the prompt**.
+3. Paste it into an agent that can use your computer, such as Claude Code or Codex.
 
-1. Haz una copia del repositorio y crea una rama desde `main`.
-2. Lee [AGENTS.md](AGENTS.md), haz el cambio con sus pruebas y ejecuta `pnpm check`.
-3. Abre la pull request hacia `main` y rellena la plantilla. No la dejes como borrador, porque no saldría en el tablón.
+The agent downloads the game, makes the change with you and publishes the pull request when you give the go-ahead. The full text is in [agent-prompt.md](apps/client/src/proposals/agent-prompt.md).
 
-## El título y el resumen
+## On your own
 
-La mayoría vota leyendo solo eso.
+1. Fork the repository and create a branch from `main`.
+2. Read [AGENTS.md](AGENTS.md), make the change with its tests and run `pnpm check`.
+3. Open the pull request to `main` and fill in the template. Do not leave it as a draft, because it would not appear on the board.
 
-- **Título.** Entre 15 y 90 caracteres. Di qué notará quien juegue, sin prefijos como `feat:`. Por ejemplo, «Lluvia suave que moja el suelo cada pocos minutos».
-- **En pocas palabras.** Entre 40 y 280 caracteres, sin términos técnicos.
+## The title and the summary
 
-GitHub comprueba ambos en cada pull request. También puedes hacerlo antes de publicar.
+Most people vote after reading only that.
+
+- **Title.** Between 15 and 90 characters. Say what players will notice, without prefixes such as `feat:`. For example, "Gentle rain that wets the ground every few minutes".
+- **In a few words.** Between 40 and 280 characters, with no technical terms.
+
+GitHub checks both on every pull request. You can also do it before publishing.
 
 ```sh
-node packages/contrib/bin/check-pr.mjs "Título de la propuesta" descripcion.md
+node packages/contrib/bin/check-pr.mjs "Proposal title" description.md
 ```
 
-## Cómo llega al juego
+## How it reaches the game
 
-Las propuestas se ordenan por votos. Un mantenedor revisa el código de las más votadas y las integra en `main` si pasan las pruebas. Los votos orientan, pero no integran nada por sí solos.
+Proposals are sorted by votes. A maintainer reviews the code of the most voted ones and merges them into `main` if they pass the checks. Votes are a guide, but they do not merge anything on their own.
 
-La rama `vanilla` guarda el juego original, sin contribuciones, y no admite cambios. El razonamiento está en el [ADR 0016](docs/adr/0016-propuestas-por-pull-request.md).
+The `vanilla` branch keeps the original game, without contributions, and accepts no changes. The reasoning is in [ADR 0016](docs/adr/0016-proposals-by-pull-request.md).
 
-## Probar el tablón en local
+## Trying the board locally
 
-El servidor de votos está en otro repositorio y no se modifica con propuestas ([ADR 0017](docs/adr/0017-servidor-de-votos-aparte.md)). Para desarrollar el tablón hay uno ficticio, con dos propuestas inventadas y Steam simulado. No guarda nada.
+The votes server is in another repository and is not modified through proposals ([ADR 0017](docs/adr/0017-separate-votes-server.md)). To develop the board there is a fake one, with two made-up proposals and simulated Steam. It stores nothing.
 
 ```sh
 pnpm build
 pnpm --filter @universe/client votes
 ```
 
-En otra terminal ejecuta `pnpm dev`, abre http://localhost:5173 y pulsa **P**.
+In another terminal run `pnpm dev`, open http://localhost:5173 and press **P**.

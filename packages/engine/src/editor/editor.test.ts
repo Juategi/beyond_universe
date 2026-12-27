@@ -34,11 +34,11 @@ const byName = (rt: Runtime, value: string) =>
   rt.world.query(Name).find((e) => rt.world.require(e, Name).value === value)!;
 
 describe("Editor", () => {
-  it("coloca prefabs validando todos sus componentes", () => {
+  it("places prefabs, validating all their components", () => {
     const { rt, editor } = boot();
     const e = editor.placePrefab(
       {
-        label: "Pilar",
+        label: "Pillar",
         components: {
           "core:Transform": { position: [0, 2, 0] },
           "core:Renderable": { shape: { kind: "cylinder", height: 4, diameter: 0.5 } },
@@ -47,22 +47,20 @@ describe("Editor", () => {
       [3, 2, 3],
     );
     expect(rt.world.require(e, Transform).position).toEqual([3, 2, 3]);
-    expect(rt.world.require(e, Name).value).toMatch(/^Pilar \d+$/);
+    expect(rt.world.require(e, Name).value).toMatch(/^Pillar \d+$/);
     expect(editor.state.selected).toBe(e);
     editor.undo();
     expect(rt.world.exists(e)).toBe(false);
 
     const before = rt.world.entityCount;
     expect(() =>
-      editor.placePrefab({ label: "Malo", components: { "core:Renderable": { shape: { kind: "nada" } } } }),
+      editor.placePrefab({ label: "Bad", components: { "core:Renderable": { shape: { kind: "nothing" } } } }),
     ).toThrow();
-    expect(() => editor.placePrefab({ label: "Raro", components: { "x:Desconocido": {} } })).toThrow(
-      /desconocido/,
-    );
+    expect(() => editor.placePrefab({ label: "Odd", components: { "x:Unknown": {} } })).toThrow(/unknown/);
     expect(rt.world.entityCount).toBe(before);
   });
 
-  it("coloca primitivas con malla y cuerpo físico, y las selecciona", () => {
+  it("places primitives with a mesh and physics body, and selects them", () => {
     const { rt, editor } = boot();
     const e = editor.place("box", [10, 0.5, -10]);
     rt.step(1);
@@ -74,16 +72,16 @@ describe("Editor", () => {
     expect(editor.state.dirty).toBe(true);
   });
 
-  it("coloca puntos de aparición sin malla de juego", () => {
+  it("places spawn points without a game mesh", () => {
     const { rt, editor } = boot();
     const e = editor.place("spawn", [3, 1.2, 3]);
     expect(rt.world.has(e, SpawnPoint)).toBe(true);
     expect(rt.world.has(e, Renderable)).toBe(false);
   });
 
-  it("deshacer y rehacer restauran exactamente la entidad borrada", () => {
+  it("undo and redo restore the deleted entity exactly", () => {
     const { rt, editor } = boot();
-    const block = byName(rt, "Bloque de referencia");
+    const block = byName(rt, "Reference block");
     const before = rt.world.componentsOf(block);
     editor.remove(block);
     expect(rt.world.exists(block)).toBe(false);
@@ -95,12 +93,12 @@ describe("Editor", () => {
     expect(rt.world.exists(block)).toBe(false);
   });
 
-  it("al mover un objeto estático su cuerpo físico se reconstruye en la nueva posición", () => {
+  it("moving a static object rebuilds its physics body at the new position", () => {
     const { rt, editor } = boot();
     const player = rt.spawnPlayer();
     rt.step(30);
-    const block = byName(rt, "Bloque de referencia");
-    // Poner el bloque delante del jugador (+Z) y caminar hacia él: debe frenarle.
+    const block = byName(rt, "Reference block");
+    // Put the block in front of the player (+Z) and walk toward it: it must stop them.
     editor.update(block, Transform, { position: [0, 1, 3], rotation: [0, 0, 0, 1], scale: [1, 1, 1] });
     rt.world.requireResource(PlayerInputs).set(LOCAL_PLAYER, {
       move: { x: 0, y: 1 },
@@ -114,11 +112,11 @@ describe("Editor", () => {
     expect(z).toBeGreaterThan(1);
   });
 
-  it("duplica entidades desplazadas y con nombre propio", () => {
+  it("duplicates entities with an offset and their own name", () => {
     const { rt, editor } = boot();
-    const block = byName(rt, "Bloque de referencia");
+    const block = byName(rt, "Reference block");
     const copy = editor.duplicate(block)!;
-    expect(rt.world.require(copy, Name).value).toBe("Bloque de referencia (copia)");
+    expect(rt.world.require(copy, Name).value).toBe("Reference block (copy)");
     expect(rt.world.require(copy, Transform).position[0]).toBeCloseTo(
       rt.world.require(block, Transform).position[0] + 1.5,
     );
@@ -126,7 +124,7 @@ describe("Editor", () => {
     expect(rt.world.exists(copy)).toBe(false);
   });
 
-  it("no permite editar al personaje del jugador", () => {
+  it("does not allow editing the player character", () => {
     const { rt, editor } = boot();
     const player = rt.spawnPlayer();
     editor.select(player);
@@ -135,16 +133,16 @@ describe("Editor", () => {
     expect(rt.world.exists(player)).toBe(true);
   });
 
-  it("rechaza datos no válidos sin tocar la entidad ni el historial", () => {
+  it("rejects invalid data without touching the entity or the history", () => {
     const { rt, editor } = boot();
-    const block = byName(rt, "Bloque de referencia");
+    const block = byName(rt, "Reference block");
     const before = rt.world.componentsOf(block);
     expect(() => editor.update(block, PhysicsBody, { motion: "dynamic", mass: -5 } as never)).toThrow();
     expect(rt.world.componentsOf(block)).toEqual(before);
     expect(editor.state.canUndo).toBe(false);
   });
 
-  it("controla los cambios sin guardar", () => {
+  it("tracks unsaved changes", () => {
     const { editor } = boot();
     expect(editor.state.dirty).toBe(false);
     editor.place("box");
@@ -156,9 +154,9 @@ describe("Editor", () => {
     expect(editor.state.dirty).toBe(false);
   });
 
-  it("el modo edición pausa la simulación", () => {
+  it("edit mode pauses the simulation", () => {
     const { rt } = boot();
-    const crate = byName(rt, "Caja");
+    const crate = byName(rt, "Box");
     rt.setMode("edit");
     rt.step(120);
     expect(rt.scheduler.tickCount).toBe(0);
@@ -169,8 +167,8 @@ describe("Editor", () => {
   });
 });
 
-describe("ida y vuelta: editar → guardar → recargar", () => {
-  it("el mundo recargado es idéntico al guardado", async () => {
+describe("round trip: edit → save → reload", () => {
+  it("the reloaded world is identical to the saved one", async () => {
     const store = new WorldStore(new MemoryBackend());
     const first = boot();
     first.rt.spawnPlayer();
@@ -179,7 +177,7 @@ describe("ida y vuelta: editar → guardar → recargar", () => {
       shape: { kind: "box", size: [2, 1, 3] },
       material: { color: "#ff8800", style: "wireframe" },
     });
-    first.editor.remove(byName(first.rt, "Rampa"));
+    first.editor.remove(byName(first.rt, "Ramp"));
     first.editor.place("spawn", [-4, 1.2, -4]);
     first.rt.step(30);
     const saved = first.rt.save();

@@ -1,7 +1,7 @@
 /**
- * Lado del sandbox: corre dentro de un Web Worker (cliente) o de un worker_threads (Node, tests).
- * Recibe el código del plugin, lo evalúa con un `require` que solo resuelve el SDK y Zod, y responde
- * a cada tick con un lote de comandos. No importa nada del motor ni de Babylon.
+ * Sandbox side: runs inside a Web Worker (client) or a worker_threads worker (Node, tests).
+ * It receives the plugin's code, evaluates it with a `require` that only resolves the SDK and Zod, and
+ * answers each tick with a batch of commands. It imports nothing from the engine or Babylon.
  */
 import * as sdk from "@universe/plugin-sdk";
 import type {
@@ -25,7 +25,7 @@ export interface GuestPort {
   onMessage(handler: (message: HostMessage) => void): void;
 }
 
-/** APIs del entorno que un plugin nunca debe tener: red, almacenamiento, otros workers. */
+/** Environment APIs a plugin must never have: network, storage, other workers. */
 const FORBIDDEN_GLOBALS = [
   "fetch",
   "XMLHttpRequest",
@@ -43,8 +43,8 @@ const FORBIDDEN_GLOBALS = [
 ];
 
 /**
- * Elimina del ámbito global las APIs prohibidas. Es una defensa adicional: la barrera real es el propio
- * worker (sin DOM, sin acceso al motor) y que el host valide cada comando.
+ * Removes the forbidden APIs from the global scope. This is an extra defense: the real barrier is the
+ * worker itself (no DOM, no access to the engine) and the host validating every command.
  */
 export function lockdown(
   scope: Record<string, unknown> = globalThis as unknown as Record<string, unknown>,
@@ -56,7 +56,7 @@ export function lockdown(
       try {
         delete scope[name];
       } catch {
-        // Si el entorno no deja quitarla, se queda; el host sigue validando todo.
+        // If the environment does not allow removing it, it stays; the host still validates everything.
       }
     }
   }
@@ -104,7 +104,7 @@ function evaluate(code: string, id: string): GameModeDefinition {
   const module: { exports: Record<string, unknown> } = { exports: {} };
   const require = (name: string) => {
     if (name in MODULES) return MODULES[name];
-    throw new Error(`Módulo no permitido en un plugin: «${name}». Solo @universe/plugin-sdk.`);
+    throw new Error(`Module not allowed in a plugin: “${name}”. Only @universe/plugin-sdk.`);
   };
   const run = new Function(
     "module",
@@ -114,11 +114,11 @@ function evaluate(code: string, id: string): GameModeDefinition {
   );
   run(module, module.exports, require);
   const def = (module.exports.default ?? module.exports) as GameModeDefinition;
-  if (typeof def !== "object" || def === null) throw new Error("El plugin no exporta una definición");
+  if (typeof def !== "object" || def === null) throw new Error("The plugin does not export a definition");
   return def;
 }
 
-/** Arranca el lado del sandbox. Llamar una vez por worker. */
+/** Starts the sandbox side. Call once per worker. */
 export function startGuest(port: GuestPort): void {
   const now = performance.now.bind(performance);
   let manifest: PluginManifest | null = null;
@@ -135,7 +135,7 @@ export function startGuest(port: GuestPort): void {
   let fixedDt = 1 / 60;
   let players: PlayerInfo[] = [];
   const knownPlayers = new Map<string, PlayerInfo>();
-  /** Game Mode activo: reglas ya validadas y estado de la partida. */
+  /** Active Game Mode: rules already validated and match state. */
   let mode: { rules: unknown; started: boolean; ended: boolean } | null = null;
   const huds = new Map<string, UiNode | null>();
   const pendingUi: { hud?: UiNode | null; screen?: UiNode | null } = {};
@@ -153,8 +153,7 @@ export function startGuest(port: GuestPort): void {
     if (!caps.some((c) => granted.has(c))) throw new sdk.CapabilityError(caps.length === 1 ? caps[0]! : caps);
   };
   const needWorld = () => {
-    if (!worldOpen)
-      throw new Error("El mundo no está disponible en onLoad/onUnload: escribe desde un sistema");
+    if (!worldOpen) throw new Error("The world is not available in onLoad/onUnload: write from a system");
     need("world.write:own", "world.write:any");
   };
   const vec = (v: Vec3): Vec3 => [Number(v[0]), Number(v[1]), Number(v[2])];
@@ -244,7 +243,7 @@ export function startGuest(port: GuestPort): void {
     },
   };
 
-  /** Ejecuta un gancho del plugin; un error se anota y no detiene el resto del tick. */
+  /** Runs a plugin hook; an error is recorded and does not stop the rest of the tick. */
   const hook = (name: string, errors: string[], fn: () => void) => {
     try {
       fn();
@@ -273,7 +272,7 @@ export function startGuest(port: GuestPort): void {
   };
 
   const takeLogs = () => {
-    if (droppedLogs) logs.push({ level: "warn", message: `${droppedLogs} mensajes de log descartados` });
+    if (droppedLogs) logs.push({ level: "warn", message: `${droppedLogs} log messages discarded` });
     const out = logs;
     logs = [];
     droppedLogs = 0;
@@ -288,7 +287,7 @@ export function startGuest(port: GuestPort): void {
       def = evaluate(message.code, manifest.id);
       const components = Object.entries(def.components ?? {}).map(([key, comp]) => {
         if (comp?.kind !== "universe.component")
-          throw new Error(`El componente «${key}» debe declararse con component(...)`);
+          throw new Error(`Component “${key}” must be declared with component(...)`);
         return {
           name: `${manifest!.id}:${key}`,
           version: comp.version,
@@ -315,7 +314,7 @@ export function startGuest(port: GuestPort): void {
           : { success: true as const, data: {} };
         if (!parsed.success) {
           const issue = parsed.error.issues[0];
-          throw new Error(`Reglas no válidas: ${issue?.path.join(".") || "(raíz)"}: ${issue?.message ?? ""}`);
+          throw new Error(`Invalid rules: ${issue?.path.join(".") || "(root)"}: ${issue?.message ?? ""}`);
         }
         mode = { rules: parsed.data, started: false, ended: false };
       }
@@ -340,7 +339,7 @@ export function startGuest(port: GuestPort): void {
     inputs = message.inputs;
     players = message.players ?? [];
     for (const [ref, id] of message.created) created.set(ref, id);
-    for (const r of message.rejected) push("warn", [`Comando rechazado (${r.op}): ${r.reason}`]);
+    for (const r of message.rejected) push("warn", [`Command rejected (${r.op}): ${r.reason}`]);
     commands = [];
     const errors: string[] = [];
     const start = now();
@@ -413,7 +412,7 @@ export function startGuest(port: GuestPort): void {
       try {
         def?.onUnload?.(ctx);
       } catch {
-        // Se ignora: el plugin se va a descargar igualmente.
+        // Ignored: the plugin is going to be unloaded anyway.
       }
     }
   });

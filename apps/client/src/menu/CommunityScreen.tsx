@@ -13,32 +13,32 @@ import { z } from "zod";
 
 type Data = z.infer<typeof community>;
 const categories: Record<Proposal["category"], string> = {
-  content: "Contenido",
-  mechanic: "Mecánica",
-  system: "Sistema",
-  gamemode: "Modo de juego",
-  architecture: "Arquitectura",
+  content: "Content",
+  mechanic: "Mechanic",
+  system: "System",
+  gamemode: "Game mode",
+  architecture: "Architecture",
 };
 const labels: Record<Proposal["status"], string> = {
-  draft: "Borrador",
-  in_development: "En desarrollo",
-  checks_running: "En pruebas",
-  checks_failed: "Pruebas fallidas",
-  preview_ready: "Preview disponible",
-  voting: "Votación abierta",
-  approved: "Aprobada",
-  expired: "Sin quórum",
-  rejected: "Rechazada",
-  merging: "Integrando",
-  merged: "Integrada",
+  draft: "Draft",
+  in_development: "In development",
+  checks_running: "Checks running",
+  checks_failed: "Checks failed",
+  preview_ready: "Preview available",
+  voting: "Voting open",
+  approved: "Approved",
+  expired: "No quorum",
+  rejected: "Rejected",
+  merging: "Merging",
+  merged: "Merged",
 };
 const grants: Record<z.infer<typeof scopes>, string> = {
-  "proposals:create": "Crear propuestas",
-  "files:write": "Enviar cambios y ejecutar pruebas",
-  "checks:run": "Repetir pruebas",
-  "integration:request": "Solicitar votación",
+  "proposals:create": "Create proposals",
+  "files:write": "Submit changes and run checks",
+  "checks:run": "Rerun checks",
+  "integration:request": "Request a vote",
 };
-const date = (ms: number) => new Date(ms).toLocaleString("es-ES");
+const date = (ms: number) => new Date(ms).toLocaleString("en-US");
 async function request(path: string, method = "GET", payload?: unknown) {
   const res = await fetch("/api/" + path, {
     method,
@@ -69,8 +69,8 @@ export default function CommunityScreen({
   const [filter, setFilter] = useState("all");
   const unavailable =
     desktop && !desktop.platformEnabled
-      ? "Configura UNIVERSE_PLATFORM para acceder a la comunidad desde el escritorio. Puedes seguir jugando en local."
-      : "No se pudo conectar con la plataforma. Puedes seguir jugando en local.";
+      ? "Set UNIVERSE_PLATFORM to access the community from the desktop app. You can keep playing locally."
+      : "Could not connect to the platform. You can keep playing locally.";
   useEffect(() => {
     let current = true;
     void load()
@@ -118,12 +118,12 @@ export default function CommunityScreen({
           (filter === "history" ? ["approved", "merged"].includes(p.status) : p.status === filter),
     ) ?? [];
   return (
-    <section className="worlds community" aria-label={contribute ? "Contribuir" : "Comunidad"}>
+    <section className="worlds community" aria-label={contribute ? "Contribute" : "Community"}>
       <div className="worlds-head">
-        <h2>{contribute ? "MIS CONTRIBUCIONES" : "PROPUESTAS"}</h2>
+        <h2>{contribute ? "MY CONTRIBUTIONS" : "PROPOSALS"}</h2>
         <div className="actions">
           <button disabled={busy} onClick={() => void run("")}>
-            Actualizar
+            Refresh
           </button>
           <button
             onClick={() => {
@@ -133,10 +133,10 @@ export default function CommunityScreen({
           >
             {contribute ? "COMMUNITY" : "CONTRIBUTE"}
           </button>
-          <button onClick={onBack}>VOLVER</button>
+          <button onClick={onBack}>BACK</button>
         </div>
       </div>
-      {busy && <p role="status">Consultando la plataforma…</p>}
+      {busy && <p role="status">Contacting the platform…</p>}
       {error && (
         <p className="notice" role="alert">
           {error}
@@ -145,27 +145,25 @@ export default function CommunityScreen({
       {data && (
         <>
           <div className="world-row">
-            {data.simulated && <strong>Simulador de Steam · solo pruebas</strong>}
+            {data.simulated && <strong>Steam simulator · testing only</strong>}
             {data.steamId ? (
               <>
                 <span>Steam · {data.steamId}</span>
                 <button disabled={busy} onClick={() => void run("logout")}>
-                  Cerrar sesión
+                  Sign out
                 </button>
               </>
             ) : (
               <>
-                <span>Inicia sesión con Steam para contribuir y votar.</span>
+                <span>Sign in with Steam to contribute and vote.</span>
                 <a href="/api/steam">
-                  {data.simulated ? "Entrar con el simulador" : "Iniciar sesión con Steam"}
+                  {data.simulated ? "Sign in with the simulator" : "Sign in with Steam"}
                 </a>
               </>
             )}
           </div>
           {!data.pipeline && (
-            <p className="muted">
-              Git y pruebas automáticas pendientes de configuración. Se pueden guardar borradores.
-            </p>
+            <p className="muted">Git and automated checks are not configured yet. You can save drafts.</p>
           )}
           <fieldset disabled={busy}>
             {contribute && data.steamId && (
@@ -174,9 +172,9 @@ export default function CommunityScreen({
             {!contribute && (
               <div className="actions">
                 {[
-                  ["all", "Todas"],
-                  ["voting", "En votación"],
-                  ["history", "Historial de aprobadas"],
+                  ["all", "All"],
+                  ["voting", "Being voted on"],
+                  ["history", "Approved history"],
                 ].map(([key, title]) => (
                   <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key!)}>
                     {title}
@@ -185,7 +183,7 @@ export default function CommunityScreen({
               </div>
             )}
             {items.length === 0 ? (
-              <p className="muted">No hay propuestas en esta sección.</p>
+              <p className="muted">There are no proposals in this section.</p>
             ) : (
               items.map((p) => <ProposalCard key={p.id} p={p} data={data} run={run} />)
             )}
@@ -217,14 +215,14 @@ function AuthorTools({
         </p>
       )}
       <details open>
-        <summary>Nueva propuesta</summary>
+        <summary>New proposal</summary>
         <form
           className="world-form"
           onSubmit={async (e) => {
             e.preventDefault();
             const form = e.currentTarget;
             const input = newProposal.safeParse(Object.fromEntries(new FormData(form)));
-            setMessage(input.success ? "" : "Comprueba el título, la descripción y el destino.");
+            setMessage(input.success ? "" : "Check the title, the description and the target.");
             if (input.success && (await run("proposals", input.data))) {
               form.reset();
               setKind("system");
@@ -232,11 +230,11 @@ function AuthorTools({
           }}
         >
           <label className="setting">
-            Título
+            Title
             <input name="title" required minLength={3} maxLength={100} pattern=".*\S.+" />
           </label>
           <label className="setting">
-            Categoría
+            Category
             <select name="category" value={kind} onChange={(e) => setKind(e.target.value)}>
               {category.options.map((k) => (
                 <option key={k} value={k}>
@@ -247,20 +245,20 @@ function AuthorTools({
           </label>
           {kind !== "architecture" && (
             <label className="setting">
-              Identificador de destino
-              <input name="target" required pattern="[a-z][a-z0-9\-]{1,47}" placeholder="mi-plugin" />
+              Target identifier
+              <input name="target" required pattern="[a-z][a-z0-9\-]{1,47}" placeholder="my-plugin" />
             </label>
           )}
           <label className="setting wide">
-            Descripción
+            Description
             <textarea name="description" rows={2} minLength={5} maxLength={4000} required />
           </label>
-          <button className="primary">Crear propuesta</button>
+          <button className="primary">Create proposal</button>
         </form>
       </details>
       <details>
-        <summary>Agentes · {data.tokens.length} activos</summary>
-        <p>Los permisos duran 30 días. Un agente nunca puede votar.</p>
+        <summary>Agents · {data.tokens.length} active</summary>
+        <p>Permissions last 30 days. An agent can never vote.</p>
         <form
           className="world-form"
           onSubmit={async (e) => {
@@ -268,12 +266,12 @@ function AuthorTools({
             const form = e.currentTarget;
             const f = new FormData(form);
             const input = newToken.safeParse({ name: f.get("name"), scopes: f.getAll("scopes") });
-            setMessage(input.success ? "" : "Indica el nombre y al menos un permiso.");
+            setMessage(input.success ? "" : "Enter the name and at least one permission.");
             if (input.success && (await run("tokens", input.data))) form.reset();
           }}
         >
           <label className="setting">
-            Nombre del agente
+            Agent name
             <input required name="name" maxLength={64} />
           </label>
           {scopes.options.map((k) => (
@@ -287,25 +285,25 @@ function AuthorTools({
               {grants[k]}
             </label>
           ))}
-          <button className="primary">Crear token</button>
+          <button className="primary">Create token</button>
         </form>
         {token && (
           <div className="world-row">
             <label>
-              Guarda el token ahora. Solo se muestra una vez.
-              <input aria-label="Token de agente" readOnly value={token} onFocus={(e) => e.target.select()} />
+              Save the token now. It is only shown once.
+              <input aria-label="Agent token" readOnly value={token} onFocus={(e) => e.target.select()} />
             </label>
-            <button onClick={dismiss}>Ocultar</button>
+            <button onClick={dismiss}>Hide</button>
           </div>
         )}
         {data.tokens.map((t) => (
           <div key={t.id} className="world-row">
             <span>
-              {t.name} · caduca el {date(t.expires)}
+              {t.name} · expires on {date(t.expires)}
             </span>
             <span>{t.scopes.map((s) => grants[s]).join(" · ")}</span>
             <button className="danger" onClick={() => void run("tokens/" + t.id, undefined, "DELETE")}>
-              Revocar
+              Revoke
             </button>
           </div>
         ))}
@@ -338,19 +336,19 @@ function ProposalCard({ p, data, run }: { p: Proposal; data: Data; run: Run }) {
       </div>
       <p>{p.description}</p>
       <p className="muted">
-        Steam {p.author} · {date(p.created)} {p.agents.length > 0 && " · Agentes " + p.agents.join(", ")}
+        Steam {p.author} · {date(p.created)} {p.agents.length > 0 && " · Agents " + p.agents.join(", ")}
       </p>
       <p>
-        {total} votos · {total ? Math.round((100 * p.yes) / total) + " % a favor" : "sin resultados"} ·{" "}
-        {p.yes} a favor · {p.no} en contra
+        {total} votes · {total ? Math.round((100 * p.yes) / total) + "% for" : "no results"} · {p.yes} for ·{" "}
+        {p.no} against
       </p>
       {p.rules && p.closes && (
         <p>
-          Cierre {date(p.closes)} · quórum {p.rules.quorum} · aprobación {p.rules.approval * 100} % ·
-          antigüedad mínima {p.rules.minAccountAgeDays} días
+          Closes {date(p.closes)} · quorum {p.rules.quorum} · approval {p.rules.approval * 100}% · minimum
+          account age {p.rules.minAccountAgeDays} days
         </p>
       )}
-      {p.mine !== null && <p>Tu voto fue {p.mine ? "a favor" : "en contra"}.</p>}
+      {p.mine !== null && <p>Your vote was {p.mine ? "for" : "against"}.</p>}
       <div className="actions">
         {canVote &&
           (p.mine === null || p.rules?.allowVoteChange) &&
@@ -360,48 +358,48 @@ function ProposalCard({ p, data, run }: { p: Proposal; data: Data; run: Run }) {
               disabled={p.mine === approve}
               onClick={() => void run(path + "vote", { approve })}
             >
-              {approve ? "Votar a favor" : "Votar en contra"}
+              {approve ? "Vote for" : "Vote against"}
             </button>
           ))}
         {owner && p.status === "preview_ready" && (
-          <button onClick={() => void run(path + "integration")}>Solicitar votación</button>
+          <button onClick={() => void run(path + "integration")}>Request a vote</button>
         )}
         {owner && p.status === "checks_failed" && (
-          <button onClick={() => void run(path + "checks")}>Repetir pruebas</button>
+          <button onClick={() => void run(path + "checks")}>Rerun checks</button>
         )}
         {data.maintainer && !owner && p.status === "preview_ready" && !p.reviewer && (
-          <button onClick={() => void run(path + "review")}>Aprobar revisión técnica</button>
+          <button onClick={() => void run(path + "review")}>Approve technical review</button>
         )}
         {data.maintainer && p.status === "approved" && (
-          <button onClick={() => void run(path + "merge")}>Integrar y publicar</button>
+          <button onClick={() => void run(path + "merge")}>Merge and publish</button>
         )}
         {available && (
           <>
-            <a href={"/api/" + path + "artifact/preview"}>Descargar preview</a>
-            <a href={"/api/" + path + "artifact/preview.sig"}>Firma de preview</a>
+            <a href={"/api/" + path + "artifact/preview"}>Download preview</a>
+            <a href={"/api/" + path + "artifact/preview.sig"}>Preview signature</a>
           </>
         )}
         {p.release && (
           <>
-            <a href={"/api/" + path + "artifact/release"}>Descargar versión</a>
-            <a href={"/api/" + path + "artifact/release.sig"}>Firma de versión</a>
+            <a href={"/api/" + path + "artifact/release"}>Download release</a>
+            <a href={"/api/" + path + "artifact/release.sig"}>Release signature</a>
           </>
         )}
       </div>
       <details>
-        <summary>Cambios y pruebas</summary>
+        <summary>Changes and checks</summary>
         <p>
           {p.id} · {p.target} · {p.revision}
         </p>
-        {p.reviewer && <p>Revisión de {p.reviewer}</p>}
-        <p>{p.changes.join(", ") || "Sin cambios enviados."}</p>
+        {p.reviewer && <p>Reviewed by {p.reviewer}</p>}
+        <p>{p.changes.join(", ") || "No changes submitted."}</p>
         {p.revision && (
           <a href={"/api/" + path + "diff"} target="_blank" rel="noreferrer">
-            Ver diff de la rama
+            View the branch diff
           </a>
         )}
-        <p>Permisos solicitados · {p.permissions.join(", ") || "ninguno"}</p>
-        <pre>{p.report || "Pruebas pendientes."}</pre>
+        <p>Requested permissions · {p.permissions.join(", ") || "none"}</p>
+        <pre>{p.report || "Checks pending."}</pre>
       </details>
     </article>
   );

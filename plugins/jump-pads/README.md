@@ -1,16 +1,16 @@
 # jump-pads
 
-Plugin de ejemplo: plataformas que lanzan hacia arriba a personajes y objetos dinámicos.
+Example plugin: pads that launch characters and dynamic objects upward.
 
-- **Componente** `jump-pads:JumpPad`: `force` (m/s, 1–40) y `cooldown` (s).
-- **Prefab** «Plataforma de salto» para el editor: cilindro con física estática y `JumpPad`.
-- **Capacidades**: `world.read` (ver plataformas, personajes y cuerpos) y `physics.impulse` (lanzarlos).
-- No toca `packages/engine`: todo pasa por `@universe/plugin-sdk` y el sandbox.
+- **Component** `jump-pads:JumpPad`: `force` (m/s, 1–40) and `cooldown` (s).
+- **Prefab** "Jump pad" for the editor: cylinder with static physics and `JumpPad`.
+- **Capabilities**: `world.read` (to see pads, characters and bodies) and `physics.impulse` (to launch them).
+- It does not touch `packages/engine`: everything goes through `@universe/plugin-sdk` and the sandbox.
 
 ```bash
-pnpm --filter @universe/plugin-jump-pads build   # → dist/index.js y dist/meta.json
+pnpm --filter @universe/plugin-jump-pads build   # → dist/index.js and dist/meta.json
 pnpm --filter @universe/plugin-jump-pads test
 ```
 
-La prueba de extremo a extremo (plugin en un worker + motor headless) está en
+The end-to-end test (plugin in a worker + headless engine) is in
 `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.

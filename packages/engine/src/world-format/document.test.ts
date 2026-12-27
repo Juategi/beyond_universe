@@ -9,8 +9,8 @@ const meta = (doc: WorldDocument) => {
   return rest;
 };
 
-describe("formato de mundo", () => {
-  it("genesis es válido y, sin el plugin jump-pads, conserva su plataforma como huérfana", () => {
+describe("world format", () => {
+  it("genesis is valid and, without the jump-pads plugin, keeps its pad as an orphan", () => {
     const doc = parseWorldDocument(genesis);
     const world = new World(createCoreRegistry());
     const report = loadWorldDocument(doc, world);
@@ -19,7 +19,7 @@ describe("formato de mundo", () => {
     expect(world.query(Name).length).toBeGreaterThan(0);
   });
 
-  it("el modo de juego y sus reglas tienen valores por defecto", () => {
+  it("the game mode and its rules have default values", () => {
     const doc = parseWorldDocument({
       format: "universe.world",
       formatVersion: 1,
@@ -32,7 +32,7 @@ describe("formato de mundo", () => {
     expect(doc.rules).toEqual({});
   });
 
-  it("guardar y volver a cargar produce el mismo documento", () => {
+  it("saving and reloading produces the same document", () => {
     const doc = parseWorldDocument(genesis);
     const world = new World(createCoreRegistry());
     loadWorldDocument(doc, world);
@@ -42,12 +42,12 @@ describe("formato de mundo", () => {
     expect(serializeWorld(again, meta(doc))).toEqual(saved);
   });
 
-  it("conserva componentes desconocidos o de otra versión como huérfanos", () => {
+  it("keeps unknown components or ones from another version as orphans", () => {
     const doc = parseWorldDocument({
       format: "universe.world",
       formatVersion: 1,
-      id: "prueba",
-      name: "Prueba",
+      id: "test",
+      name: "Test",
       engine: "0.1.0",
       entities: [
         {
@@ -55,7 +55,7 @@ describe("formato de mundo", () => {
           components: {
             "core:Transform": { v: 1, data: { position: [1, 2, 3] } },
             "jump-pads:JumpPad": { v: 1, data: { force: 12 } },
-            "core:Name": { v: 7, data: { value: "futuro" } },
+            "core:Name": { v: 7, data: { value: "future" } },
           },
         },
       ],
@@ -67,15 +67,15 @@ describe("formato de mundo", () => {
 
     const saved = serializeWorld(world, meta(doc));
     expect(saved.entities[0]?.components["jump-pads:JumpPad"]).toEqual({ v: 1, data: { force: 12 } });
-    expect(saved.entities[0]?.components["core:Name"]).toEqual({ v: 7, data: { value: "futuro" } });
+    expect(saved.entities[0]?.components["core:Name"]).toEqual({ v: 7, data: { value: "future" } });
   });
 
-  it("no guarda entidades transitorias", () => {
+  it("does not save transient entities", () => {
     const world = new World(createCoreRegistry());
     const kept = world.create();
-    world.add(kept, Name, { value: "se guarda" });
+    world.add(kept, Name, { value: "kept" });
     const player = world.create({ transient: true });
-    world.add(player, Name, { value: "jugador" });
+    world.add(player, Name, { value: "player" });
     const saved = serializeWorld(world, {
       id: "x",
       name: "X",
@@ -96,9 +96,9 @@ describe("formato de mundo", () => {
     expect(saved.entities.map((e) => e.id)).toEqual([kept]);
   });
 
-  it("rechaza documentos mal formados", () => {
-    expect(() => parseWorldDocument({ format: "otro", entities: [] })).toThrow(
-      /No es un documento de mundo válido\. format: .*; formatVersion: .*\(y \d+ problemas más\)/,
+  it("rejects malformed documents", () => {
+    expect(() => parseWorldDocument({ format: "other", entities: [] })).toThrow(
+      /Not a valid world document\. format: .*; formatVersion: .*\(and \d+ more issues\)/,
     );
   });
 });

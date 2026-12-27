@@ -3,7 +3,7 @@ import { dirname, join, resolve, basename } from "node:path";
 import electron from "electron";
 
 if (process.platform !== "win32" || process.arch !== "x64")
-  throw new Error("Este paquete requiere Windows y Node x64.");
+  throw new Error("This package requires Windows and Node x64.");
 const root = resolve(import.meta.dirname, "../..");
 const dist = join(root, "dist");
 await mkdir(dist, { recursive: true });
@@ -32,4 +32,4 @@ for (const file of [
 ]) {
   await cp(join(root, file), join(app, file), { recursive: true, filter: (f) => !f.endsWith(".map") });
 }
-console.log("Aplicación disponible en", join(out, "Universe.exe"));
+console.log("App available at", join(out, "Universe.exe"));

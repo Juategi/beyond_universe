@@ -1,4 +1,4 @@
-// Prueba optativa con Docker y Git reales. No usa el repositorio de publicación ni sus claves.
+// Optional test with real Docker and Git. It does not use the publishing repository or its keys.
 import { execFileSync } from "node:child_process";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -78,7 +78,7 @@ try {
   await post(path + "integration");
   await post(path + "vote", { approve: true });
   time += 73 * 3600000;
-  // Se renueva la sesión humana después del cierre.
+  // The human session is renewed after voting closes.
   const second = await app.inject("/api/steam");
   const renewed = await app.inject({
     url: second.headers.location.replace(cfg.origin, ""),

@@ -1,15 +1,15 @@
 import { z } from "zod";
 
-/** Ajustes del jugador. Se guardan en `localStorage` y se validan al leerlos (pueden venir dañados o de otra versión). */
+/** Player settings. Stored in `localStorage` and validated when read (they may be damaged or from another version). */
 export const settingsSchema = z.object({
-  /** `auto`: WebGPU si el navegador lo ofrece, si no WebGL2. */
+  /** `auto`: WebGPU if the browser offers it, otherwise WebGL2. */
   renderer: z.enum(["auto", "webgl"]).default("auto"),
-  /** Fracción de la resolución de pantalla con la que se dibuja (menos = más rápido). */
+  /** Fraction of the screen resolution used for drawing (less = faster). */
   resolution: z.union([z.literal(1), z.literal(0.75), z.literal(0.5)]).default(1),
   shadows: z.enum(["off", "medium", "high"]).default("high"),
   atmosphere: z.boolean().default(true),
   showStats: z.boolean().default(true),
-  /** Multiplica la velocidad de giro de la cámara con el ratón. */
+  /** Multiplies the camera's turning speed with the mouse. */
   cameraSensitivity: z.number().min(0.25).max(3).default(1),
   invertY: z.boolean().default(false),
 });
@@ -31,7 +31,7 @@ const defaultStorage = (): StorageLike | null => {
 };
 
 /**
- * Lee los ajustes. Un valor no válido se cambia por el de serie sin perder el resto.
+ * Reads the settings. An invalid value is replaced with its default without losing the rest.
  */
 export function loadSettings(storage: StorageLike | null = defaultStorage()): Settings {
   let raw: unknown;

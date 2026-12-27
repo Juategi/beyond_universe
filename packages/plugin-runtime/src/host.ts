@@ -1,8 +1,8 @@
 /**
- * Host de plugins: arranca un sandbox por plugin, registra sus componentes, les envía una instantánea
- * del mundo en cada tick y aplica los lotes de comandos que devuelven, validados contra sus capacidades,
- * la propiedad de las entidades y los esquemas. Un plugin que se cuelga, se pasa de presupuesto o
- * falla de forma continuada se desactiva sin afectar al resto del mundo.
+ * Plugin host: starts one sandbox per plugin, registers their components, sends them a snapshot of the
+ * world on every tick and applies the batches of commands they return, validated against their
+ * capabilities, entity ownership and the schemas. A plugin that hangs, goes over budget or keeps
+ * failing is disabled without affecting the rest of the world.
  */
 import {
   defineComponent,
@@ -34,7 +34,7 @@ import {
 import { computeIntegrity, type PluginSource } from "./resolve.js";
 import { fieldSchemaToZod, parseFieldSchema, type FieldSchema } from "./schema.js";
 
-/** Canal con un sandbox. Lo implementan el Web Worker del cliente y `worker_threads` en Node. */
+/** Channel to a sandbox. Implemented by the client's Web Worker and by `worker_threads` in Node. */
 export interface SandboxEndpoint {
   post(message: HostMessage): void;
   listen(onMessage: (message: unknown) => void, onError: (error: string) => void): void;
@@ -54,7 +54,7 @@ export interface PluginStats {
   ticks: number;
   lastCpuMs: number;
   avgCpuMs: number;
-  /** Ticks del motor que el plugin no pudo procesar a tiempo (se agrupan en el siguiente). */
+  /** Engine ticks the plugin could not process in time (they are merged into the next one). */
   skipped: number;
   rejected: number;
   errors: number;
@@ -80,11 +80,11 @@ export interface PluginPrefab {
   components: Record<string, unknown>;
 }
 
-/** Estado de la partida del Game Mode activo. */
+/** Match state of the active Game Mode. */
 export interface MatchState {
-  /** Id del Game Mode del mundo, o `null` en modo libre. */
+  /** Id of the world's Game Mode, or `null` in free mode. */
   mode: string | null;
-  /** `none`: modo libre · `running`: en juego · `ended`: terminada · `failed`: el Game Mode no funciona. */
+  /** `none`: free mode · `running`: in progress · `ended`: finished · `failed`: the Game Mode does not work. */
   status: "none" | "running" | "ended" | "failed";
   result?: MatchResult;
   reason?: string;
@@ -98,22 +98,22 @@ export interface PluginUi {
 
 export interface PluginHostOptions {
   createSandbox: SandboxFactory;
-  /** Game Mode del mundo y sus reglas. Solo se carga ese plugin de tipo `gamemode`. */
+  /** The world's Game Mode and its rules. Only that `gamemode` plugin is loaded. */
   gameMode?: { id: string; rules: Record<string, unknown> };
-  /** Capacidades aceptadas por plugin (por defecto, todas las que pide y su tipo permite). */
+  /** Accepted capabilities per plugin (by default, all it requests and its kind allows). */
   allowed?: (manifest: PluginManifest) => ReadonlySet<Capability> | undefined;
-  /** Tiempo máximo para responder a la carga (incluye `onLoad`). */
+  /** Maximum time to respond to the load (includes `onLoad`). */
   loadTimeoutMs?: number;
-  /** Si un tick no responde en este tiempo, el sandbox se termina (bucle infinito o bloqueo). */
+  /** If a tick gets no response within this time, the sandbox is terminated (infinite loop or hang). */
   hangTimeoutMs?: number;
-  /** Ticks seguidos (con decaimiento) por encima del presupuesto antes de avisar y de desactivar. */
+  /** Consecutive ticks (with decay) over budget before warning and before disabling. */
   budget?: { warnAfter?: number; disableAfter?: number };
-  /** Ticks seguidos con errores antes de desactivar el plugin. */
+  /** Consecutive ticks with errors before disabling the plugin. */
   maxErrorTicks?: number;
   maxCommandsPerTick?: number;
-  /** Avisos de sala validados y con frecuencia limitada. */
+  /** Room notices, validated and rate limited. */
   onBroadcast?: (plugin: string, message: string) => void;
-  /** Se llama cuando cambia el estado de algún plugin (para la UI). */
+  /** Called when the status of any plugin changes (for the UI). */
   onChange?: () => void;
   now?: () => number;
 }
@@ -186,13 +186,13 @@ export class PluginHost {
     this.#onChange = options.onChange;
     this.#gameMode = options.gameMode;
     this.#match = options.gameMode
-      ? { mode: options.gameMode.id, status: "failed", reason: "El Game Mode no está disponible" }
+      ? { mode: options.gameMode.id, status: "failed", reason: "The Game Mode is not available" }
       : { mode: null, status: "none" };
   }
 
-  // ---------- carga ----------
+  // ---------- loading ----------
 
-  /** Carga los plugins en paralelo. Los que fallan quedan como `failed` con el motivo; nunca lanza. */
+  /** Loads the plugins in parallel. Those that fail end up as `failed` with the reason; it never throws. */
   async load(sources: readonly PluginSource[]): Promise<void> {
     await Promise.all(sources.map((s) => this.#loadOne(s)));
     this.#changed();
@@ -229,22 +229,22 @@ export class PluginHost {
       ready: null,
     };
     if (this.#plugins.has(manifest.id)) {
-      this.#log(plugin, "error", "Plugin duplicado: ya hay otro con el mismo id");
+      this.#log(plugin, "error", "Duplicate plugin: there is already one with the same id");
       return;
     }
     this.#plugins.set(manifest.id, plugin);
     const isMode = manifest.kind === "gamemode" && manifest.id === this.#gameMode?.id;
     if (manifest.kind === "gamemode" && !isMode)
-      return this.#fail(plugin, "failed", "El mundo no usa este Game Mode");
+      return this.#fail(plugin, "failed", "The world does not use this Game Mode");
 
     if (source.integrity && (await computeIntegrity(source.code)) !== source.integrity)
-      return this.#fail(plugin, "failed", "El código no coincide con su huella de integridad");
+      return this.#fail(plugin, "failed", "The code does not match its integrity hash");
 
     let endpoint: SandboxEndpoint;
     try {
       endpoint = this.#options.createSandbox(manifest);
     } catch (err) {
-      return this.#fail(plugin, "failed", `No se pudo crear el sandbox: ${(err as Error).message}`);
+      return this.#fail(plugin, "failed", `Could not create the sandbox: ${(err as Error).message}`);
     }
     plugin.endpoint = endpoint;
     const message = await new Promise<unknown>((resolve) => {
@@ -275,13 +275,13 @@ export class PluginHost {
         plugin,
         "failed",
         t === "timeout"
-          ? `No respondió al cargar en ${this.#options.loadTimeoutMs} ms (¿bucle infinito en onLoad?)`
-          : "Respuesta de carga no válida",
+          ? `No response to the load within ${this.#options.loadTimeoutMs} ms (infinite loop in onLoad?)`
+          : "Invalid load response",
       );
     }
     if (parsed.data.t === "fatal")
-      return this.#fail(plugin, "failed", `Error al cargar: ${parsed.data.message}`);
-    if (parsed.data.t !== "ready") return this.#fail(plugin, "failed", "Respuesta de carga no válida");
+      return this.#fail(plugin, "failed", `Error while loading: ${parsed.data.message}`);
+    if (parsed.data.t !== "ready") return this.#fail(plugin, "failed", "Invalid load response");
     try {
       this.#acceptReady(plugin, parsed.data);
     } catch (err) {
@@ -296,17 +296,18 @@ export class PluginHost {
     const declared = new Set(manifest.components);
     const defined = new Set(ready.components.map((c) => c.name));
     for (const name of defined)
-      if (!declared.has(name)) throw new Error(`Define el componente ${name}, que no está en plugin.json`);
+      if (!declared.has(name)) throw new Error(`Defines component ${name}, which is not in plugin.json`);
     for (const name of declared)
-      if (!defined.has(name)) throw new Error(`plugin.json declara ${name}, pero el código no lo define`);
+      if (!defined.has(name))
+        throw new Error(`plugin.json declares ${name}, but the code does not define it`);
     for (const c of ready.components) {
       let schema: FieldSchema;
       try {
         schema = parseFieldSchema(c.schema, c.name);
       } catch (err) {
-        throw new Error(`Esquema no admitido: ${(err as Error).message}`, { cause: err });
+        throw new Error(`Unsupported schema: ${(err as Error).message}`, { cause: err });
       }
-      if (schema.type !== "object") throw new Error(`${c.name}: un componente debe ser un objeto`);
+      if (schema.type !== "object") throw new Error(`${c.name}: a component must be an object`);
       const type = defineComponent(c.name, fieldSchemaToZod(schema), { version: c.version });
       plugin.components.set(c.name, { type, schema });
     }
@@ -324,24 +325,24 @@ export class PluginHost {
         this.#log(
           plugin,
           "warn",
-          `Esquema de reglas no admitido (no se podrán editar): ${(err as Error).message}`,
+          `Unsupported rules schema (they cannot be edited): ${(err as Error).message}`,
         );
       }
     }
     for (const log of ready.logs) this.#log(plugin, log.level, log.message);
   }
 
-  /** Registra los componentes de los plugins cargados. Llamar antes de crear el `Runtime`. */
+  /** Registers the components of the loaded plugins. Call before creating the `Runtime`. */
   registerComponents(registry: ComponentRegistry): void {
     for (const plugin of this.#plugins.values()) {
       for (const { type } of plugin.components.values()) registry.register(type);
-      // Un prefab con datos no válidos no se ofrece en el editor.
+      // A prefab with invalid data is not offered in the editor.
       plugin.prefabs = plugin.prefabs.filter((prefab) => {
         for (const [name, data] of Object.entries(prefab.components)) {
           const type = registry.get(name);
           const ok = type?.schema.safeParse(data).success;
           if (!ok) {
-            this.#log(plugin, "warn", `Prefab «${prefab.label}» descartado: ${name} no es válido`);
+            this.#log(plugin, "warn", `Prefab “${prefab.label}” discarded: ${name} is not valid`);
             return false;
           }
         }
@@ -350,13 +351,13 @@ export class PluginHost {
     }
   }
 
-  // ---------- consulta ----------
+  // ---------- queries ----------
 
   get prefabs(): PluginPrefab[] {
     return [...this.#plugins.values()].filter((p) => this.#isRunning(p)).flatMap((p) => p.prefabs);
   }
 
-  /** Esquema de un componente de plugin (para generar formularios en el editor). */
+  /** Schema of a plugin component (to generate forms in the editor). */
   describeComponent(name: string): { pluginId: string; schema: FieldSchema } | undefined {
     for (const plugin of this.#plugins.values()) {
       const c = plugin.components.get(name);
@@ -387,20 +388,20 @@ export class PluginHost {
     return structuredClone(this.#match);
   }
 
-  /** Esquema de las reglas del Game Mode activo (para editarlas). */
+  /** Schema of the active Game Mode's rules (to edit them). */
   describeRules(): FieldSchema | undefined {
     const id = this.#gameMode?.id;
     return (id && this.#plugins.get(id)?.rules) || undefined;
   }
 
-  /** UI declarada por los plugins en marcha. */
+  /** UI declared by the running plugins. */
   ui(player = "local"): PluginUi[] {
     return [...this.#plugins.values()]
       .filter((p) => this.#isRunning(p) && (p.huds.has(player) || p.ui.hud || p.ui.screen))
       .map((p) => ({ pluginId: p.manifest.id, hud: p.huds.get(player) ?? p.ui.hud, screen: p.ui.screen }));
   }
 
-  /** Un jugador pulsó un botón de la UI de un plugin. Solo se aceptan acciones que el plugin muestra. */
+  /** A player pressed a button in a plugin's UI. Only actions the plugin is showing are accepted. */
   uiAction(pluginId: string, action: string, player = "local"): boolean {
     const plugin = this.#plugins.get(pluginId);
     if (!plugin || !this.#isRunning(plugin)) return false;
@@ -412,11 +413,11 @@ export class PluginHost {
     return true;
   }
 
-  // ---------- ejecución ----------
+  // ---------- execution ----------
 
-  /** Conecta el host al bucle del motor. */
+  /** Attaches the host to the engine loop. */
   attach(runtime: Runtime): void {
-    if (this.#runtime) throw new Error("El host de plugins ya está conectado a un runtime");
+    if (this.#runtime) throw new Error("The plugin host is already attached to a runtime");
     this.#runtime = runtime;
     const systems: System[] = [
       {
@@ -440,7 +441,7 @@ export class PluginHost {
     for (const s of systems) runtime.scheduler.add(s);
   }
 
-  /** Espera a que todos los plugins respondan al tick en curso (o a que venza su tiempo). Útil en tests y en el servidor. */
+  /** Waits for all plugins to respond to the current tick (or to time out). Useful in tests and on the server. */
   async idle(): Promise<void> {
     const waits = [...this.#plugins.values()].map(async (plugin) => {
       const awaiting = plugin.awaiting;
@@ -464,7 +465,7 @@ export class PluginHost {
         try {
           endpoint.post({ t: "unload" });
         } catch {
-          // El sandbox ya no existe.
+          // The sandbox no longer exists.
         }
         setTimeout(() => endpoint.terminate(), 50);
       }
@@ -479,7 +480,7 @@ export class PluginHost {
     this.#runtime = null;
   }
 
-  // ---------- internos ----------
+  // ---------- internals ----------
 
   #isRunning(p: Plugin): boolean {
     return p.status === "active" || p.status === "warning";
@@ -494,12 +495,16 @@ export class PluginHost {
     if (!this.#isRunning(plugin)) return;
     const parsed = guestMessageSchema.safeParse(message);
     if (!parsed.success || parsed.data.t !== "result")
-      return this.#fail(plugin, "disabled", "Envió un mensaje no válido");
+      return this.#fail(plugin, "disabled", "Sent an invalid message");
     const result = parsed.data;
     if (!plugin.awaiting || plugin.awaiting.tick !== result.tick)
-      return this.#fail(plugin, "disabled", "Respondió a un tick que no se le había pedido");
+      return this.#fail(plugin, "disabled", "Responded to a tick it had not been asked for");
     if (result.commands.length > this.#options.maxCommandsPerTick)
-      return this.#fail(plugin, "disabled", `Más de ${this.#options.maxCommandsPerTick} comandos en un tick`);
+      return this.#fail(
+        plugin,
+        "disabled",
+        `More than ${this.#options.maxCommandsPerTick} commands in one tick`,
+      );
     plugin.inbox.push(result);
     const awaiting = plugin.awaiting;
     plugin.awaiting = null;
@@ -508,7 +513,7 @@ export class PluginHost {
 
   #onSandboxError(plugin: Plugin, error: string): void {
     if (plugin.ready) return plugin.ready({ t: "fatal", message: error });
-    if (this.#isRunning(plugin)) this.#fail(plugin, "crashed", `El sandbox falló: ${error}`);
+    if (this.#isRunning(plugin)) this.#fail(plugin, "crashed", `The sandbox failed: ${error}`);
   }
 
   #fail(plugin: Plugin, status: "failed" | "disabled" | "crashed", reason: string): void {
@@ -531,7 +536,7 @@ export class PluginHost {
     this.#fail(
       plugin,
       "crashed",
-      `No respondió en ${this.#options.hangTimeoutMs} ms (¿bucle infinito?). Se ha detenido el plugin.`,
+      `No response within ${this.#options.hangTimeoutMs} ms (infinite loop?). The plugin has been stopped.`,
     );
   }
 
@@ -599,7 +604,7 @@ export class PluginHost {
       try {
         plugin.endpoint.post(message);
       } catch (err) {
-        this.#fail(plugin, "crashed", `No se pudo enviar el tick: ${(err as Error).message}`);
+        this.#fail(plugin, "crashed", `Could not send the tick: ${(err as Error).message}`);
       }
     }
   }
@@ -641,7 +646,7 @@ export class PluginHost {
         stats.rejected++;
         const entity = "entity" in command ? command.entity : undefined;
         plugin.rejected.push({ op: command.op, ...(entity !== undefined ? { entity } : {}), reason });
-        this.#log(plugin, "warn", `Comando rechazado (${command.op}): ${reason}`);
+        this.#log(plugin, "warn", `Command rejected (${command.op}): ${reason}`);
       }
     }
 
@@ -660,7 +665,7 @@ export class PluginHost {
       plugin.errorTicks++;
       for (const e of result.errors) this.#log(plugin, "error", e);
       if (plugin.errorTicks >= this.#options.maxErrorTicks)
-        return this.#fail(plugin, "disabled", `Desactivado: errores en ${plugin.errorTicks} ticks seguidos`);
+        return this.#fail(plugin, "disabled", `Disabled: errors in ${plugin.errorTicks} consecutive ticks`);
     } else plugin.errorTicks = 0;
 
     const budget = plugin.manifest.limits.tickBudgetMs;
@@ -670,11 +675,11 @@ export class PluginHost {
       return this.#fail(
         plugin,
         "disabled",
-        `Desactivado: supera su presupuesto de ${budget} ms por tick de forma continuada`,
+        `Disabled: continuously exceeds its budget of ${budget} ms per tick`,
       );
     if (plugin.overBudget >= warnAfter && plugin.status === "active") {
       plugin.status = "warning";
-      plugin.reason = `Supera su presupuesto de ${budget} ms por tick (último: ${result.cpuMs.toFixed(1)} ms)`;
+      plugin.reason = `Exceeds its budget of ${budget} ms per tick (last: ${result.cpuMs.toFixed(1)} ms)`;
       this.#log(plugin, "warn", plugin.reason);
       this.#changed();
     } else if (plugin.status === "warning" && plugin.overBudget === 0) {
@@ -693,10 +698,10 @@ export class PluginHost {
       if (!(slot in ui)) continue;
       const reject = (reason: string) => {
         plugin.stats.rejected++;
-        this.#log(plugin, "warn", `UI rechazada (${slot}): ${reason}`);
+        this.#log(plugin, "warn", `UI rejected (${slot}): ${reason}`);
       };
       if (!plugin.granted.has(capability)) {
-        reject(`falta la capacidad ${capability}`);
+        reject(`missing capability ${capability}`);
         continue;
       }
       const value = ui[slot];
@@ -726,13 +731,13 @@ export class PluginHost {
   #applyVictory(plugin: Plugin, victory: unknown): void {
     if (plugin.manifest.id !== this.#gameMode?.id || this.#match.status !== "running") {
       plugin.stats.rejected++;
-      this.#log(plugin, "warn", "Resultado de partida ignorado: solo lo decide el Game Mode activo");
+      this.#log(plugin, "warn", "Match result ignored: only the active Game Mode decides it");
       return;
     }
     const parsed = matchResultSchema.safeParse(victory);
     if (!parsed.success) {
       plugin.stats.rejected++;
-      this.#log(plugin, "warn", "Resultado de partida no válido");
+      this.#log(plugin, "warn", "Invalid match result");
       return;
     }
     const result: MatchResult = {
@@ -742,16 +747,16 @@ export class PluginHost {
       ...(parsed.data.details ? { details: parsed.data.details } : {}),
     };
     this.#match = { mode: plugin.manifest.id, status: "ended", result };
-    this.#log(plugin, "info", `Partida terminada: ${result.reason}`);
+    this.#log(plugin, "info", `Match ended: ${result.reason}`);
     this.#changed();
   }
 
-  /** Aplica un comando. Devuelve el motivo del rechazo o `null` si se aplicó. */
+  /** Applies a command. Returns the reason for the rejection, or `null` if it was applied. */
   #apply(world: World, plugin: Plugin, command: Command): string | null {
     const has = (c: Capability) => plugin.granted.has(c);
     const resolve = (e: number): Entity | undefined => (e < 0 ? plugin.refs.get(e) : e);
-    // «Propias»: las que creó el plugin o las que llevan alguno de sus componentes (quien se lo puso
-    // a la entidad autorizó que el plugin la controle). Destruir solo se permite sobre las creadas.
+    // "Own" entities: those the plugin created or that carry one of its components (whoever added it
+    // to the entity authorized the plugin to control it). Destroying is only allowed on created ones.
     const tagged = (e: Entity) =>
       world.exists(e) && world.componentsOf(e).some((c) => plugin.components.has(c.name));
     const canWrite = (e: Entity, destroy = false) =>
@@ -761,37 +766,37 @@ export class PluginHost {
     const writeDenied = (e: Entity) =>
       has("world.write:own") || has("world.write:any")
         ? world.exists(e)
-          ? "la entidad no es del plugin ni lleva sus componentes (solo world.write:own)"
-          : "la entidad no existe"
-        : "falta la capacidad world.write:own";
+          ? "the entity does not belong to the plugin or carry its components (world.write:own only)"
+          : "the entity does not exist"
+        : "missing capability world.write:own";
 
     try {
       switch (command.op) {
         case "broadcast": {
-          if (!has("net.broadcast")) return "falta la capacidad net.broadcast";
+          if (!has("net.broadcast")) return "missing capability net.broadcast";
           if ((this.#tick - plugin.lastBroadcast) * (this.#runtime?.scheduler.fixedDt ?? 1 / 60) < 1)
-            return "solo se admite un aviso por segundo";
+            return "only one notice per second is allowed";
           plugin.lastBroadcast = this.#tick;
           this.#options.onBroadcast(plugin.manifest.id, command.message);
           return null;
         }
         case "create": {
-          if (!has("world.write:own") && !has("world.write:any")) return "falta la capacidad world.write:own";
-          if (plugin.refs.has(command.ref)) return "id provisional repetido";
+          if (!has("world.write:own") && !has("world.write:any")) return "missing capability world.write:own";
+          if (plugin.refs.has(command.ref)) return "duplicate provisional id";
           if (plugin.owned.size >= plugin.manifest.limits.maxEntities)
-            return `límite de ${plugin.manifest.limits.maxEntities} entidades alcanzado`;
+            return `limit of ${plugin.manifest.limits.maxEntities} entities reached`;
           const entries = Object.entries(command.components).map(([name, data]) => ({
             type: world.registry.get(name),
             name,
             data,
           }));
           const unknown = entries.find((e) => !e.type);
-          if (unknown) return `componente desconocido ${unknown.name}`;
+          if (unknown) return `unknown component ${unknown.name}`;
           for (const e of entries) {
             const check = e.type!.schema.safeParse(e.data);
-            if (!check.success) return `${e.name} no es válido: ${check.error.issues[0]?.message ?? ""}`;
+            if (!check.success) return `${e.name} is not valid: ${check.error.issues[0]?.message ?? ""}`;
           }
-          // Las entidades de plugins son transitorias: no se guardan con el mundo (storage.world llegará más adelante).
+          // Plugin entities are transient: they are not saved with the world (storage.world will come later).
           const entity = world.create({ transient: true });
           for (const e of entries) world.add(entity, e.type!, e.data as never);
           plugin.owned.add(entity);
@@ -803,7 +808,7 @@ export class PluginHost {
         case "remove":
         case "destroy": {
           const entity = resolve(command.entity);
-          if (entity === undefined) return "id provisional desconocido";
+          if (entity === undefined) return "unknown provisional id";
           if (!canWrite(entity, command.op === "destroy")) return writeDenied(entity);
           if (command.op === "destroy") {
             world.destroy(entity);
@@ -811,30 +816,30 @@ export class PluginHost {
             return null;
           }
           const type = world.registry.get(command.component);
-          if (!type) return `componente desconocido ${command.component}`;
+          if (!type) return `unknown component ${command.component}`;
           if (command.op === "remove") world.remove(entity, type);
           else {
             const check = type.schema.safeParse(command.data);
             if (!check.success)
-              return `${command.component} no es válido: ${check.error.issues[0]?.message ?? ""}`;
+              return `${command.component} is not valid: ${check.error.issues[0]?.message ?? ""}`;
             world.add(entity, type, command.data as never);
           }
           return null;
         }
         case "addVelocity":
         case "impulse": {
-          if (!has("physics.impulse")) return "falta la capacidad physics.impulse";
+          if (!has("physics.impulse")) return "missing capability physics.impulse";
           const entity = resolve(command.entity);
-          if (entity === undefined || !world.exists(entity)) return "la entidad no existe";
+          if (entity === undefined || !world.exists(entity)) return "the entity does not exist";
           if (!command.v.every((n) => Number.isFinite(n) && Math.abs(n) <= MAX_IMPULSE))
-            return "vector fuera de rango";
+            return "vector out of range";
           const runtime = this.#runtime;
-          if (!runtime) return "sin motor";
+          if (!runtime) return "no engine";
           const ok =
             command.op === "addVelocity"
               ? runtime.addVelocity(entity, command.v)
               : runtime.applyImpulse(entity, command.v);
-          return ok ? null : "la entidad no es un personaje ni un cuerpo dinámico";
+          return ok ? null : "the entity is not a character or a dynamic body";
         }
       }
     } catch (err) {
@@ -849,7 +854,7 @@ function hasAction(node: UiNode, action: string): boolean {
   return false;
 }
 
-/** Adaptador para cualquier objeto con la interfaz de un Worker (Web Worker del navegador). */
+/** Adapter for any object with the Worker interface (the browser's Web Worker). */
 export interface WorkerLike {
   postMessage(message: unknown): void;
   terminate(): void;
@@ -863,8 +868,8 @@ export function workerSandbox(worker: WorkerLike): SandboxEndpoint {
     post: (message) => worker.postMessage(message),
     listen(onMessage, onError) {
       worker.addEventListener("message", (event) => onMessage(event.data));
-      worker.addEventListener("error", (event) => onError(event.message ?? "error desconocido"));
-      worker.addEventListener("messageerror", () => onError("mensaje no deserializable"));
+      worker.addEventListener("error", (event) => onError(event.message ?? "unknown error"));
+      worker.addEventListener("messageerror", () => onError("message could not be deserialized"));
     },
     terminate: () => worker.terminate(),
   };

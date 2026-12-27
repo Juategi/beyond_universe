@@ -1,7 +1,7 @@
 import { BrowserWindow, type Session } from "electron";
 import { isLocal } from "./local.js";
 
-/** Reenvía /api a la plataforma. Las respuestas son datos. Las navegaciones usan una ventana sin puente. */
+/** Forwards /api to the platform. Responses are data. Navigations use a window without the bridge. */
 export async function relay(platform: string | undefined, community: Session, request: Request) {
   const url = new URL(request.url);
   if (!platform || !isLocal(url) || !url.pathname.startsWith("/api/") || request.destination !== "")
@@ -30,7 +30,7 @@ export async function relay(platform: string | undefined, community: Session, re
   }
 }
 
-/** Abre una página de la plataforma, como el acceso con Steam. `onReturn` avisa al volver a la comunidad. */
+/** Opens a platform page, such as the Steam sign-in. `onReturn` fires on return to the community. */
 export function visit(
   raw: string,
   options: {

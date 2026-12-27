@@ -5,7 +5,7 @@ import { Color3 } from "@babylonjs/core/Maths/math.color.js";
 import { CreateSphere } from "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
 import type { Scene } from "@babylonjs/core/scene.js";
 
-// Franja ecuatorial de 45°. Los polos prolongan el primer y el último píxel.
+// 45° equatorial band. The poles extend the first and last pixels.
 const width = 4096;
 const height = 512;
 const horizon = height / 2;
@@ -59,7 +59,7 @@ function planet(ctx: CanvasRenderingContext2D, random: () => number) {
   ctx.restore();
 }
 
-/** Perfiles periódicos para que no se note el cierre de la panorámica. */
+/** Periodic profiles so the panorama seam is not noticeable. */
 function mountains(ctx: CanvasRenderingContext2D, random: () => number) {
   for (const [base, amplitude, color, face] of [
     [241, 46, "#8785ac", "#c999a8"],

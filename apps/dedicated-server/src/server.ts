@@ -23,7 +23,7 @@ export interface RunningServer {
   command(line: string): Promise<string>;
 }
 interface Options {
-  /** Solo para el anfitrión local. La copia de SQLite tiene prioridad después del primer inicio. */
+  /** Local host only. The SQLite copy takes precedence after the first start. */
   initialWorld?: WorldDocument;
   port?: number;
   dir?: string;
@@ -36,23 +36,23 @@ interface Options {
 
 export async function startServer(config: ServerConfig, opts: Options = {}): Promise<RunningServer> {
   if (!isCompatible(config.universeVersion, UNIVERSE_VERSION))
-    throw new Error("Versión del universo incompatible.");
+    throw new Error("Incompatible universe version.");
   const instance = randomUUID();
   const address = opts.address ? originSchema.parse(opts.address) : "";
   if (config.auth === "steam" && (!address || !opts.key))
-    throw new Error("Steam requiere SERVER_ADDRESS y PLATFORM_PUBLIC_KEY.");
+    throw new Error("Steam requires SERVER_ADDRESS and PLATFORM_PUBLIC_KEY.");
   const listing = config.visibility === "public";
   if (listing && (!opts.directory || !opts.token))
-    throw new Error("Faltan DIRECTORY_URL y DIRECTORY_TOKEN para anunciar este servidor.");
+    throw new Error("DIRECTORY_URL and DIRECTORY_TOKEN are required to announce this server.");
   const directory = opts.directory ? originSchema.parse(opts.directory) + "/api/servers/heartbeat" : "";
   const storage = new Storage(config.world, opts.dir);
   const prepare = async () => {
     if (opts.initialWorld) {
       const world = parseWorldDocument(opts.initialWorld);
       if (world.id !== config.world || world.gameMode !== config.gameMode)
-        throw new Error("El mundo no coincide con la sala.");
+        throw new Error("The world does not match the room.");
       if (!(await storage.worlds.load(config.world)))
-        await storage.save(world, "Copia inicial de la biblioteca");
+        await storage.save(world, "Initial copy from the library");
     }
     return makeRoom(config, storage, opts.dir);
   };
@@ -94,7 +94,7 @@ export async function startServer(config: ServerConfig, opts: Options = {}): Pro
     if (req.method !== "POST" || req.url !== "/join") return send(404, { error: "not_found" });
     const ip = req.socket.remoteAddress ?? "";
     const n = attempts.get(ip) ?? 0;
-    if (n >= 30) return send(429, { error: "Demasiados intentos." });
+    if (n >= 30) return send(429, { error: "Too many attempts." });
     attempts.set(ip, n + 1);
     let steam;
     try {
@@ -108,12 +108,12 @@ export async function startServer(config: ServerConfig, opts: Options = {}): Pro
       steam = authorize(JSON.parse(body), config, instance, opts.key ?? "", address);
       if (steam && storage.banned(steam)) throw new Error();
     } catch {
-      return send(403, { error: "Revisa la contraseña, la sesión Steam y tu acceso al servidor." });
+      return send(403, { error: "Check the password, your Steam session and your access to the server." });
     }
     try {
       return send(200, seatSchema.parse(await matchMaker.joinById(roomId, { steam })));
     } catch {
-      return send(409, { error: "No hay plazas disponibles." });
+      return send(409, { error: "No slots available." });
     }
   });
   const transport = new WebSocketTransport({ server: http, maxPayload: 4096 });
@@ -148,7 +148,7 @@ export async function startServer(config: ServerConfig, opts: Options = {}): Pro
       });
       if (!response.ok) throw new Error();
     } catch {
-      console.warn("No se pudo actualizar el directorio de servidores.");
+      console.warn("Could not update the server directory.");
     }
   };
   let pending = announce(listing);

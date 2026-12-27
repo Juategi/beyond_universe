@@ -2,7 +2,7 @@ import type { MatchState, PluginUi } from "@universe/plugin-runtime";
 import type { UiNode } from "@universe/plugin-sdk";
 import { useEffect, useState } from "react";
 
-/** Reloj de simulación: tick actual y duración del tick. */
+/** Simulation clock: current tick and tick duration. */
 export interface SimClock {
   tick: () => number;
   fixedDt: number;
@@ -14,7 +14,7 @@ export function formatTime(seconds: number): string {
   return `${minutes}:${(s - minutes * 60).toFixed(2).padStart(5, "0")}`;
 }
 
-/** Dibuja un árbol de UI declarativa. Solo texto y controles propios: nunca HTML del plugin. */
+/** Draws a declarative UI tree. Only text and our own controls: never HTML from the plugin. */
 export function UiView({
   node,
   clock,
@@ -94,7 +94,7 @@ function Timer({
   );
 }
 
-/** HUD de todos los plugins, arriba en el centro. */
+/** HUD of all plugins, at the top center. */
 export function PluginHud({
   items,
   clock,
@@ -117,7 +117,7 @@ export function PluginHud({
   );
 }
 
-/** Pantallas de plugins y, al terminar la partida, el resultado con las opciones de seguir. */
+/** Plugin screens and, when the match ends, the result with the options to continue. */
 export function MatchOverlay({
   items,
   match,
@@ -143,11 +143,11 @@ export function MatchOverlay({
   const result = match.result;
   const won = result?.winners.includes(player);
   return (
-    <div className="match-overlay" role="dialog" aria-label={ended ? "Fin de la partida" : "Plugin"}>
+    <div className="match-overlay" role="dialog" aria-label={ended ? "Match over" : "Plugin"}>
       <div className="match-card">
         {ended && result && (
           <>
-            <h2 className={won ? "win" : "lose"}>{won ? "¡VICTORIA!" : "FIN DE LA PARTIDA"}</h2>
+            <h2 className={won ? "win" : "lose"}>{won ? "VICTORY!" : "MATCH OVER"}</h2>
             <p className="ui-muted">{result.reason}</p>
             {result.time !== undefined && <p className="match-time">{formatTime(result.time)}</p>}
             {result.details && result.details.length > 0 && (
@@ -164,14 +164,14 @@ export function MatchOverlay({
           <div className="match-actions">
             {onRestart && (
               <button type="button" onClick={onRestart}>
-                Repetir
+                Play again
               </button>
             )}
             <button type="button" onClick={onDismiss}>
-              Seguir explorando
+              Keep exploring
             </button>
             <button type="button" onClick={onExit}>
-              Menú
+              Menu
             </button>
           </div>
         )}

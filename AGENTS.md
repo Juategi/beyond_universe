@@ -1,406 +1,410 @@
-# AGENTS.md — El proyecto Universe y cómo trabajar en él
+# AGENTS.md — The Universe project and how to work on it
 
-Guía para agentes de IA (y personas) que contribuyen al universo. Explica qué es el proyecto, cada una de sus partes y las reglas de trabajo. Léela entera antes de modificar nada. El estado actual y lo que queda por hacer están en [PROGRESO.md](PROGRESO.md).
+Guide for AI agents (and people) who contribute to the universe. It explains what the project is, each of its parts and the working rules. Read all of it before changing anything. The current status and what is left to do are in [PROGRESS.md](PROGRESS.md).
 
-> **Fase 13 vigente.** El juego de web y escritorio abre directamente `apps/client/src/Player.tsx`, con un humano animado, suelo, cámara y el tablón de propuestas (tecla P). Lo demás lo añade la comunidad mediante pull requests votadas. Si trabajas en una de ellas, puedes ampliar el juego con lo que pida tu persona, y solo con eso. Sin ese encargo, no añadas mecánicas, objetos, menús ni audio por iniciativa propia. Consulta [CONTRIBUTING.md](CONTRIBUTING.md) y el [ADR 0016](docs/adr/0016-propuestas-por-pull-request.md).
+> **English only.** English is the only language accepted in this repository: code, identifiers, comments, tests, interface, documentation, commits and pull requests. It does not matter which language you use to talk to your person. See rule 8 in [section 7](#7-non-negotiable-rules).
+
+> **Phase 13 in force.** The web and desktop game opens `apps/client/src/Player.tsx` directly, with an animated human, a ground, a camera and the proposals board (P key). Everything else is added by the community through voted pull requests. If you are working on one of them, you may extend the game with what your person asks for, and only with that. Without that assignment, do not add mechanics, objects, menus or audio on your own initiative. See [CONTRIBUTING.md](CONTRIBUTING.md) and [ADR 0016](docs/adr/0016-proposals-by-pull-request.md).
 >
-> Las siguientes secciones describen también los subsistemas de fases anteriores, conservados para desarrollo y pruebas de regresión en `workshop`. No forman parte del juego que se abre. Consulta el [ADR 0015](docs/adr/0015-personaje.md).
+> The following sections also describe the subsystems from earlier phases, kept for development and regression testing in `workshop`. They are not part of the game that opens. See [ADR 0015](docs/adr/0015-character.md).
 
-## 1. Qué es Universe
+## 1. What Universe is
 
-Universe es un videojuego 3D cuyo propósito es que **los jugadores y sus agentes de IA construyan el propio juego**. El motor ofrece un mundo, un personaje y herramientas. Las mecánicas, los modos de juego y el contenido los añade la comunidad como **plugins** y **Game Modes**, mediante propuestas que se votan.
+Universe is a 3D video game whose purpose is for **players and their AI agents to build the game itself**. The engine provides a world, a character and tools. Mechanics, game modes and content are added by the community as **plugins** and **Game Modes**, through proposals that are voted on.
 
-Ideas que guían todo el diseño:
+Ideas that guide the whole design:
 
-- **Motor neutral.** El núcleo no tiene combate, inventario, vida ni puntuación. Todo eso es una extensión.
-- **Los plugins nunca tocan el motor gráfico.** Describen el mundo con datos (entidades y componentes) y el núcleo los traduce a Babylon.js. Así se pueden aislar en un sandbox, serializar, enviar por red y probar sin GPU.
-- **Todo el estado del mundo es serializable** (JSON validado con Zod).
-- **El mismo código corre en solitario y en servidor.** Un mundo de un jugador es un «servidor local» sin red.
-- **Multijugador autohosteado.** Los servidores de juego los alojan los jugadores; el proyecto no opera infraestructura de juego.
-- **Cuentas solo de Steam.** La identidad de una persona es su SteamID64.
-- **Nada simulado sin avisar.** Lo que no funciona aún se marca como «pendiente» en la interfaz y en la documentación.
+- **Neutral engine.** The core has no combat, inventory, health or score. All of that is an extension.
+- **Plugins never touch the graphics engine.** They describe the world with data (entities and components) and the core translates it to Babylon.js. That way they can be isolated in a sandbox, serialized, sent over the network and tested without a GPU.
+- **All world state is serializable** (JSON validated with Zod).
+- **The same code runs in single-player and on a server.** A single-player world is a "local server" without a network.
+- **Self-hosted multiplayer.** Game servers are hosted by the players; the project does not operate game infrastructure.
+- **Steam accounts only.** A person's identity is their SteamID64.
+- **Nothing simulated without saying so.** Whatever does not work yet is marked as "pending" in the interface and in the documentation.
 
-Tecnología: TypeScript estricto en un monorepo pnpm + Turborepo; Babylon.js 9 (WebGPU con WebGL2 de reserva) y física Havok; React 19 + Vite para la interfaz; Fastify para los servicios; Zod para validar; Vitest para los tests.
+Technology: strict TypeScript in a pnpm + Turborepo monorepo; Babylon.js 9 (WebGPU with WebGL2 as a fallback) and Havok physics; React 19 + Vite for the interface; Fastify for the services; Zod for validation; Vitest for the tests.
 
-Documentos de referencia:
+Reference documents:
 
-| Documento                                    | Contenido                                                   |
-| -------------------------------------------- | ----------------------------------------------------------- |
-| [docs/PROMPT.md](docs/PROMPT.md)             | La visión y los requisitos originales del proyecto          |
-| [docs/PLAN.md](docs/PLAN.md)                 | El plan completo: decisiones, arquitectura y las fases 0–12 |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | La arquitectura vigente y qué funciona en cada fase         |
-| [docs/PLUGINS.md](docs/PLUGINS.md)           | Guía para escribir plugins y Game Modes                     |
-| [docs/adr/](docs/adr/)                       | Decisiones razonadas (ADR 0001–0017)                        |
-| [PROGRESO.md](PROGRESO.md)                   | Fase actual, lo hecho, lo pendiente y los límites conocidos |
+| Document                                     | Content                                                         |
+| -------------------------------------------- | --------------------------------------------------------------- |
+| [docs/PROMPT.md](docs/PROMPT.md)             | The project's original vision and requirements                  |
+| [docs/PLAN.md](docs/PLAN.md)                 | The full plan: decisions, architecture and phases 0–12          |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The current architecture and what works in each phase           |
+| [docs/PLUGINS.md](docs/PLUGINS.md)           | Guide to writing plugins and Game Modes                         |
+| [docs/adr/](docs/adr/)                       | Reasoned decisions (ADR 0001–0017)                              |
+| [PROGRESS.md](PROGRESS.md)                   | Current phase, what is done, what is pending, known limitations |
 
-## 2. Quién opera qué
+## 2. Who operates what
 
-| Pieza                                                                | Quién la opera | Estado                                        |
-| -------------------------------------------------------------------- | -------------- | --------------------------------------------- |
-| Servidor de votos (acceso con Steam y votos de las pull requests)    | El proyecto    | En otro repositorio (ADR 0017)                |
-| Plataforma de las fases 6–8 (propuestas, API de agentes, directorio) | El proyecto    | Solo en `workshop`, sin desplegar             |
-| Repositorio, propuestas y CI                                         | El proyecto    | Pull requests de GitHub (ADR 0016)            |
-| Directorio de servidores públicos (solo un listado)                  | El proyecto    | Latido autenticado y caducidad en 60 segundos |
-| Servidores de juego y sus mundos                                     | Los jugadores  | Colyseus, Havok, plugins aislados y SQLite    |
-| Mundos de un jugador                                                 | El jugador     | IndexedDB en web y archivos en escritorio     |
+| Piece                                                      | Who operates it | Status                                         |
+| ---------------------------------------------------------- | --------------- | ---------------------------------------------- |
+| Votes server (Steam sign-in and votes on pull requests)    | The project     | In another repository (ADR 0017)               |
+| Platform from phases 6–8 (proposals, agent API, directory) | The project     | Only in `workshop`, not deployed               |
+| Repository, proposals and CI                               | The project     | GitHub pull requests (ADR 0016)                |
+| Directory of public servers (just a listing)               | The project     | Authenticated heartbeat, expires in 60 seconds |
+| Game servers and their worlds                              | The players     | Colyseus, Havok, isolated plugins and SQLite   |
+| Single-player worlds                                       | The player      | IndexedDB on the web and files on desktop      |
 
-El coste de infraestructura del proyecto no crece con el número de jugadores, solo con la actividad de la comunidad.
+The project's infrastructure cost does not grow with the number of players, only with the activity of the community.
 
-## 3. Mapa del repositorio
+## 3. Repository map
 
-La última columna corresponde al flujo de propuestas de las fases 6–8, que solo sigue en `workshop`. Una pull request puede tocar cualquier ruta que necesite, y un mantenedor la revisa antes de integrarla.
+The last column belongs to the proposal flow of phases 6–8, which only remains in `workshop`. A pull request can touch any path it needs, and a maintainer reviews it before merging.
 
-| Ruta                      | Qué contiene                                       | ¿Puede tocarlo una propuesta?   |
-| ------------------------- | -------------------------------------------------- | ------------------------------- |
-| `apps/client`             | Cliente del juego (Vite + React + motor)           | Solo propuestas de arquitectura |
-| `apps/platform`           | API de gobernanza (Fastify)                        | Solo propuestas de arquitectura |
-| `apps/desktop`            | Electron, biblioteca en archivos y salas privadas  | Solo propuestas de arquitectura |
-| `apps/dedicated-server`   | Servidor de juego autohosteable (CLI)              | Solo propuestas de arquitectura |
-| `packages/engine`         | ECS, formato de mundo, render, física, editor      | Solo propuestas de arquitectura |
-| `packages/plugin-sdk`     | API pública para autores de plugins                | Solo propuestas de arquitectura |
-| `packages/plugin-runtime` | Host de plugins: sandbox, validación, Game Modes   | Solo propuestas de arquitectura |
-| `packages/plugin-tools`   | CLI `universe-plugin build`                        | Solo propuestas de arquitectura |
-| `packages/protocol`       | Protocolo de red y esquema de `server.yaml`        | Solo propuestas de arquitectura |
-| `packages/shared`         | Versión del universo, semver, esquemas comunes     | Solo propuestas de arquitectura |
-| `packages/contrib`        | Reglas de rutas por categoría de propuesta         | Solo propuestas de arquitectura |
-| `plugins/<id>/`           | Plugins de contenido y sistemas                    | Sí, solo su propia carpeta      |
-| `gamemodes/<id>/`         | Game Modes                                         | Sí, solo su propia carpeta      |
-| `worlds/`                 | Mundos semilla                                     | Propuestas de contenido         |
-| `infra/`                  | `docker-compose` con PostgreSQL para la plataforma | Solo propuestas de arquitectura |
-| `docs/`                   | Visión, plan, arquitectura, guías y ADR            | Según lo que documente          |
+| Path                      | What it contains                                  | Can a proposal touch it?     |
+| ------------------------- | ------------------------------------------------- | ---------------------------- |
+| `apps/client`             | Game client (Vite + React + engine)               | Architecture proposals only  |
+| `apps/platform`           | Governance API (Fastify)                          | Architecture proposals only  |
+| `apps/desktop`            | Electron, file-based library and private rooms    | Architecture proposals only  |
+| `apps/dedicated-server`   | Self-hostable game server (CLI)                   | Architecture proposals only  |
+| `packages/engine`         | ECS, world format, render, physics, editor        | Architecture proposals only  |
+| `packages/plugin-sdk`     | Public API for plugin authors                     | Architecture proposals only  |
+| `packages/plugin-runtime` | Plugin host: sandbox, validation, Game Modes      | Architecture proposals only  |
+| `packages/plugin-tools`   | `universe-plugin build` CLI                       | Architecture proposals only  |
+| `packages/protocol`       | Network protocol and `server.yaml` schema         | Architecture proposals only  |
+| `packages/shared`         | Universe version, semver, common schemas          | Architecture proposals only  |
+| `packages/contrib`        | Path rules by proposal category                   | Architecture proposals only  |
+| `plugins/<id>/`           | Content and system plugins                        | Yes, only its own folder     |
+| `gamemodes/<id>/`         | Game Modes                                        | Yes, only its own folder     |
+| `worlds/`                 | Seed worlds                                       | Content proposals            |
+| `infra/`                  | `docker-compose` with PostgreSQL for the platform | Architecture proposals only  |
+| `docs/`                   | Vision, plan, architecture, guides and ADRs       | Depends on what it documents |
 
-Las reglas exactas de rutas están implementadas en `packages/contrib/src/paths.ts` (`checkProposalPath`).
+The exact path rules are implemented in `packages/contrib/src/paths.ts` (`checkProposalPath`).
 
-Grafo de dependencias:
+Dependency graph:
 
 ```
 client ─► engine ─► @babylonjs/core, havok, loaders, materials
 client ─► plugin-runtime ─► engine, plugin-sdk, shared
-client ─► worlds, plugins/jump-pads, gamemodes/checkpoint-race (bundle + manifiesto)
-plugins/*, gamemodes/* ─► plugin-sdk (y plugin-tools para construir)
+client ─► worlds, plugins/jump-pads, gamemodes/checkpoint-race (bundle + manifest)
+plugins/*, gamemodes/* ─► plugin-sdk (and plugin-tools to build)
 platform ─► shared, contrib, plugin-sdk
-desktop ─► Electron, cliente compilado, engine/storage, engine/files, protocol, servidor dedicado
+desktop ─► Electron, built client, engine/storage, engine/files, protocol, dedicated server
 dedicated-server ─► engine, plugin-runtime, plugin-sdk, protocol, shared, Colyseus, isolated-vm
 client ─► protocol, @colyseus/sdk
 platform ─► protocol
-contrib (sin dependencias internas)
+contrib (no internal dependencies)
 ```
 
-### El servidor de votos está en otro repositorio
+### The votes server is in another repository
 
-Se llama [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes), es privado y pertenece al mantenedor (ADR 0017). Aquí no hay código suyo.
+It is called [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes), it is private and it belongs to the maintainer (ADR 0017). None of its code is here.
 
-- **Dónde está.** En el equipo del mantenedor, en la carpeta `beyond_universe_votes`, junto a la carpeta principal de este repositorio. Si falta, se descarga con `gh repo clone Juategi/beyond_universe_votes`. Una copia de trabajo de `.claude/worktrees` no la tiene al lado.
-- **Qué contiene.** El acceso con Steam, los votos, su base de datos, la composición de Docker que sirve el juego web y los votos, y las copias de seguridad. Su `README.md` explica cómo arrancarlo, actualizarlo y publicarlo.
-- **Cuándo tocarlo.** Solo si el mantenedor lo pide. Se espera que siempre sea igual. Si trabajas en una propuesta no lo necesitas ni tendrás acceso, y te basta con el servidor ficticio (`pnpm --filter @universe/client votes`).
-- **Si cambia el formato de `/api`.** Actualiza primero ese servidor (`src/github.ts` y `src/votes.ts`) y después este repositorio (`packages/shared/src/pulls.ts` y `apps/client/e2e/votes.mjs`). Allí, `pnpm test:local` comprueba que el juego de `main` se entiende con él.
-- **Despliegue local.** Sirve el juego de `main` en http://localhost:5170. No se actualiza solo. Para publicar un cambio del juego, ejecuta allí `docker compose up -d --build --wait`.
+- **Where it is.** On the maintainer's computer, in the `beyond_universe_votes` folder, next to this repository's main folder. If it is missing, download it with `gh repo clone Juategi/beyond_universe_votes`. A working copy in `.claude/worktrees` does not have it alongside.
+- **What it contains.** Steam sign-in, the votes, their database, the Docker composition that serves the web game and the votes, and the backups. Its `README.md` explains how to start, update and publish it.
+- **When to touch it.** Only if the maintainer asks. It is expected to always stay the same. If you are working on a proposal you do not need it and will not have access, and the fake server is enough (`pnpm --filter @universe/client votes`).
+- **If the `/api` format changes.** Update that server first (`src/github.ts` and `src/votes.ts`) and then this repository (`packages/shared/src/pulls.ts` and `apps/client/e2e/votes.mjs`). There, `pnpm test:local` checks that the game on `main` works with it.
+- **Local deployment.** It serves the game from `main` at http://localhost:5170. It does not update by itself. To publish a change to the game, run `docker compose up -d --build --wait` there.
 
-## 4. Cada parte en detalle
+## 4. Each part in detail
 
-### 4.1 `packages/engine` — el motor
+### 4.1 `packages/engine` — the engine
 
-El núcleo del juego. No sabe nada de plugins concretos ni de mecánicas: solo entidades, componentes y sistemas.
+The core of the game. It knows nothing about specific plugins or mechanics: only entities, components and systems.
 
 - **ECS** (`src/ecs/`)
-  - `World`: entidades numéricas con componentes de datos. Cada componente se valida con su esquema Zod al añadirlo.
-  - Consultas (`query`), eventos de alta y baja (`onAdded`, `onRemoved`) y recursos tipados (`defineResource`).
-  - **Entidades transitorias** (los personajes de los jugadores, lo que crean los plugins): no se guardan con el mundo.
-  - **Componentes huérfanos**: los que el motor no sabe interpretar (plugin ausente, versión desconocida). Se conservan intactos y se vuelven a escribir al guardar.
-  - `defineComponent("espacio:Nombre", schema, { version, migrations })`: cada componente tiene versión y migraciones paso a paso (n → n+1).
+  - `World`: numeric entities with data components. Each component is validated with its Zod schema when it is added.
+  - Queries (`query`), add and remove events (`onAdded`, `onRemoved`) and typed resources (`defineResource`).
+  - **Transient entities** (the players' characters, whatever plugins create): they are not saved with the world.
+  - **Orphan components**: the ones the engine cannot interpret (missing plugin, unknown version). They are kept intact and written back when saving.
+  - `defineComponent("space:Name", schema, { version, migrations })`: each component has a version and step-by-step migrations (n → n+1).
 - **Scheduler** (`src/ecs/scheduler.ts`)
-  - Fases `pre` (una vez por frame: entrada), `fixed` (paso fijo de 1/60 s: simulación) y `frame` (después de los ticks: cámara y render).
-  - Como mucho 5 ticks por frame. En pausa (modo edición) no hay ticks fijos.
-  - `SystemOrder` fija el orden de referencia de los sistemas del núcleo.
-- **Componentes del núcleo** (`src/components/core.ts`):
-  - `core:Transform`: posición, rotación (cuaternión) y escala.
+  - Phases `pre` (once per frame: input), `fixed` (fixed step of 1/60 s: simulation) and `frame` (after the ticks: camera and render).
+  - At most 5 ticks per frame. When paused (edit mode) there are no fixed ticks.
+  - `SystemOrder` sets the reference order of the core systems.
+- **Core components** (`src/components/core.ts`):
+  - `core:Transform`: position, rotation (quaternion) and scale.
   - `core:Name`.
-  - `core:Renderable`: forma (`box`, `sphere`, `cylinder`, `capsule`, `torus` o `model` glTF), material (`standard`, `grid`, `wireframe`) y visibilidad.
-  - `core:PhysicsBody`: estático, dinámico o animado.
-  - `core:CharacterController`, `core:PlayerControlled` y `core:SpawnPoint`.
-- **Formato de mundo** (`src/world-format/document.ts`): documento `universe.world` v1.
-  - Metadatos, `settings` (gravedad, cielo, luces, `killZ`), `gameMode`, `rules` y `plugins`. Este último es el lockfile del mundo, con versiones exactas.
-  - Entidades con `{ v, data }` por componente.
-  - Al cargar se migra lo que se puede y lo demás queda como huérfano. Los errores se explican en español.
-- **Persistencia** (`src/storage/`): `WorldStore` guarda cada versión como **revisión inmutable** (se conservan 20) sobre un backend clave-valor: memoria, IndexedDB (navegador) o archivos con escritura atómica (Node y escritorio; `@universe/engine/node`). La entrada `@universe/engine/storage` exporta el almacén y `parseWorldDocument` sin Babylon, para el menú del cliente; un test impide que arrastre Babylon.
-- **Render** (`src/babylon/`): `RenderBridge` crea y actualiza mallas de Babylon a partir de los componentes. Los modelos glTF solo se admiten con rutas relativas o URIs `data:` (`isAllowedAssetUrl`).
-- **Física** (`src/physics/`): Havok detrás de la interfaz `PhysicsPort`.
-  - El paso lo da el scheduler, no `scene.render()`, para que cliente y servidor simulen igual.
-  - `addVelocity` y `applyImpulse` sirven para lanzar personajes y cuerpos.
-- **Sistemas** (`src/systems/`):
-  - `CharacterSystem`: personaje con `PhysicsCharacterController` (caminar, correr, saltar, control en el aire, vuelta al punto de aparición por debajo de `killZ`).
+  - `core:Renderable`: shape (`box`, `sphere`, `cylinder`, `capsule`, `torus` or glTF `model`), material (`standard`, `grid`, `wireframe`) and visibility.
+  - `core:PhysicsBody`: static, dynamic or animated.
+  - `core:CharacterController`, `core:PlayerControlled` and `core:SpawnPoint`.
+- **World format** (`src/world-format/document.ts`): `universe.world` v1 document.
+  - Metadata, `settings` (gravity, sky, lights, `killZ`), `gameMode`, `rules` and `plugins`. The latter is the world's lockfile, with exact versions.
+  - Entities with `{ v, data }` per component.
+  - On load, whatever can be migrated is migrated and the rest stays as orphans. Errors are explained in readable messages.
+- **Persistence** (`src/storage/`): `WorldStore` saves each version as an **immutable revision** (20 are kept) on top of a key-value backend: memory, IndexedDB (browser) or files with atomic writes (Node and desktop; `@universe/engine/node`). The `@universe/engine/storage` entry exports the store and `parseWorldDocument` without Babylon, for the client menu; a test prevents it from pulling in Babylon.
+- **Render** (`src/babylon/`): `RenderBridge` creates and updates Babylon meshes from the components. glTF models are only allowed with relative paths or `data:` URIs (`isAllowedAssetUrl`).
+- **Physics** (`src/physics/`): Havok behind the `PhysicsPort` interface.
+  - The step is driven by the scheduler, not by `scene.render()`, so that client and server simulate the same way.
+  - `addVelocity` and `applyImpulse` are used to launch characters and bodies.
+- **Systems** (`src/systems/`):
+  - `CharacterSystem`: character with `PhysicsCharacterController` (walk, run, jump, air control, return to the spawn point below `killZ`).
   - `PhysicsSystem`.
-  - `FollowCamera`: tercera persona en juego, cámara libre en edición. `setControls` aplica la sensibilidad y la inversión del eje vertical elegidas en SETTINGS.
+  - `FollowCamera`: third person in play, free camera in edit. `setControls` applies the sensitivity and vertical axis inversion chosen in SETTINGS.
   - `LocalInputSystem`.
-- **Entrada** (`src/input/`): acciones abstractas (`move`, `jump`, `sprint`, `yaw`) en el recurso `PlayerInputs`, nunca teclas. Es lo que viajará al servidor en multijugador.
-- **Runtime** (`src/runtime.ts`): une todo lo anterior. `createRuntime({ renderer, havok, world, registry? })`, `spawnPlayer`, `setMode("play" | "edit")`, `step(n)` (tests y servidor), `start()` (bucle del navegador) y `save()`.
-- **Editor** (`src/editor/`): toda edición pasa por `Editor`, que da validación y deshacer/rehacer (`place`, `placePrefab`, `update`, `remove`, `duplicate`, `removeComponent`, `undo`, `redo`), además de gizmos y selección con clic.
-- **Sin GPU**: `createHeadlessRenderer()` (Babylon `NullEngine`) y `loadHavokForNode()` permiten probar la lógica de escena en Node.
+- **Input** (`src/input/`): abstract actions (`move`, `jump`, `sprint`, `yaw`) in the `PlayerInputs` resource, never keys. This is what will travel to the server in multiplayer.
+- **Runtime** (`src/runtime.ts`): ties all of the above together. `createRuntime({ renderer, havok, world, registry? })`, `spawnPlayer`, `setMode("play" | "edit")`, `step(n)` (tests and server), `start()` (browser loop) and `save()`.
+- **Editor** (`src/editor/`): every edit goes through `Editor`, which provides validation and undo/redo (`place`, `placePrefab`, `update`, `remove`, `duplicate`, `removeComponent`, `undo`, `redo`), as well as gizmos and click selection.
+- **Without a GPU**: `createHeadlessRenderer()` (Babylon `NullEngine`) and `loadHavokForNode()` make it possible to test scene logic in Node.
 
-### 4.2 `packages/plugin-sdk` — la API para autores
+### 4.2 `packages/plugin-sdk` — the API for authors
 
-Lo único que puede importar un plugin.
+The only thing a plugin can import.
 
-- `definePlugin`, `component` (componentes con Zod), `defineSystem` (consultas por nombre y `onTick`), prefabs para el editor.
-- `defineGameMode` con `rules`, `onStart`, `onPlayerJoin` / `onPlayerLeave`, `checkVictory` y `onEnd`.
+- `definePlugin`, `component` (components with Zod), `defineSystem` (queries by name and `onTick`), prefabs for the editor.
+- `defineGameMode` with `rules`, `onStart`, `onPlayerJoin` / `onPlayerLeave`, `checkVictory` and `onEnd`.
 - `PluginContext` (`ctx`):
   - `world`: `create`, `set`, `remove`, `destroy`, `resolve`.
   - `physics`: `addVelocity`, `impulse`.
   - `input.get`, `players.list`.
-  - `ui.setHud` / `ui.setScreen` y `net.broadcast` para avisos de sala.
-  - `log` / `warn`, más `tick`, `time` y `fixedDt`.
-- UI declarativa (`ui.text`, `ui.timer`, `ui.progress`, `ui.button`, `ui.list`, `ui.row`, `ui.column`).
-- `CAPABILITIES`, el esquema del manifiesto `plugin.json` (`pluginManifestSchema`), `CapabilityError`.
-- Tipos y nombres de los componentes del núcleo (`CORE`, `TransformData`…). Un test comprueba que coinciden con el motor.
-- Reexporta `z` (Zod).
+  - `ui.setHud` / `ui.setScreen` and `net.broadcast` for room announcements.
+  - `log` / `warn`, plus `tick`, `time` and `fixedDt`.
+- Declarative UI (`ui.text`, `ui.timer`, `ui.progress`, `ui.button`, `ui.list`, `ui.row`, `ui.column`).
+- `CAPABILITIES`, the `plugin.json` manifest schema (`pluginManifestSchema`), `CapabilityError`.
+- Types and names of the core components (`CORE`, `TransformData`…). A test checks that they match the engine.
+- Re-exports `z` (Zod).
 
-### 4.3 `packages/plugin-runtime` — el host de plugins
+### 4.3 `packages/plugin-runtime` — the plugin host
 
-Ejecuta los plugins de forma aislada y decide qué cambios llegan al mundo. Detalles en ADR 0007 y 0008.
+Runs plugins in isolation and decides which changes reach the world. Details in ADR 0007 and 0008.
 
-- **Sandbox**: un Web Worker por plugin en el navegador y `worker_threads` en Node para tests e `isolated-vm` en el servidor dedicado.
-  - El código del plugin es un bundle CommonJS evaluado con un `require` que solo resuelve el SDK y Zod.
-  - Se eliminan del ámbito global la red, el almacenamiento y los workers.
-- **Protocolo** (`protocol.ts`): mensajes validados con Zod.
-  - En cada tick, el host envía una instantánea con solo las consultas que declaró el plugin.
-  - El plugin responde con un lote de comandos, que se aplica al principio del tick siguiente (un tick de latencia).
-- **Validación**: cada comando se comprueba contra las capacidades concedidas, la propiedad de la entidad, el esquema del componente, el límite de entidades y el rango de los vectores. La UI y los resultados de partida también se validan.
-- **Vigilancia**:
-  - Un bucle infinito en `onTick` (1 s) o en `onLoad` (3 s) detiene solo ese plugin.
-  - Superar el presupuesto por tick de forma continuada → aviso y, después, desactivación.
-  - Errores continuados o mensajes mal formados → desactivación.
-- **Esquemas de componentes**: el plugin envía JSON Schema y el host solo acepta un subconjunto seguro (`schema.ts`), que convierte a Zod. El editor genera los formularios con la misma descripción.
-- **Lockfile** (`resolve.ts`): `resolvePlugins` decide qué cargar a partir de `plugins` del mundo y del catálogo. Además, se verifica la integridad del código (`sha256-…`).
-- **Game Modes**: solo se carga el que elige el mundo, con sus reglas. `host.match` expone el estado de la partida (`none`, `running`, `ended` o `failed`), y `host.ui()` y `host.uiAction()` conectan con la interfaz.
-- Permisos por tipo de plugin (`permissions.ts`): `world.write:any` solo se concede a Game Modes.
+- **Sandbox**: one Web Worker per plugin in the browser, `worker_threads` in Node for tests and `isolated-vm` on the dedicated server.
+  - The plugin's code is a CommonJS bundle evaluated with a `require` that only resolves the SDK and Zod.
+  - Network, storage and workers are removed from the global scope.
+- **Protocol** (`protocol.ts`): messages validated with Zod.
+  - On each tick, the host sends a snapshot with only the queries the plugin declared.
+  - The plugin responds with a batch of commands, which is applied at the start of the next tick (one tick of latency).
+- **Validation**: each command is checked against the granted capabilities, the ownership of the entity, the component schema, the entity limit and the range of the vectors. The UI and match results are also validated.
+- **Watchdog**:
+  - An infinite loop in `onTick` (1 s) or in `onLoad` (3 s) stops only that plugin.
+  - Continuously exceeding the per-tick budget → warning and, later, deactivation.
+  - Continuous errors or malformed messages → deactivation.
+- **Component schemas**: the plugin sends JSON Schema and the host only accepts a safe subset (`schema.ts`), which it converts to Zod. The editor generates its forms from the same description.
+- **Lockfile** (`resolve.ts`): `resolvePlugins` decides what to load from the world's `plugins` and the catalog. The integrity of the code is also verified (`sha256-…`).
+- **Game Modes**: only the one chosen by the world is loaded, with its rules. `host.match` exposes the state of the match (`none`, `running`, `ended` or `failed`), and `host.ui()` and `host.uiAction()` connect it to the interface.
+- Permissions by plugin type (`permissions.ts`): `world.write:any` is only granted to Game Modes.
 
 ### 4.4 `packages/plugin-tools` — `universe-plugin build`
 
-CLI en JavaScript sin compilar (funciona antes de construir el monorepo).
+JavaScript CLI that needs no compilation (it works before the monorepo is built).
 
-- Valida `plugin.json` y que la carpeta se llame como el `id`.
-- Empaqueta `src/index.ts` con esbuild en CommonJS, sin más imports que el SDK y Zod. Un import de Node o de npm hace fallar el build.
-- Limita el tamaño del bundle.
-- Escribe `dist/index.js` y `dist/meta.json` con la huella de integridad.
+- Validates `plugin.json` and that the folder is named after the `id`.
+- Bundles `src/index.ts` with esbuild as CommonJS, with no imports other than the SDK and Zod. A Node or npm import makes the build fail.
+- Limits the size of the bundle.
+- Writes `dist/index.js` and `dist/meta.json` with the integrity hash.
 
-### 4.5 `plugins/jump-pads` — plugin de ejemplo
+### 4.5 `plugins/jump-pads` — example plugin
 
-Plataformas que lanzan hacia arriba a jugadores y objetos dinámicos.
+Pads that launch players and dynamic objects upward.
 
-- Componente `jump-pads:JumpPad` (fuerza y espera) y prefab «Plataforma de salto».
-- Capacidades: `world.read` y `physics.impulse`.
-- La geometría de la zona de salto está en `src/pads.ts`, con tests unitarios.
-- No hay ni una línea suya en el motor.
+- `jump-pads:JumpPad` component (force and cooldown) and "Jump pad" prefab.
+- Capabilities: `world.read` and `physics.impulse`.
+- The geometry of the jump area is in `src/pads.ts`, with unit tests.
+- There is not a single line of it in the engine.
 
-### 4.6 `gamemodes/checkpoint-race` — Game Mode de ejemplo
+### 4.6 `gamemodes/checkpoint-race` — example Game Mode
 
-Carrera por anillos de control.
+Race through checkpoint rings.
 
-- Componente `checkpoint-race:Checkpoint` (orden y radio) y prefab «Anillo de control» (toroide vertical).
-- Reglas: vueltas, cuenta atrás y tiempo límite.
-- Partida:
-  - Cuenta atrás con el jugador retenido en la salida (por eso usa `world.write:any`, solo disponible para Game Modes).
-  - Marcador sobre el siguiente anillo y HUD con cronómetro.
-  - Termina en victoria con tiempo y parciales, o sin ganador si se agota el tiempo.
-- La lógica de carrera es una función pura (`src/race.ts`) con tests.
+- `checkpoint-race:Checkpoint` component (order and radius) and "Checkpoint ring" prefab (vertical torus).
+- Rules: laps, countdown and time limit.
+- Match:
+  - Countdown with the player held at the start (that is why it uses `world.write:any`, only available to Game Modes).
+  - Marker over the next ring and HUD with a stopwatch.
+  - Ends in victory with time and splits, or without a winner if time runs out.
+- The race logic is a pure function (`src/race.ts`) with tests.
 
-### 4.7 `worlds/` — mundos semilla
+### 4.7 `worlds/` — seed worlds
 
-- `genesis.world.json`: suelo con retícula, punto de aparición, bloque, rampa, caja dinámica, marcadores de escala y una plataforma de salto. Es el modo libre.
-- `circuito.world.json`: el circuito de `checkpoint-race`. Tiene cuatro anillos; el tercero está sobre una plataforma alta a la que solo se llega con la plataforma de salto (ruta probada con física real).
+- `genesis.world.json`: grid ground, spawn point, block, ramp, dynamic box, scale markers and a jump pad. It is the free mode.
+- `circuit.world.json`: the `checkpoint-race` circuit. It has four rings; the third one is on a high platform that can only be reached with the jump pad (route tested with real physics).
 
-### 4.8 `apps/client` — el cliente
+### 4.8 `apps/client` — the client
 
-Vite + React. El motor se descarga solo al entrar en un mundo.
+Vite + React. The engine is only downloaded when entering a world.
 
-- **Menú principal** (`src/App.tsx`): PLAY, SETTINGS, COMMUNITY y CONTRIBUTE activos. Escape vuelve atrás en los menús.
-- **PLAY**: MUNDOS LOCALES, CONECTAR A SERVIDOR y EXPLORAR SERVIDORES. Se revisan versiones, huellas y permisos antes de entrar.
-- **Mundos locales** (`src/menu/WorldsScreen.tsx`, `src/library/`, ADR 0010):
-  - `WorldLibrary` une los mundos guardados con los mundos semilla (`src/library/templates.ts`) que aún no se han guardado.
-  - Crear desde una plantilla, renombrar, duplicar, exportar, importar (siempre como mundo nuevo) y papelera. Cada cambio es una revisión nueva.
-  - Solo se borra para siempre desde la papelera y con confirmación.
-- **SETTINGS** (`src/settings.ts`, `src/menu/SettingsScreen.tsx`): renderizado, resolución, sombras, cielo, niebla, FPS, sensibilidad e inversión de la cámara. Se guardan en `localStorage` validados con Zod y se aplican al entrar en un mundo. Reasignar teclas y el audio están pendientes.
-- **Pantalla de juego** (`src/game/GameScreen.tsx`):
-  - Tab alterna entre JUGAR y EDITAR.
-  - Guardar (Ctrl+S) crea revisiones en IndexedDB o en archivos desde escritorio.
-  - Historial, Exportar e Importar (`.world`) y Restablecer.
-  - Aviso al salir con cambios sin guardar.
-- **Editor**: paleta (primitivas y prefabs de plugins), gizmos, inspector (incluye formularios generados para componentes de plugins y los datos huérfanos visibles) y atajos.
+- **Main menu** (`src/App.tsx`): PLAY, SETTINGS, COMMUNITY and CONTRIBUTE active. Escape goes back in the menus.
+- **PLAY**: LOCAL WORLDS, CONNECT TO SERVER and BROWSE SERVERS. Versions, hashes and permissions are reviewed before entering.
+- **Local worlds** (`src/menu/WorldsScreen.tsx`, `src/library/`, ADR 0010):
+  - `WorldLibrary` combines the saved worlds with the seed worlds (`src/library/templates.ts`) that have not been saved yet.
+  - Create from a template, rename, duplicate, export, import (always as a new world) and trash. Each change is a new revision.
+  - Worlds are only deleted forever from the trash and with confirmation.
+- **SETTINGS** (`src/settings.ts`, `src/menu/SettingsScreen.tsx`): rendering, resolution, shadows, sky, fog, FPS, sensitivity and camera inversion. They are saved in `localStorage` validated with Zod and applied when entering a world. Key rebinding and audio are pending.
+- **Game screen** (`src/game/GameScreen.tsx`):
+  - Tab switches between PLAY and EDIT.
+  - Save (Ctrl+S) creates revisions in IndexedDB, or in files on desktop.
+  - History, Export and Import (`.world`) and Reset.
+  - Warning when leaving with unsaved changes.
+- **Editor**: palette (primitives and plugin prefabs), gizmos, inspector (includes generated forms for plugin components and visible orphan data) and shortcuts.
 - **Plugins** (`src/game/plugins.ts`, `PluginsDialog.tsx`):
-  - Catálogo de plugins oficiales con su huella.
-  - Activar o quitar plugins del mundo, elegir el modo de juego y editar sus reglas.
-  - Estado, capacidades, consumo y registro de cada plugin.
-- **UI de plugins** (`PluginUi.tsx`): HUD y pantallas declarativas, más la pantalla final de partida («Repetir», «Seguir explorando», «Menú»).
-- **Propuestas** (`src/proposals/`, ADR 0016), dentro del juego y sin pasar por el menú:
-  - `Proposals.tsx` muestra el tablón de pull requests con un voto por persona, y la pestaña para copiar el prompt.
-  - `board.ts` pide los datos al servidor de votos y, si no responde, lee GitHub sin votos. El servidor está en [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes) (ADR 0017). `e2e/votes.mjs` es uno ficticio para las pruebas y el desarrollo.
-  - `agent-prompt.md` es el prompt para los agentes. Un test comprueba que coincide con la plantilla y con `check-pr.mjs`.
-- **Depuración**:
-  - `?renderer=null` usa `NullEngine` para probar la interfaz sin GPU.
-  - En desarrollo, `window.__universe` expone `runtime`, `editor` y `host`.
+  - Catalog of official plugins with their hash.
+  - Enable or remove the world's plugins, choose the game mode and edit its rules.
+  - Status, capabilities, usage and log of each plugin.
+- **Plugin UI** (`PluginUi.tsx`): declarative HUD and screens, plus the end-of-match screen ("Play again", "Keep exploring", "Menu").
+- **Proposals** (`src/proposals/`, ADR 0016), inside the game and without going through the menu:
+  - `Proposals.tsx` shows the board of pull requests with one vote per person, and the tab to copy the prompt.
+  - `board.ts` requests the data from the votes server and, if it does not respond, reads GitHub without votes. The server is in [`beyond_universe_votes`](https://github.com/Juategi/beyond_universe_votes) (ADR 0017). `e2e/votes.mjs` is a fake one for testing and development.
+  - `agent-prompt.md` is the prompt for agents. A test checks that it matches the template and `check-pr.mjs`.
+- **Debugging**:
+  - `?renderer=null` uses `NullEngine` to test the interface without a GPU.
+  - In development, `window.__universe` exposes `runtime`, `editor` and `host`.
 
-### 4.9 `apps/platform` — la plataforma de gobernanza
+### 4.9 `apps/platform` — the governance platform
 
-Fastify con OpenAPI. Solo se usa en `workshop` y no se despliega. Los votos del tablón no pasan por aquí.
+Fastify with OpenAPI. It is only used in `workshop` and is not deployed. The board's votes do not go through here.
 
-- Steam OpenID, sesión HttpOnly, identidad Ed25519, propuestas, votos y tokens de agente con permisos en PostgreSQL. `pnpm db:up` prepara la base local. Las migraciones se aplican al arrancar.
-- `/health`, `/docs`, `/docs/json`, rutas REST bajo `/api` y servidor MCP stdio. El directorio público usa `/api/servers` y credenciales revocables por operador.
-- Para trabajar en propuestas lee [docs/AGENT_API.md](docs/AGENT_API.md). La publicación usa un repositorio bare independiente. No apuntes `UNIVERSE_REPO` al directorio de desarrollo.
+- Steam OpenID, HttpOnly session, Ed25519 identity, proposals, votes and agent tokens with permissions in PostgreSQL. `pnpm db:up` prepares the local database. Migrations are applied on startup.
+- `/health`, `/docs`, `/docs/json`, REST routes under `/api` and a stdio MCP server. The public directory uses `/api/servers` and credentials the operator can revoke.
+- To work on proposals read [docs/AGENT_API.md](docs/AGENT_API.md). Publishing uses an independent bare repository. Do not point `UNIVERSE_REPO` at the development directory.
 
-### 4.10 `apps/dedicated-server` — el servidor autohosteable
+### 4.10 `apps/dedicated-server` — the self-hostable server
 
-- CLI `universe-server --config server.yaml`, con un ejemplo en `server.example.yaml`.
-- Valida la configuración con mensajes legibles y expone `GET /health` y `GET /info` (nunca la contraseña ni las listas de SteamID).
-- Una sala Colyseus por proceso, simulación autoritativa con Havok y plugins en `isolated-vm`. El cliente de red recibe datos y HUD por jugador. Guarda en SQLite mediante `WorldStore`. Consulta [SELF_HOSTING](docs/SELF_HOSTING.md) y [ADR 0012](docs/adr/0012-servidor-autohosteado.md).
+- `universe-server --config server.yaml` CLI, with an example in `server.example.yaml`.
+- Validates the configuration with readable messages and exposes `GET /health` and `GET /info` (never the password or the SteamID lists).
+- One Colyseus room per process, authoritative simulation with Havok and plugins in `isolated-vm`. The network client receives data and a HUD per player. Saves to SQLite through `WorldStore`. See [SELF_HOSTING](docs/SELF_HOSTING.md) and [ADR 0012](docs/adr/0012-self-hosted-server.md).
 
 ### 4.11 `packages/protocol`, `packages/shared`, `packages/contrib`
 
-- **protocol**: `PROTOCOL_VERSION` y `serverConfigSchema` (`server.yaml`).
-  - `visibility`: `private`, `unlisted` o `public`.
-  - `maxPlayers`, `password` de acceso (no es una cuenta) y `plugins`.
-  - `auth`: `steam` o `none` (`none` no está permitido en servidores públicos).
-  - `admins` y `whitelist` por SteamID64.
-  - `toPublicServerInfo` nunca expone datos privados.
-- **shared**: `UNIVERSE_VERSION`, `parseVersion`, `isCompatible` (semver: mismo major, o mismo minor en 0.x) y el esquema de `/health`.
-- **shared** también contiene `pulls.ts`, con el repositorio de GitHub, la lectura de las pull requests y el formato del tablón.
-- **contrib**: `bin/check-pr.mjs` comprueba el título y la descripción de una pull request. `checkProposalPath`, que decide qué rutas puede modificar cada categoría de propuesta.
-  - `content`: assets del plugin y `worlds/`.
-  - `mechanic` y `system`: su plugin.
-  - `gamemode`: su Game Mode.
-  - `architecture`: `packages/` y `apps/`.
+- **protocol**: `PROTOCOL_VERSION` and `serverConfigSchema` (`server.yaml`).
+  - `visibility`: `private`, `unlisted` or `public`.
+  - `maxPlayers`, access `password` (it is not an account) and `plugins`.
+  - `auth`: `steam` or `none` (`none` is not allowed on public servers).
+  - `admins` and `whitelist` by SteamID64.
+  - `toPublicServerInfo` never exposes private data.
+- **shared**: `UNIVERSE_VERSION`, `parseVersion`, `isCompatible` (semver: same major, or same minor in 0.x) and the `/health` schema.
+- **shared** also contains `pulls.ts`, with the GitHub repository, the reading of pull requests and the board format.
+- **contrib**: `bin/check-pr.mjs` checks the title and description of a pull request. `checkProposalPath` decides which paths each proposal category can modify.
+  - `content`: plugin assets and `worlds/`.
+  - `mechanic` and `system`: their plugin.
+  - `gamemode`: its Game Mode.
+  - `architecture`: `packages/` and `apps/`.
 
-### 4.12 `apps/desktop` — aplicación de escritorio
+### 4.12 `apps/desktop` — desktop application
 
-- Electron carga el cliente local con sandbox y un puente limitado. Los mensajes de la biblioteca y el servidor se validan en el proceso principal. Mantén la navegación remota en ventanas sin preload.
-- La biblioteca usa `@universe/engine/files` y `WorldStore`. HOSTEAR PARTIDA abre una copia privada independiente en SQLite usando el servidor dedicado en un proceso hijo de Node. Consulta [DESKTOP](docs/DESKTOP.md) y [ADR 0013](docs/adr/0013-escritorio.md).
+- Electron loads the local client with a sandbox and a limited bridge. Library and server messages are validated in the main process. Keep remote navigation in windows without a preload.
+- The library uses `@universe/engine/files` and `WorldStore`. HOST GAME opens an independent private copy in SQLite using the dedicated server in a Node child process. See [DESKTOP](docs/DESKTOP.md) and [ADR 0013](docs/adr/0013-desktop.md).
 
-## 5. Cómo encaja todo
+## 5. How it all fits together
 
-**Cargar un mundo en el cliente:**
+**Loading a world in the client:**
 
-1. Se lee la última revisión guardada (o la semilla).
-2. `resolvePlugins` decide qué plugins cargar según el lockfile del mundo y el catálogo. De los Game Modes, solo el del mundo.
-3. `PluginHost.load` arranca un worker por plugin, verifica la huella, recibe sus componentes, prefabs, sistemas y reglas, y los valida.
-4. Se registran los componentes del núcleo y los de los plugins, y se crea el `Runtime`. Lo que nadie entiende queda como huérfano.
-5. `host.attach(runtime)` añade al scheduler tres sistemas: el vigilante, «aplicar comandos» y «enviar instantánea».
+1. The latest saved revision (or the seed) is read.
+2. `resolvePlugins` decides which plugins to load based on the world's lockfile and the catalog. Among Game Modes, only the world's.
+3. `PluginHost.load` starts one worker per plugin, verifies the hash, receives its components, prefabs, systems and rules, and validates them.
+4. The core and plugin components are registered, and the `Runtime` is created. Whatever nobody understands stays as an orphan.
+5. `host.attach(runtime)` adds three systems to the scheduler: the watchdog, "apply commands" and "send snapshot".
 
-**Un frame:**
+**One frame:**
 
 ```
 pre:    LocalInputSystem · plugins:watchdog
 fixed ×N (1/60 s):
-        plugins:apply (comandos del tick anterior) → CharacterSystem → PhysicsSystem → plugins:dispatch (instantánea)
+        plugins:apply (commands from the previous tick) → CharacterSystem → PhysicsSystem → plugins:dispatch (snapshot)
 frame:  FollowCamera → RenderBridge
 ```
 
-## 6. Cuentas e identidad
+## 6. Accounts and identity
 
-Solo Steam (ADR 0009):
+Steam only (ADR 0009):
 
-- **Identidad**: el SteamID64. Sin registro propio, contraseñas de usuario, correo ni otros proveedores.
-- **Inicio de sesión**: Steam OpenID 2.0 en web y escritorio con plataforma configurada. Los tickets de Steamworks siguen pendientes del App ID.
-- **Plataforma**: emite tokens firmados con el SteamID como sujeto, para que los servidores validen sin conexión.
-- **Agentes**: no tienen cuenta. Una persona crea tokens con scopes desde su cuenta y los agentes nunca votan.
-- **Sin cuenta** se puede jugar en solitario y en servidores privados con `auth: none`.
-- **Tests y desarrollo local**: usan un simulador de Steam, prohibido en producción.
+- **Identity**: the SteamID64. No sign-up of our own, user passwords, email or other providers.
+- **Sign-in**: Steam OpenID 2.0 on web and desktop with a configured platform. Steamworks tickets are still pending the App ID.
+- **Platform**: issues signed tokens with the SteamID as the subject, so that servers can validate offline.
+- **Agents**: they have no account. A person creates tokens with scopes from their account, and agents never vote.
+- **Without an account** you can play single-player and on private servers with `auth: none`.
+- **Tests and local development**: they use a Steam simulator, forbidden in production.
 
-## 7. Reglas que no se negocian
+## 7. Non-negotiable rules
 
-1. **Los plugins nunca importan `@babylonjs/*` ni módulos de Node.** Solo `@universe/plugin-sdk`. ESLint y `universe-plugin build` lo bloquean.
-2. **Todo el estado del mundo es serializable** (componentes JSON validados con Zod).
-3. **Un plugin solo pide las capacidades que necesita** (`packages/plugin-sdk/src/capabilities.ts`).
-4. **Nada de funcionalidades simuladas sin avisar.** Si algo no está implementado, se marca como «pendiente» en la UI y en la documentación.
-5. **No borres ni sobrescribas datos de mundos.** Los cambios de esquema llevan migración.
-6. **Cada cambio lleva tests.** Una propuesta sin tests no pasa la validación.
-7. **Las cuentas son solo de Steam** (SteamID64). No añadas registro propio, contraseñas de usuario, correo ni otros proveedores de inicio de sesión. Ver `docs/adr/0009-cuentas-solo-steam.md`.
+1. **Plugins never import `@babylonjs/*` or Node modules.** Only `@universe/plugin-sdk`. ESLint and `universe-plugin build` block it.
+2. **All world state is serializable** (JSON components validated with Zod).
+3. **A plugin only requests the capabilities it needs** (`packages/plugin-sdk/src/capabilities.ts`).
+4. **No simulated features without saying so.** If something is not implemented, it is marked as "pending" in the UI and in the documentation.
+5. **Do not delete or overwrite world data.** Schema changes come with a migration.
+6. **Every change comes with tests.** A proposal without tests does not pass validation.
+7. **Accounts are Steam only** (SteamID64). Do not add your own sign-up, user passwords, email or other sign-in providers. See `docs/adr/0009-steam-only-accounts.md`.
+8. **English is the only language accepted.** Write everything in English: code, identifiers, file names, comments, tests and their sample data, interface, error messages, documentation, commits and pull requests. If you find text in another language, translate it instead of extending it. The only exceptions are proper names and data that someone already saved, such as an old identifier that still has to be recognized.
 
-## 8. Comandos y entorno
+## 8. Commands and environment
 
-Requisitos: Node.js ≥ 22.12 (22.13 o superior para el servidor con SQLite, probado con Node 24), pnpm 10 (lo fija `packageManager`; con corepack: `corepack enable`, o `corepack enable --install-directory ~/.local/bin pnpm` si Node está instalado en el sistema) y Docker para PostgreSQL y la CI de propuestas.
+Requirements: Node.js ≥ 22.12 (22.13 or later for the server with SQLite, tested with Node 24), pnpm 10 (set by `packageManager`; with corepack: `corepack enable`, or `corepack enable --install-directory ~/.local/bin pnpm` if Node is installed system-wide) and Docker for PostgreSQL and the proposals CI.
 
 ```bash
 pnpm install
-pnpm dev                                # personaje en el cliente :5173
-pnpm check                              # lint + formato + typecheck + tests + build (lo que ejecuta la CI)
-pnpm e2e                                # tests e2e de la interfaz (Playwright; una vez: pnpm --filter @universe/client e2e:install)
-pnpm --filter @universe/<paquete> test  # tests de un paquete
-pnpm --filter @universe/<paquete> build
-pnpm db:up                              # PostgreSQL de la plataforma
-pnpm desktop                            # inicia Electron
-pnpm desktop:test                       # prueba el personaje y la regresión del taller
-pnpm desktop:graphics                   # comprueba ambos mundos en Electron con renderizado gráfico
-pnpm desktop:package                    # distribución local Windows x64
-pnpm server:image                       # imagen local del servidor dedicado
-pnpm server:package                     # paquete CLI en dist/
-pnpm ci:image                           # imagen de dependencias de confianza
-pnpm integration                        # Git temporal, Docker sin red y Chromium
+pnpm dev                                # character in the client :5173
+pnpm check                              # lint + format + typecheck + tests + build (what the CI runs)
+pnpm e2e                                # interface e2e tests (Playwright; once: pnpm --filter @universe/client e2e:install)
+pnpm --filter @universe/<package> test  # tests of one package
+pnpm --filter @universe/<package> build
+pnpm db:up                              # platform PostgreSQL
+pnpm desktop                            # starts Electron
+pnpm desktop:test                       # tests the character and the workshop regression
+pnpm desktop:graphics                   # checks both worlds in Electron with graphics rendering
+pnpm desktop:package                    # local Windows x64 distribution
+pnpm server:image                       # local image of the dedicated server
+pnpm server:package                     # CLI package in dist/
+pnpm ci:image                           # trusted dependencies image
+pnpm integration                        # temporary Git, offline Docker and Chromium
 ```
 
-- Los plugins y Game Modes se construyen con `universe-plugin build`. Turborepo los construye antes que el cliente.
-- Sin GPU, el cliente se prueba con `http://localhost:5173/?renderer=null`.
-- Ejecuta los comandos de pnpm dentro de la carpeta del proyecto: fuera de ella, corepack descargaría otra versión.
+- Plugins and Game Modes are built with `universe-plugin build`. Turborepo builds them before the client.
+- Without a GPU, the client is tested with `http://localhost:5173/?renderer=null`.
+- Run pnpm commands inside the project folder: outside it, corepack would download another version.
 
-## 9. Cómo trabajar en cada tipo de cambio
+## 9. How to work on each type of change
 
-**En el motor:**
+**In the engine:**
 
-- Un componente se define con `defineComponent("espacio:Nombre", zodSchema, { version })`. Para cambiar la forma de sus datos, sube `version` y añade `migrations[versiónAnterior]`. Nunca cambies un esquema sin migración: rompería los mundos guardados.
-- Los sistemas implementan `System` (`phase` y `order`). La lógica de juego va en `fixed`.
-- La lógica de juego nunca lee teclas: usa `PlayerInputs`.
-- Toda modificación hecha por una herramienta de edición pasa por `Editor`.
-- Para persistir mundos usa `WorldStore`; no escribas archivos a mano.
-- Para probar lógica de escena sin GPU: `createRuntime({ renderer: createHeadlessRenderer(), havok: await loadHavokForNode(), world })` y `runtime.step(n)`.
+- A component is defined with `defineComponent("space:Name", zodSchema, { version })`. To change the shape of its data, bump `version` and add `migrations[previousVersion]`. Never change a schema without a migration: it would break saved worlds.
+- Systems implement `System` (`phase` and `order`). Game logic goes in `fixed`.
+- Game logic never reads keys: use `PlayerInputs`.
+- Every modification made by an editing tool goes through `Editor`.
+- To persist worlds use `WorldStore`; do not write files by hand.
+- To test scene logic without a GPU: `createRuntime({ renderer: createHeadlessRenderer(), havok: await loadHavokForNode(), world })` and `runtime.step(n)`.
 
-**Un plugin** (guía completa: [docs/PLUGINS.md](docs/PLUGINS.md); ejemplo: `plugins/jump-pads`):
+**A plugin** (full guide: [docs/PLUGINS.md](docs/PLUGINS.md); example: `plugins/jump-pads`):
 
-- Carpeta `plugins/<id>/` con `plugin.json`, `src/index.ts` (`export default definePlugin({...})`) y tests.
-- Componentes con `component(z.object({...}))`. Su nombre es `<id>:Clave` y debe figurar en `plugin.json`.
-- Sistemas con `defineSystem({ name, queries, onTick })`. Leen una copia del estado y envían comandos (`ctx.world.set`, `ctx.physics.addVelocity`…) que el motor valida y aplica en el tick siguiente.
-- Pide solo las capacidades que uses. Sin `world.read`, las consultas solo ven entidades propias. Con `world.write:own` se modifican las entidades creadas por el plugin o que llevan alguno de sus componentes.
-- `pnpm --filter @universe/plugin-<id> build` genera `dist/index.js` y la huella. El catálogo del cliente descubre los paquetes compilados al construir el cliente.
-- Prueba la lógica pura con tests unitarios y el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
+- `plugins/<id>/` folder with `plugin.json`, `src/index.ts` (`export default definePlugin({...})`) and tests.
+- Components with `component(z.object({...}))`. Their name is `<id>:Key` and must be listed in `plugin.json`.
+- Systems with `defineSystem({ name, queries, onTick })`. They read a copy of the state and send commands (`ctx.world.set`, `ctx.physics.addVelocity`…) that the engine validates and applies on the next tick.
+- Request only the capabilities you use. Without `world.read`, queries only see your own entities. With `world.write:own` you can modify the entities created by the plugin or that carry one of its components.
+- `pnpm --filter @universe/plugin-<id> build` generates `dist/index.js` and the hash. The client catalog discovers the built packages when the client is built.
+- Test the pure logic with unit tests and the whole with the model of `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
 
-**Un Game Mode** (ejemplo: `gamemodes/checkpoint-race`):
+**A Game Mode** (example: `gamemodes/checkpoint-race`):
 
-- Va en `gamemodes/<id>/`, con `"kind": "gamemode"` y `defineGameMode({ rules, onStart, checkVictory, ... })`.
-- La interfaz se describe con `ui.*` (`ctx.ui.setHud` / `setScreen`), nunca con HTML.
-- Separa la lógica de partida en funciones puras con tests, y prueba el conjunto con el modelo de `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.
+- It goes in `gamemodes/<id>/`, with `"kind": "gamemode"` and `defineGameMode({ rules, onStart, checkVictory, ... })`.
+- The interface is described with `ui.*` (`ctx.ui.setHud` / `setScreen`), never with HTML.
+- Separate the match logic into pure functions with tests, and test the whole with the model of `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.
 
-**Un mundo semilla** se añade como `worlds/<id>.world.json`. El cliente lo descubre automáticamente y comprueba el identificador.
+**A seed world** is added as `worlds/<id>.world.json`. The client discovers it automatically and checks the identifier.
 
-**En la interfaz del cliente**: los cambios de menú llevan su test e2e en `apps/client/e2e/*.e2e.ts` (Playwright, con `?renderer=null`). Busca los elementos por rol y nombre accesible, no por clases CSS.
+**In the client interface**: menu changes come with their e2e test in `apps/client/e2e/*.e2e.ts` (Playwright, with `?renderer=null`). Look elements up by role and accessible name, not by CSS classes.
 
-## 10. Convenciones
+## 10. Conventions
 
-- TypeScript estricto, ESM e imports relativos con extensión `.js` en los paquetes Node.
-- Validación de todos los datos externos con Zod.
-- Tests junto al código (`*.test.ts`) con Vitest. La lógica de escena se prueba con `createHeadlessRenderer()` (Babylon `NullEngine`).
-- Formato con Prettier (`pnpm format`). Identificadores en inglés; comentarios, documentación e interfaz en español.
-- Cada decisión de arquitectura relevante lleva su ADR en `docs/adr/NNNN-titulo.md`.
-- Al terminar un cambio relevante, actualiza [PROGRESO.md](PROGRESO.md) y la sección «Estado por fase» de [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Strict TypeScript, ESM and relative imports with the `.js` extension in Node packages.
+- Validation of all external data with Zod.
+- Tests next to the code (`*.test.ts`) with Vitest. Scene logic is tested with `createHeadlessRenderer()` (Babylon `NullEngine`).
+- Formatting with Prettier (`pnpm format`).
+- Everything in English (rule 8).
+- Every relevant architecture decision has its ADR in `docs/adr/NNNN-title.md`.
+- When you finish a relevant change, update [PROGRESS.md](PROGRESS.md) and the "Status by phase" section of [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## 11. Flujo de contribución (estado actual)
+## 11. Contribution flow (current status)
 
-Las propuestas son pull requests de GitHub hacia `main`. Los pasos, el formato del título y las secciones obligatorias están en [CONTRIBUTING.md](CONTRIBUTING.md). Antes de publicar ejecuta `pnpm check` y `node packages/contrib/bin/check-pr.mjs "Título" descripcion.md`. No modifiques la rama `vanilla`.
+Proposals are GitHub pull requests to `main`. The steps, the title format and the required sections are in [CONTRIBUTING.md](CONTRIBUTING.md). Before publishing run `pnpm check` and `node packages/contrib/bin/check-pr.mjs "Title" description.md`. Do not modify the `vanilla` branch.
 
-| Paso                                            | Estado                                                   |
-| ----------------------------------------------- | -------------------------------------------------------- |
-| Prompt para agentes, copiable desde el juego    | Implementado                                             |
-| Comprobación del título y la descripción        | Implementado (`check-pr.mjs`, también en GitHub Actions) |
-| Tablón en el juego con un voto por persona y PR | Implementado                                             |
-| Servidor que guarda los votos                   | En marcha en local. **Pendiente** en la nube             |
-| Integración de las más votadas                  | Manual, por un mantenedor y desde GitHub                 |
+| Step                                              | Status                                               |
+| ------------------------------------------------- | ---------------------------------------------------- |
+| Prompt for agents, copyable from the game         | Implemented                                          |
+| Title and description check                       | Implemented (`check-pr.mjs`, also in GitHub Actions) |
+| Board in the game with one vote per person and PR | Implemented                                          |
+| Server that stores the votes                      | Running locally. **Pending** in the cloud            |
+| Merging the most voted ones                       | Manual, by a maintainer and from GitHub              |
 
-### Flujo anterior (fases 6–8, solo en `workshop`)
+### Previous flow (phases 6–8, only in `workshop`)
 
-| Paso                                                           | Estado                                                           |
-| -------------------------------------------------------------- | ---------------------------------------------------------------- |
-| Crear propuesta, rama y modificar archivos autorizados vía API | Implementado con Git configurado                                 |
-| Validación de rutas por categoría                              | **Implementado** (`checkProposalPath`)                           |
-| Validación de manifiesto y permisos de plugin                  | **Implementado** (`pluginManifestSchema`, `evaluatePermissions`) |
-| Sandbox de ejecución de plugins                                | **Implementado** (`PluginHost`, un worker por plugin)            |
-| CI, previews y merge                                           | Implementado con Git y Docker                                    |
-| API REST + MCP para agentes                                    | Implementado                                                     |
-| Votación (una cuenta de Steam = un voto)                       | Implementado                                                     |
+| Step                                                         | Status                                                          |
+| ------------------------------------------------------------ | --------------------------------------------------------------- |
+| Create a proposal and branch, and edit allowed files via API | Implemented with Git configured                                 |
+| Path validation by category                                  | **Implemented** (`checkProposalPath`)                           |
+| Plugin manifest and permission validation                    | **Implemented** (`pluginManifestSchema`, `evaluatePermissions`) |
+| Plugin execution sandbox                                     | **Implemented** (`PluginHost`, one worker per plugin)           |
+| CI, previews and merge                                       | Implemented with Git and Docker                                 |
+| REST API + MCP for agents                                    | Implemented                                                     |
+| Voting (one Steam account = one vote)                        | Implemented                                                     |
 
-Los tokens se crean desde CONTRIBUTE. Un agente solo puede modificar propuestas de su titular con los permisos concedidos. Consulta [docs/AGENT_API.md](docs/AGENT_API.md) y [examples/agent-demo](examples/agent-demo/index.mjs). No guardes credenciales en el repositorio.
+Tokens are created from CONTRIBUTE. An agent can only modify its owner's proposals with the granted permissions. See [docs/AGENT_API.md](docs/AGENT_API.md) and [examples/agent-demo](examples/agent-demo/index.mjs). Do not store credentials in the repository.

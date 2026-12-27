@@ -9,14 +9,14 @@ const Position = defineComponent(
 const Tag = defineComponent("test:Tag", z.object({ label: z.string() }));
 
 describe("defineComponent", () => {
-  it("exige nombres con espacio y PascalCase", () => {
+  it("requires namespaced PascalCase names", () => {
     expect(() => defineComponent("Position", z.object({}))).toThrow();
     expect(() => defineComponent("test:position", z.object({}))).toThrow();
   });
 });
 
 describe("World", () => {
-  it("crea entidades con ids crecientes y respeta ids explícitos", () => {
+  it("creates entities with increasing ids and respects explicit ids", () => {
     const w = new World();
     expect(w.create()).toBe(1);
     expect(w.create({ id: 10 })).toBe(10);
@@ -24,7 +24,7 @@ describe("World", () => {
     expect(() => w.create({ id: 10 })).toThrow();
   });
 
-  it("valida y completa los datos al añadir componentes", () => {
+  it("validates and completes data when adding components", () => {
     const w = new World();
     const e = w.create();
     expect(w.add(e, Position, { x: 3 })).toEqual({ x: 3, y: 0 });
@@ -32,7 +32,7 @@ describe("World", () => {
     expect(w.get(e, Position)).toEqual({ x: 3, y: 0 });
   });
 
-  it("consulta entidades por combinación de componentes", () => {
+  it("queries entities by combination of components", () => {
     const w = new World();
     const a = w.create();
     const b = w.create();
@@ -44,7 +44,7 @@ describe("World", () => {
     expect(w.query(Tag, Position)).toEqual([b]);
   });
 
-  it("emite eventos al añadir, reemplazar, quitar y destruir", () => {
+  it("emits events on add, replace, remove and destroy", () => {
     const w = new World();
     const added = vi.fn();
     const removed = vi.fn();
@@ -60,7 +60,7 @@ describe("World", () => {
     expect(w.exists(e)).toBe(false);
   });
 
-  it("guarda recursos tipados", () => {
+  it("stores typed resources", () => {
     const w = new World();
     const Gravity = defineResource<number>("test:gravity");
     expect(w.getResource(Gravity)).toBeUndefined();

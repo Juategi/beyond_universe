@@ -11,7 +11,7 @@ export const worldSettingsSchema = z.object({
   skyColor: hexColor.default("#0a0d14"),
   ambientIntensity: z.number().min(0).max(4).default(0.8),
   sunIntensity: z.number().min(0).max(10).default(0.6),
-  /** Altura bajo la cual un personaje vuelve al punto de aparición (red de seguridad, no es una mecánica). */
+  /** Height below which a character returns to the spawn point (a safety net, not a mechanic). */
   killZ: z.number().default(-50),
 });
 export type WorldSettings = z.infer<typeof worldSettingsSchema>;
@@ -27,11 +27,11 @@ export const worldDocumentSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/),
   name: z.string().min(1).max(64),
   description: z.string().max(500).default(""),
-  /** Versión del motor que escribió el documento. */
+  /** Version of the engine that wrote the document. */
   engine: z.string(),
-  /** Id del Game Mode (un plugin `kind: "gamemode"` del lockfile) o `free` para modo libre. */
+  /** Id of the Game Mode (a `kind: "gamemode"` plugin from the lockfile) or `free` for free mode. */
   gameMode: z.string().default("free"),
-  /** Reglas del Game Mode; las valida el propio Game Mode con su esquema. */
+  /** Game Mode rules; the Game Mode itself validates them with its schema. */
   rules: z.record(z.string(), z.unknown()).default({}),
   plugins: z.record(z.string(), z.string()).default({}),
   settings: worldSettingsSchema.prefault({}),
@@ -56,7 +56,7 @@ export interface LoadIssue {
 export interface LoadReport {
   entities: number;
   components: number;
-  /** Componentes que se cargaron tras aplicar migraciones. */
+  /** Components that were loaded after applying migrations. */
   migrated: { entity: Entity; component: string; from: number; to: number }[];
   orphaned: LoadIssue[];
 }
@@ -64,47 +64,48 @@ export interface LoadReport {
 export class WorldFormatError extends Error {}
 
 /**
- * Mejoras del formato de documento: `FORMAT_UPGRADES[n]` convierte un documento v`n` en v`n + 1`.
- * Vacío mientras solo exista la v1; se rellena cuando cambie la estructura del documento.
+ * Document format upgrades: `FORMAT_UPGRADES[n]` converts a v`n` document to v`n + 1`.
+ * Empty while only v1 exists; it gets filled in when the document structure changes.
  */
 const FORMAT_UPGRADES: Record<number, (doc: Record<string, unknown>) => Record<string, unknown>> = {};
 
-/** Lleva un documento de cualquier versión de formato conocida a la actual, sin modificar el original. */
+/** Brings a document from any known format version to the current one, without modifying the original. */
 export function upgradeWorldDocument(input: unknown): unknown {
-  if (typeof input !== "object" || input === null) throw new WorldFormatError("El documento no es un objeto");
+  if (typeof input !== "object" || input === null)
+    throw new WorldFormatError("The document is not an object");
   let doc = structuredClone(input) as Record<string, unknown>;
   const version = doc.formatVersion;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) return doc;
   if (version > WORLD_FORMAT_VERSION) {
     throw new WorldFormatError(
-      `El mundo usa el formato v${version}, más nuevo que el v${WORLD_FORMAT_VERSION} de este motor. Actualiza el juego.`,
+      `The world uses format v${version}, newer than this engine's v${WORLD_FORMAT_VERSION}. Update the game.`,
     );
   }
   for (let v = version; v < WORLD_FORMAT_VERSION; v++) {
     const upgrade = FORMAT_UPGRADES[v];
-    if (!upgrade) throw new WorldFormatError(`Falta la conversión del formato v${v} a v${v + 1}`);
+    if (!upgrade) throw new WorldFormatError(`Missing format conversion from v${v} to v${v + 1}`);
     doc = { ...upgrade(doc), formatVersion: v + 1 };
   }
   return doc;
 }
 
-/** Valida un documento de mundo. Los errores se explican en texto legible (`WorldFormatError`). */
+/** Validates a world document. Errors are explained in readable text (`WorldFormatError`). */
 export function parseWorldDocument(input: unknown): WorldDocument {
   const result = worldDocumentSchema.safeParse(upgradeWorldDocument(input));
   if (result.success) return result.data;
   const issues = result.error.issues;
   const details = issues
     .slice(0, 4)
-    .map((i) => `${i.path.join(".") || "(raíz)"}: ${i.message}`)
+    .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
     .join("; ");
-  const more = issues.length > 4 ? ` (y ${issues.length - 4} problemas más)` : "";
-  throw new WorldFormatError(`No es un documento de mundo válido. ${details}${more}`);
+  const more = issues.length > 4 ? ` (and ${issues.length - 4} more issues)` : "";
+  throw new WorldFormatError(`Not a valid world document. ${details}${more}`);
 }
 
 /**
- * Carga las entidades de un documento en un mundo vacío.
- * Los componentes desconocidos, de otra versión o con datos no válidos no se descartan:
- * se guardan como huérfanos y se vuelven a escribir al guardar.
+ * Loads a document's entities into an empty world.
+ * Components that are unknown, from another version or with invalid data are not discarded:
+ * they are kept as orphans and written back on save.
  */
 export function loadWorldDocument(doc: WorldDocument, world: World): LoadReport {
   const report: LoadReport = { entities: 0, components: 0, migrated: [], orphaned: [] };
@@ -114,7 +115,7 @@ export function loadWorldDocument(doc: WorldDocument, world: World): LoadReport 
     for (const [name, { v, data }] of Object.entries(entry.components)) {
       const type = world.registry.get(name);
       let reason: string | null = null;
-      if (!type) reason = "Componente desconocido (¿falta el plugin?)";
+      if (!type) reason = "Unknown component (is a plugin missing?)";
       else {
         try {
           const current = v === type.version ? data : migrateComponentData(type, v, data);
@@ -123,8 +124,7 @@ export function loadWorldDocument(doc: WorldDocument, world: World): LoadReport 
           if (v !== type.version)
             report.migrated.push({ entity, component: name, from: v, to: type.version });
         } catch (err) {
-          reason =
-            err instanceof MigrationError ? err.message : `Datos no válidos: ${(err as Error).message}`;
+          reason = err instanceof MigrationError ? err.message : `Invalid data: ${(err as Error).message}`;
         }
       }
       if (reason) {
@@ -136,7 +136,7 @@ export function loadWorldDocument(doc: WorldDocument, world: World): LoadReport 
   return report;
 }
 
-/** Serializa el mundo (sin entidades transitorias). Los huérfanos se conservan intactos. */
+/** Serializes the world (without transient entities). Orphans are kept intact. */
 export function serializeWorld(world: World, meta: WorldMeta): WorldDocument {
   const entities: WorldDocument["entities"] = [];
   for (const entity of world.entities()) {

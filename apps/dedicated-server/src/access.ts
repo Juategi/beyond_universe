@@ -9,7 +9,7 @@ export function verifyIdentity(token: string, pem: string, address: string, now 
     key.asymmetricKeyType !== "ed25519" ||
     !verify(null, Buffer.from(header + "." + data), key, Buffer.from(sig, "base64url"))
   )
-    throw new Error("Firma no válida.");
+    throw new Error("Invalid signature.");
   const decode = (part: string): unknown => JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
   z.strictObject({ alg: z.literal("EdDSA"), typ: z.literal("JWT") }).parse(decode(header));
   const claims = z
@@ -23,7 +23,7 @@ export function verifyIdentity(token: string, pem: string, address: string, now 
     })
     .parse(decode(data));
   if (claims.exp <= now / 1000 || claims.iat > now / 1000 + 10 || claims.exp - claims.iat !== 300)
-    throw new Error("Credencial caducada.");
+    throw new Error("Expired credential.");
   return claims.sub;
 }
 const digest = (s: string) => createHash("sha256").update(s).digest();
@@ -31,12 +31,12 @@ const digest = (s: string) => createHash("sha256").update(s).digest();
 export function authorize(body: unknown, cfg: ServerConfig, instance: string, key: string, address: string) {
   const data = accessSchema.parse(body);
   if (data.protocolVersion !== PROTOCOL_VERSION || data.instance !== instance)
-    throw new Error("Información desactualizada.");
+    throw new Error("Outdated information.");
   if (cfg.password && !timingSafeEqual(digest(data.password ?? ""), digest(cfg.password)))
-    throw new Error("Contraseña incorrecta.");
+    throw new Error("Wrong password.");
   if (cfg.auth === "none") return null;
   const id = verifyIdentity(data.token ?? "", key, address);
   if (cfg.bans.includes(id) || (cfg.whitelist.length && !cfg.whitelist.includes(id)))
-    throw new Error("Sin acceso.");
+    throw new Error("No access.");
   return id;
 }

@@ -10,7 +10,7 @@ interface Props {
   safe: (fn: () => void) => void;
 }
 
-/** Componentes de plugins de la entidad: formulario generado a partir de su esquema, y datos huérfanos. */
+/** Plugin components of the entity: a form generated from their schema, plus orphan data. */
 export function PluginFields({ editor, world, entity, host, safe }: Props) {
   const components = world
     .componentsOf(entity)
@@ -46,17 +46,17 @@ export function PluginFields({ editor, world, entity, host, safe }: Props) {
                 <Field key={key} name={key} field={field} value={data[key]} onCommit={(v) => set(key, v)} />
               ))}
             <button type="button" className="link" onClick={() => editor.removeComponent(entity, type)}>
-              Quitar componente
+              Remove component
             </button>
           </section>
         );
       })}
       {orphans.length > 0 && (
         <section>
-          <h3>Datos sin plugin</h3>
+          <h3>Data without a plugin</h3>
           {orphans.map(([name, orphan]) => (
             <p key={name} className="muted" title={orphan.reason}>
-              {name} (v{orphan.version}): se conserva sin usar. {orphan.reason}
+              {name} (v{orphan.version}): kept unused. {orphan.reason}
             </p>
           ))}
         </section>
@@ -64,7 +64,7 @@ export function PluginFields({ editor, world, entity, host, safe }: Props) {
       {addable.length > 0 && (
         <section>
           <label className="field">
-            <span>Añadir componente de plugin</span>
+            <span>Add plugin component</span>
             <select
               value=""
               onChange={(e) => {
@@ -152,7 +152,7 @@ export function Field({
 function ReadOnly({ label, value }: { label: string; value: unknown }) {
   return (
     <p className="muted">
-      {label}: <code>{JSON.stringify(value)}</code> (se edita en el archivo del mundo)
+      {label}: <code>{JSON.stringify(value)}</code> (edit it in the world file)
     </p>
   );
 }

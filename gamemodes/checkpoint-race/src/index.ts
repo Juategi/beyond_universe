@@ -27,38 +27,35 @@ export const CHECKPOINT = "checkpoint-race:Checkpoint";
 
 const CheckpointComponent = component(
   z.object({
-    order: z
-      .number()
-      .int()
-      .min(0)
-      .max(999)
-      .default(0)
-      .meta({ title: "Orden", description: "Los anillos se pasan de menor a mayor; el último es la meta" }),
+    order: z.number().int().min(0).max(999).default(0).meta({
+      title: "Order",
+      description: "Rings are passed from lowest to highest; the last one is the finish",
+    }),
     radius: z
       .number()
       .min(0.5)
       .max(20)
       .default(2.5)
-      .meta({ title: "Radio (m)", description: "Distancia al centro a la que cuenta como pasado" }),
+      .meta({ title: "Radius (m)", description: "Distance to the center at which it counts as passed" }),
   }),
 );
 type CheckpointData = z.infer<typeof CheckpointComponent.schema>;
 
 const rulesSchema = z.object({
-  laps: z.number().int().min(1).max(10).default(1).meta({ title: "Vueltas" }),
-  countdown: z.number().min(0).max(10).default(3).meta({ title: "Cuenta atrás (s)" }),
+  laps: z.number().int().min(1).max(10).default(1).meta({ title: "Laps" }),
+  countdown: z.number().min(0).max(10).default(3).meta({ title: "Countdown (s)" }),
   timeLimit: z
     .number()
     .min(0)
     .max(3600)
     .default(0)
-    .meta({ title: "Tiempo límite (s)", description: "0 = sin límite" }),
+    .meta({ title: "Time limit (s)", description: "0 = no limit" }),
 });
 
 let rules: RaceRules = { laps: 1, countdown: 3, timeLimit: 0 };
 let goTick = 0;
 const races = new Map<string, RaceState>();
-/** Marcador flotante sobre el siguiente anillo (entidad del Game Mode, no se guarda). */
+/** Floating marker above the next ring (Game Mode entity, not saved). */
 let beacon: EntityId | null = null;
 let beaconTarget: number | null = null;
 
@@ -81,7 +78,7 @@ const race = defineSystem({
       })),
     );
     if (ordered.length === 0) {
-      ctx.ui.setHud(ui.text("Este mundo no tiene anillos de control: añádelos en EDITAR", "muted"));
+      ctx.ui.setHud(ui.text("This world has no checkpoint rings: add them in EDIT", "muted"));
       return;
     }
     const spawn = spawns.find((s) => s.get<SpawnPointData>(CORE.SpawnPoint)!.tag === "default") ?? spawns[0];
@@ -92,7 +89,7 @@ const race = defineSystem({
       const id = p.get<PlayerControlledData>(CORE.PlayerControlled)!.playerId;
       const t = p.get<TransformData>(CORE.Transform)!;
       const before = races.get(id) ?? newRace(goTick);
-      // Durante la cuenta atrás, el jugador espera en la salida.
+      // During the countdown, the player waits at the start.
       if (
         before.phase === "countdown" &&
         ctx.tick < goTick &&
@@ -126,7 +123,7 @@ function updateBeacon(ctx: Parameters<typeof race.onTick>[0], target: Checkpoint
   const position: Vec3 = [target.position[0], target.position[1] + target.radius + 1.2, target.position[2]];
   if (beacon === null) {
     beacon = ctx.world.create({
-      [CORE.Name]: { value: "Siguiente anillo" },
+      [CORE.Name]: { value: "Next ring" },
       [CORE.Transform]: { position },
       [CORE.Renderable]: { shape: { kind: "sphere", diameter: 0.7 }, material: { color: "#7cf3d0" } },
     });
@@ -137,15 +134,15 @@ function updateBeacon(ctx: Parameters<typeof race.onTick>[0], target: Checkpoint
 function hud(state: RaceState, count: number, tick: number, fixedDt: number): UiNode {
   if (state.phase === "countdown") {
     const left = Math.ceil(seconds(state.startTick - tick, fixedDt));
-    return ui.column(ui.text(left > 0 ? String(left) : "¡YA!", "title"), ui.text("Prepárate", "muted"));
+    return ui.column(ui.text(left > 0 ? String(left) : "GO!", "title"), ui.text("Get ready", "muted"));
   }
   const done = state.phase === "finished";
-  const parts: UiNode[] = [ui.text(done ? "Meta" : `Anillo ${state.next + 1}/${count}`, "accent")];
-  if (rules.laps > 1 && !done) parts.push(ui.text(`Vuelta ${state.lap + 1}/${rules.laps}`));
+  const parts: UiNode[] = [ui.text(done ? "Finish" : `Ring ${state.next + 1}/${count}`, "accent")];
+  if (rules.laps > 1 && !done) parts.push(ui.text(`Lap ${state.lap + 1}/${rules.laps}`));
   parts.push(ui.timer(state.startTick, state.finishTick));
-  if (rules.timeLimit > 0) parts.push(ui.text(`límite ${formatTime(rules.timeLimit)}`, "muted"));
+  if (rules.timeLimit > 0) parts.push(ui.text(`limit ${formatTime(rules.timeLimit)}`, "muted"));
   if (seconds(tick - state.startTick, fixedDt) < 1 && state.phase === "racing")
-    parts.unshift(ui.text("¡YA!", "big"));
+    parts.unshift(ui.text("GO!", "big"));
   return ui.row(...parts);
 }
 
@@ -154,10 +151,10 @@ export default defineGameMode({
   rules: rulesSchema,
   prefabs: {
     checkpoint: {
-      label: "Anillo de control",
-      description: "Punto de paso de la carrera. Ajusta su orden en el inspector.",
+      label: "Checkpoint ring",
+      description: "Checkpoint of the race. Set its order in the inspector.",
       components: {
-        // De pie (girado 90° en X): se atraviesa avanzando en Z.
+        // Upright (rotated 90° on X): you go through it moving along Z.
         [CORE.Transform]: { position: [0, 2.5, 0], rotation: [Math.SQRT1_2, 0, 0, Math.SQRT1_2] },
         [CORE.Renderable]: {
           shape: { kind: "torus", diameter: 5, thickness: 0.3 },
@@ -185,17 +182,17 @@ export default defineGameMode({
       const [id, state] = first;
       return {
         winners: [id],
-        reason: "Meta alcanzada",
+        reason: "Finish reached",
         time: seconds(state.finishTick! - state.startTick, ctx.fixedDt),
         details: state.splits.map((t, i) => ({
-          label: `Anillo ${i + 1}`,
+          label: `Ring ${i + 1}`,
           value: formatTime(seconds(t - state.startTick, ctx.fixedDt)),
         })),
       };
     }
     const states = [...races.values()];
     if (states.length > 0 && states.every((s) => s.phase === "timeout"))
-      return { winners: [], reason: "Tiempo agotado", time: rules.timeLimit };
+      return { winners: [], reason: "Time's up", time: rules.timeLimit };
     return null;
   },
   onEnd(ctx) {

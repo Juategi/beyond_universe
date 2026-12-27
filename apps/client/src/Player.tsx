@@ -14,15 +14,15 @@ import wasmUrl from "@babylonjs/havok/lib/esm/HavokPhysics.wasm?url";
 import { createMovementStage } from "./game/movement";
 import { loadSettings } from "./settings";
 
-// El tablón se descarga al abrirlo. El juego arranca sin consultar la red.
+// The board is downloaded when it opens. The game starts without using the network.
 const Proposals = lazy(() => import("./proposals/Proposals"));
 
 let physics: ReturnType<typeof loadHavok> | undefined;
 
 export function Player() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState("Cargando el personaje…");
-  // Steam devuelve a esta dirección después de iniciar sesión.
+  const [status, setStatus] = useState("Loading the character…");
+  // Steam returns to this address after signing in.
   const [open, setOpen] = useState(() => new URLSearchParams(location.search).has("community"));
   const paused = useRef(open);
   useEffect(() => {
@@ -113,7 +113,7 @@ export function Player() {
     start().catch((error) => {
       if (!closed)
         setStatus(
-          "No se pudo iniciar el personaje. " + (error instanceof Error ? error.message : String(error)),
+          "Could not start the character. " + (error instanceof Error ? error.message : String(error)),
         );
     });
     return () => {
@@ -123,14 +123,14 @@ export function Player() {
   }, []);
   return (
     <main className="game">
-      <canvas ref={ref} className="viewport" aria-label="Personaje en tercera persona" tabIndex={0} />
+      <canvas ref={ref} className="viewport" aria-label="Third-person character" tabIndex={0} />
       {status && (
         <div role="status" className="loading" style={{ position: "relative" }}>
           {status}
         </div>
       )}
       <button type="button" className="proposals-open" aria-keyshortcuts="P" onClick={() => setOpen(true)}>
-        Propuestas <kbd>P</kbd>
+        Proposals <kbd>P</kbd>
       </button>
       {open && (
         <Suspense fallback={null}>

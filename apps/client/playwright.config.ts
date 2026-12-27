@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 5180;
 
-// El cliente de movimiento se verifica en 5181. Los flujos anteriores se compilan aparte para regresión.
+// The movement client is checked on 5181. The earlier flows are built separately for regression.
 export default defineConfig({
   testDir: "e2e",
   testIgnore: ["**/desktop.e2e.ts", "**/graphics.e2e.ts"],

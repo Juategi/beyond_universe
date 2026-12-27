@@ -10,7 +10,7 @@ import { loadHavokForNode } from "@universe/engine/node";
 import human from "../assets/human.glb?inline";
 import { Movement, createMovementStage } from "./movement";
 
-it("acelera, gira por el arco corto y frena hasta el reposo", () => {
+it("accelerates, turns along the short arc and brakes to a stop", () => {
   const m = new Movement();
   const input = emptyInput();
   input.move.y = 1;
@@ -32,7 +32,7 @@ it("acelera, gira por el arco corto y frena hasta el reposo", () => {
   expect(m.speed).toBe(0);
 });
 
-it("carga únicamente el suelo y el humano, mueve el esqueleto y salta una vez por pulsación con Havok", async () => {
+it("loads only the ground and the human, moves the skeleton and jumps once per press with Havok", async () => {
   const renderer = createHeadlessRenderer();
   const actions = emptyInput();
   const input: InputSource = { read: () => actions };

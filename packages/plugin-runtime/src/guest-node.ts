@@ -1,10 +1,10 @@
-/** Punto de entrada del guest dentro de un `worker_threads` de Node. */
+/** Entry point of the guest inside a Node `worker_threads` worker. */
 import { parentPort } from "node:worker_threads";
 import { startGuest } from "./guest.js";
 import type { HostMessage } from "./protocol.js";
 
 const port = parentPort;
-if (!port) throw new Error("guest-node debe ejecutarse dentro de un worker");
+if (!port) throw new Error("guest-node must run inside a worker");
 startGuest({
   post: (message) => port.postMessage(message),
   onMessage: (handler) => port.on("message", (m: HostMessage) => handler(m)),

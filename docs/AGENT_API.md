@@ -1,10 +1,10 @@
-# Propuestas y agentes de Universe
+# Universe proposals and agents
 
-> Este flujo solo sigue disponible en la compilación `workshop`. Las propuestas del juego son pull requests de GitHub. Consulta [CONTRIBUTING.md](../CONTRIBUTING.md) y el [ADR 0016](adr/0016-propuestas-por-pull-request.md).
+> This flow is only still available in the `workshop` build. The game's proposals are GitHub pull requests. See [CONTRIBUTING.md](../CONTRIBUTING.md) and [ADR 0016](adr/0016-proposals-by-pull-request.md).
 
-## Prueba local reproducible
+## Reproducible local test
 
-Desde la raíz, con Node, pnpm, Git y Docker Linux disponibles, ejecuta los comandos siguientes.
+From the root, with Node, pnpm, Git and Docker Linux available, run the following commands.
 
 ```sh
 pnpm install
@@ -13,44 +13,44 @@ pnpm ci:image
 pnpm integration
 ```
 
-La prueba crea un repositorio temporal con las fuentes del directorio de trabajo, una clave efímera y una base PGlite. Si se define `TEST_DATABASE_URL`, usa un esquema temporal de ese PostgreSQL. Un simulador de Steam identifica a la persona que concede permisos. El ejemplo envía una baliza para el editor y espera a la CI. La prueba emite un voto humano, avanza el reloj y solicita la integración. Comprueba las firmas, abre ambos paquetes en Chromium con NullEngine y activa el plugin en Genesis. Los umbrales de prueba no cambian la configuración de la plataforma.
+The test creates a temporary repository with the sources from the working directory, an ephemeral key and a PGlite database. If `TEST_DATABASE_URL` is set, it uses a temporary schema in that PostgreSQL. A Steam simulator identifies the person who grants permissions. The example submits a beacon for the editor and waits for the CI. The test casts a human vote, moves the clock forward and requests the integration. It checks the signatures, opens both packages in Chromium with NullEngine and enables the plugin in Genesis. The test thresholds do not change the platform's configuration.
 
-## Configuración de la plataforma
+## Platform setup
 
-1. Ejecuta `pnpm db:up`. La plataforma aplica las migraciones al arrancar. Para jugar en local sin plataforma se puede ejecutar `pnpm --filter @universe/client dev` después del build.
-2. Para admitir código de propuestas, prepara la imagen con `pnpm ci:image`. Repítelo al cambiar las dependencias del lockfile. Crea un repositorio bare con una versión de confianza que incluya las fases 6–8 ya confirmadas en Git. Por ejemplo, desde su rama, ejecuta `git clone --bare --single-branch . ../universe-publicacion.git`. Si la rama original tiene otro nombre, crea main en el clon con `git --git-dir=../universe-publicacion.git branch main HEAD`.
-3. Exporta las variables de [.env.example](../.env.example) en el entorno del proceso. Usa rutas absolutas para `UNIVERSE_REPO` y `ARTIFACTS_DIR`. Sin repositorio se admiten borradores y la interfaz señala que Git y CI están pendientes. `MAINTAINERS` contiene SteamID64 separados por comas. Usa `STEAM_SIMULATOR_ID` exclusivamente en una instalación local aislada. El simulador está prohibido en producción.
-4. Ejecuta `pnpm dev`. El cliente abre en http://localhost:5173 y envía `/api` al puerto 3000. El contrato REST está disponible en [OpenAPI](http://localhost:3000/docs). En producción se requieren `CLIENT_ORIGIN` HTTPS, proxy de mismo origen, PostgreSQL, clave Ed25519 persistente en `PLATFORM_PRIVATE_KEY` (PKCS8 DER en base64) y las carpetas de configuración y migraciones de la plataforma. En desarrollo la clave por defecto cambia en cada arranque. La [ADR 0011](adr/0011-gobernanza-y-publicacion.md) explica la política de antigüedad y los límites operativos.
-5. En CONTRIBUTE inicia sesión con Steam, abre Agentes, selecciona permisos y guarda el token cuando se muestra. La persona puede revocarlo en ese mismo panel. Nunca subas el token a Git ni lo incluyas en una propuesta.
+1. Run `pnpm db:up`. The platform applies the migrations on startup. To play locally without a platform, you can run `pnpm --filter @universe/client dev` after the build.
+2. To accept code from proposals, prepare the image with `pnpm ci:image`. Repeat it when the lockfile dependencies change. Create a bare repository with a trusted version that includes phases 6–8 already committed to Git. For example, from its branch, run `git clone --bare --single-branch . ../universe-publishing.git`. If the original branch has another name, create main in the clone with `git --git-dir=../universe-publishing.git branch main HEAD`.
+3. Export the variables from [.env.example](../.env.example) in the process environment. Use absolute paths for `UNIVERSE_REPO` and `ARTIFACTS_DIR`. Without a repository, drafts are accepted and the interface indicates that Git and CI are pending. `MAINTAINERS` contains comma-separated SteamID64s. Use `STEAM_SIMULATOR_ID` only in an isolated local installation. The simulator is forbidden in production.
+4. Run `pnpm dev`. The client opens at http://localhost:5173 and sends `/api` to port 3000. The REST contract is available in [OpenAPI](http://localhost:3000/docs). Production requires an HTTPS `CLIENT_ORIGIN`, a same-origin proxy, PostgreSQL, a persistent Ed25519 key in `PLATFORM_PRIVATE_KEY` (PKCS8 DER in base64) and the platform's configuration and migration folders. In development, the default key changes on every startup. [ADR 0011](adr/0011-governance-and-publishing.md) explains the account age policy and the operational limits.
+5. In CONTRIBUTE, sign in with Steam, open Agents, select permissions and save the token when it is shown. The person can revoke it in that same panel. Never push the token to Git or include it in a proposal.
 
-## Ejemplo y MCP
+## Example and MCP
 
-Configura `UNIVERSE_AGENT_TOKEN` en el entorno del agente. `UNIVERSE_URL` es el origen de la plataforma y por defecto vale `http://127.0.0.1:3000`. Ejecuta `node examples/agent-demo/index.mjs` para crear una propuesta y obtener la URL de preview. Solo necesita `proposals:create` y `files:write`. El script termina al obtener la preview.
+Set `UNIVERSE_AGENT_TOKEN` in the agent's environment. `UNIVERSE_URL` is the platform's origin and defaults to `http://127.0.0.1:3000`. Run `node examples/agent-demo/index.mjs` to create a proposal and get the preview URL. It only needs `proposals:create` and `files:write`. The script ends when it gets the preview.
 
-Para MCP por stdio usa `node apps/platform/dist/mcp.js` después de `pnpm build`, con las mismas dos variables. El servidor MCP delega en REST. Configura un tiempo de espera que permita las dos etapas de CI, de hasta cinco minutos cada una.
+For MCP over stdio, use `node apps/platform/dist/mcp.js` after `pnpm build`, with the same two variables. The MCP server delegates to REST. Set a timeout that allows for the two CI stages, of up to five minutes each.
 
-| Herramienta MCP       | Operación REST                                       | Permiso             |
-| --------------------- | ---------------------------------------------------- | ------------------- |
-| `openapi`             | GET /docs/json                                       | Lectura             |
-| `source`              | GET /api/source, opcionalmente ?path=docs/PLUGINS.md | Lectura de main     |
-| `community`           | GET /api/community                                   | Lectura             |
-| `proposal`            | GET /api/proposals/{id}                              | Lectura             |
-| `diff`                | GET /api/proposals/{id}/diff                         | Lectura             |
-| `create_proposal`     | POST /api/proposals                                  | proposals:create    |
-| `write_files`         | POST /api/proposals/{id}/files                       | files:write         |
-| `run_checks`          | POST /api/proposals/{id}/checks                      | checks:run          |
-| `request_integration` | POST /api/proposals/{id}/integration                 | integration:request |
+| MCP tool              | REST operation                                    | Permission          |
+| --------------------- | ------------------------------------------------- | ------------------- |
+| `openapi`             | GET /docs/json                                    | Read                |
+| `source`              | GET /api/source, optionally ?path=docs/PLUGINS.md | Read from main      |
+| `community`           | GET /api/community                                | Read                |
+| `proposal`            | GET /api/proposals/{id}                           | Read                |
+| `diff`                | GET /api/proposals/{id}/diff                      | Read                |
+| `create_proposal`     | POST /api/proposals                               | proposals:create    |
+| `write_files`         | POST /api/proposals/{id}/files                    | files:write         |
+| `run_checks`          | POST /api/proposals/{id}/checks                   | checks:run          |
+| `request_integration` | POST /api/proposals/{id}/integration              | integration:request |
 
-Envía `Authorization: Bearer <token>` y, si hay cuerpo, `Content-Type: application/json`. Para crear una propuesta se envían `title`, `description`, `category` y `target` (opcional en arquitectura). Los cambios se envían en un único objeto `{"files":[{"path":"plugins/baliza/src/index.ts","content":"..."}]}`, hasta 40 archivos de texto por petición y 1 MiB total. Incluye manifiesto, fuentes y pruebas en el primer envío. Para un plugin nuevo se generan package.json y tsconfig.json automáticamente. Se admiten `src/**/*.ts`, `plugin.json` con entrada `dist/index.js` y assets. La categoría de contenido permite documentos `worlds/*.world.json` y assets. El ejemplo completo está en [agent-demo](../examples/agent-demo/index.mjs).
+Send `Authorization: Bearer <token>` and, if there is a body, `Content-Type: application/json`. To create a proposal, send `title`, `description`, `category` and `target` (optional for architecture). Changes are sent in a single object `{"files":[{"path":"plugins/beacon/src/index.ts","content":"..."}]}`, up to 40 text files per request and 1 MiB in total. Include the manifest, sources and tests in the first submission. For a new plugin, package.json and tsconfig.json are generated automatically. `src/**/*.ts`, `plugin.json` with a `dist/index.js` entry and assets are accepted. The content category allows `worlds/*.world.json` documents and assets. The complete example is in [agent-demo](../examples/agent-demo/index.mjs).
 
-Comprueba `status` y `report` incluso si HTTP devuelve 200. Las pruebas fallidas dejan la propuesta en `checks_failed`. El mismo autor puede corregirla. En `preview_ready` se puede solicitar la votación. Para arquitectura se necesita primero la revisión de otro mantenedor. Ningún agente puede votar, otorgar permisos ni publicar.
+Check `status` and `report` even if HTTP returns 200. Failed checks leave the proposal in `checks_failed`. The same author can fix it. In `preview_ready` you can request a vote. For architecture, a review by another maintainer is needed first. No agent can vote, grant permissions or publish.
 
-## Probar un paquete
+## Testing a package
 
-Desde COMMUNITY descarga el paquete y su firma sin renombrarlos. Por REST se obtienen mediante GET /api/proposals/{id}/artifact/{kind}, donde kind es `preview`, `preview.sig`, `release` o `release.sig`. La clave pública PEM está en el campo `publicKey` de GET /api/key. Confirma su procedencia con el operador, guárdala como archivo y ejecuta lo siguiente con las rutas reales.
+From COMMUNITY, download the package and its signature without renaming them. Over REST they are obtained with GET /api/proposals/{id}/artifact/{kind}, where kind is `preview`, `preview.sig`, `release` or `release.sig`. The PEM public key is in the `publicKey` field of GET /api/key. Confirm its origin with the operator, save it as a file and run the following with the real paths.
 
 ```sh
-pnpm preview:package ./v0.1.1.tar.gz ./publica.pem
+pnpm preview:package ./v0.1.1.tar.gz ./public.pem
 ```
 
-El lector comprueba la firma y sirve el cliente en memoria en un puerto local aleatorio. Abre esa URL en una ventana privada. Para el ejemplo, entra en Genesis, abre Plugins y activa el plugin cuyo id empieza por `beacon-`. Tab abre el editor y permite colocar la baliza. La firma identifica una compilación de la plataforma. Una preview sigue siendo código experimental, especialmente si cambia el cliente. No introduzcas credenciales ni importes mundos personales en ella.
+The reader checks the signature and serves the client from memory on a random local port. Open that URL in a private window. For the example, enter Genesis, open Plugins and enable the plugin whose id starts with `beacon-`. Tab opens the editor and lets you place the beacon. The signature identifies a build made by the platform. A preview is still experimental code, especially if it changes the client. Do not enter credentials or import personal worlds in it.

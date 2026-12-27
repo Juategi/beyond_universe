@@ -1,9 +1,9 @@
 {
   "format": "universe.world",
   "formatVersion": 1,
-  "id": "circuito",
-  "name": "Circuito",
-  "description": "Carrera de anillos de control: pasa por los anillos en orden; el tercero solo se alcanza desde la plataforma de salto.",
+  "id": "circuit",
+  "name": "Circuit",
+  "description": "Checkpoint ring race: go through the rings in order; the third one can only be reached from the jump pad.",
   "engine": "0.1.0",
   "gameMode": "checkpoint-race",
   "rules": {
@@ -29,7 +29,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Suelo"
+            "value": "Ground"
           }
         },
         "core:Transform": {
@@ -73,7 +73,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Salida"
+            "value": "Start"
           }
         },
         "core:Transform": {
@@ -98,7 +98,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Línea de salida"
+            "value": "Start line"
           }
         },
         "core:Transform": {
@@ -132,7 +132,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Anillo 1"
+            "value": "Ring 1"
           }
         },
         "core:Transform": {
@@ -174,7 +174,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Anillo 2"
+            "value": "Ring 2"
           }
         },
         "core:Transform": {
@@ -216,7 +216,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Anillo 3"
+            "value": "Ring 3"
           }
         },
         "core:Transform": {
@@ -258,7 +258,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Meta"
+            "value": "Finish"
           }
         },
         "core:Transform": {
@@ -300,7 +300,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Plataforma alta"
+            "value": "High platform"
           }
         },
         "core:Transform": {
@@ -344,7 +344,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Plataforma de salto"
+            "value": "Jump pad"
           }
         },
         "core:Transform": {
@@ -396,7 +396,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Pilar 1"
+            "value": "Pillar 1"
           }
         },
         "core:Transform": {
@@ -441,7 +441,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Pilar 2"
+            "value": "Pillar 2"
           }
         },
         "core:Transform": {
@@ -486,7 +486,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Pilar 3"
+            "value": "Pillar 3"
           }
         },
         "core:Transform": {
@@ -531,7 +531,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Pilar 4"
+            "value": "Pillar 4"
           }
         },
         "core:Transform": {

@@ -3,7 +3,7 @@
   "formatVersion": 1,
   "id": "genesis",
   "name": "Genesis",
-  "description": "El lienzo inicial del universo: un suelo, un punto de aparición, unas pocas referencias de escala y una plataforma de salto (plugin jump-pads).",
+  "description": "The initial canvas of the universe: a ground, a spawn point, a few scale references and a jump pad (jump-pads plugin).",
   "engine": "0.1.0",
   "gameMode": "free",
   "plugins": {
@@ -23,7 +23,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Suelo"
+            "value": "Ground"
           }
         },
         "core:Transform": {
@@ -67,7 +67,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Punto de aparición"
+            "value": "Spawn point"
           }
         },
         "core:Transform": {
@@ -92,7 +92,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Bloque de referencia"
+            "value": "Reference block"
           }
         },
         "core:Transform": {
@@ -136,7 +136,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Rampa"
+            "value": "Ramp"
           }
         },
         "core:Transform": {
@@ -180,7 +180,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Caja"
+            "value": "Box"
           }
         },
         "core:Transform": {
@@ -224,7 +224,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Marcador 1"
+            "value": "Marker 1"
           }
         },
         "core:Transform": {
@@ -259,7 +259,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Marcador 2"
+            "value": "Marker 2"
           }
         },
         "core:Transform": {
@@ -294,7 +294,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Marcador 3"
+            "value": "Marker 3"
           }
         },
         "core:Transform": {
@@ -329,7 +329,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Marcador 4"
+            "value": "Marker 4"
           }
         },
         "core:Transform": {
@@ -364,7 +364,7 @@
         "core:Name": {
           "v": 1,
           "data": {
-            "value": "Plataforma de salto"
+            "value": "Jump pad"
           }
         },
         "core:Transform": {

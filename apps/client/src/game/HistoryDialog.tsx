@@ -7,7 +7,7 @@ interface Props {
   onClose: () => void;
 }
 
-/** Revisiones guardadas del mundo actual. Cargar una no borra las demás. */
+/** Saved revisions of the current world. Loading one does not delete the others. */
 export function HistoryDialog({ load, onPick, onClose }: Props) {
   const [revisions, setRevisions] = useState<WorldRevisionInfo[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -18,37 +18,30 @@ export function HistoryDialog({ load, onPick, onClose }: Props) {
 
   return (
     <div className="dialog-backdrop" onClick={onClose}>
-      <div
-        className="dialog"
-        role="dialog"
-        aria-label="Revisiones guardadas"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h2>Revisiones guardadas</h2>
+      <div className="dialog" role="dialog" aria-label="Saved revisions" onClick={(e) => e.stopPropagation()}>
+        <h2>Saved revisions</h2>
         {error && <p className="error">{error}</p>}
-        {revisions === null && !error && <p className="muted">Cargando…</p>}
-        {revisions?.length === 0 && (
-          <p className="muted">Todavía no hay revisiones guardadas de este mundo.</p>
-        )}
+        {revisions === null && !error && <p className="muted">Loading…</p>}
+        {revisions?.length === 0 && <p className="muted">This world has no saved revisions yet.</p>}
         <ul className="revisions">
           {revisions?.map((r, i) => (
             <li key={r.revision}>
               <span>
-                <strong>#{r.revision}</strong> {new Date(r.savedAt).toLocaleString()} · {r.entities} entidades
+                <strong>#{r.revision}</strong> {new Date(r.savedAt).toLocaleString()} · {r.entities} entities
                 {r.note ? ` · ${r.note}` : ""}
-                {i === 0 ? " · última" : ""}
+                {i === 0 ? " · latest" : ""}
               </span>
               <button type="button" onClick={() => onPick(r.revision)}>
-                Cargar
+                Load
               </button>
             </li>
           ))}
         </ul>
         <p className="help">
-          Se conservan las 20 últimas revisiones. Cargar una antigua y guardar crea una revisión nueva.
+          The last 20 revisions are kept. Loading an old one and saving creates a new revision.
         </p>
         <button type="button" onClick={onClose}>
-          Cerrar
+          Close
         </button>
       </div>
     </div>

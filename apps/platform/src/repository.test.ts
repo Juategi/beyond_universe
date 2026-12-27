@@ -1,27 +1,27 @@
 import { it, expect } from "vitest";
 import { validatePaths } from "./repository.js";
 
-const target = { category: "system", target: "baliza" } as const;
-const file = (path: string) => ({ path, content: "texto" });
-it("limita la escritura al plugin que se propone, sin scripts de instalación ni rutas especiales", () => {
-  expect(() => validatePaths(target, [file("plugins/baliza/src/index.ts")])).not.toThrow();
+const target = { category: "system", target: "beacon" } as const;
+const file = (path: string) => ({ path, content: "text" });
+it("limits writes to the proposed plugin, without install scripts or special paths", () => {
+  expect(() => validatePaths(target, [file("plugins/beacon/src/index.ts")])).not.toThrow();
   for (const path of [
-    "plugins/otro/src/index.ts",
-    "plugins/baliza/src/../src/a.ts",
-    "plugins/baliza/package.json",
-    "plugins/baliza/src/.Git/x.ts",
-    "plugins/baliza/src/NUL.ts",
-    "plugins/baliza/src/a:b.ts",
-    "plugins/baliza/src/node_modules/a.ts",
+    "plugins/other/src/index.ts",
+    "plugins/beacon/src/../src/a.ts",
+    "plugins/beacon/package.json",
+    "plugins/beacon/src/.Git/x.ts",
+    "plugins/beacon/src/NUL.ts",
+    "plugins/beacon/src/a:b.ts",
+    "plugins/beacon/src/node_modules/a.ts",
   ]) {
     expect(() => validatePaths(target, [file(path)])).toThrow();
   }
   expect(() =>
-    validatePaths(target, [file("plugins/baliza/src/a.ts"), file("plugins/baliza/src/A.ts")]),
+    validatePaths(target, [file("plugins/beacon/src/a.ts"), file("plugins/beacon/src/A.ts")]),
   ).toThrow();
 });
-it("el contenido no puede alterar la configuración del paquete worlds", () => {
-  const content = { category: "content", target: "baliza" } as const;
-  expect(() => validatePaths(content, [file("worlds/isla.world.json")])).not.toThrow();
+it("content cannot alter the configuration of the worlds package", () => {
+  const content = { category: "content", target: "beacon" } as const;
+  expect(() => validatePaths(content, [file("worlds/island.world.json")])).not.toThrow();
   expect(() => validatePaths(content, [file("worlds/package.json")])).toThrow();
 });

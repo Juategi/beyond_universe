@@ -1,21 +1,21 @@
-# Cómo escribir un plugin
+# How to write a plugin
 
-Un plugin añade mecánicas o contenido al universo sin tocar el motor. Se ejecuta aislado en su propio worker: no ve Babylon, el DOM ni la red. Lee el mundo mediante consultas y lo modifica mediante comandos que el motor valida. El ejemplo completo es [`plugins/jump-pads`](../plugins/jump-pads).
+A plugin adds mechanics or content to the universe without touching the engine. It runs isolated in its own worker: it does not see Babylon, the DOM or the network. It reads the world through queries and modifies it through commands that the engine validates. The complete example is [`plugins/jump-pads`](../plugins/jump-pads).
 
-## Estructura
+## Structure
 
 ```
 plugins/<id>/
-├─ plugin.json      # manifiesto
+├─ plugin.json      # manifest
 ├─ package.json     # "build": "universe-plugin build"
 ├─ tsconfig.json
 ├─ src/index.ts     # export default definePlugin({...})
-└─ src/*.test.ts    # tests de la lógica pura
+└─ src/*.test.ts    # tests of the pure logic
 ```
 
-La carpeta se llama igual que el `id` del plugin.
+The folder has the same name as the plugin's `id`.
 
-## Manifiesto (`plugin.json`)
+## Manifest (`plugin.json`)
 
 ```json
 {
@@ -31,56 +31,56 @@ La carpeta se llama igual que el `id` del plugin.
 }
 ```
 
-- `kind`: `content`, `system` o `gamemode`.
-- `permissions`: solo las que necesites (ver tabla). `world.write:any` solo se concede a Game Modes.
-- `limits.tickBudgetMs`: si tus sistemas tardan más de forma continuada, el plugin recibe un aviso y después se desactiva.
-- `limits.maxEntities`: cuántas entidades puede crear el plugin (0 si no crea ninguna).
-- `components`: todos los componentes que define el código, siempre con el prefijo `<id>:`.
+- `kind`: `content`, `system` or `gamemode`.
+- `permissions`: only the ones you need (see table). `world.write:any` is only granted to Game Modes.
+- `limits.tickBudgetMs`: if your systems continuously take longer, the plugin gets a warning and is then disabled.
+- `limits.maxEntities`: how many entities the plugin can create (0 if it creates none).
+- `components`: all the components the code defines, always with the `<id>:` prefix.
 
-## Capacidades
+## Capabilities
 
-| Capacidad            | API                                                                                                                                                     | Estado       |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| `world.read`         | Las consultas devuelven cualquier entidad (sin ella, solo las propias)                                                                                  | Implementada |
-| `world.write:own`    | `ctx.world.create / set / remove / destroy` sobre entidades creadas por el plugin; `set / remove` también sobre las que llevan un componente del plugin | Implementada |
-| `world.write:any`    | Lo mismo sobre cualquier entidad (solo Game Modes)                                                                                                      | Implementada |
-| `physics.impulse`    | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                        | Implementada |
-| `input.read`         | `ctx.input.get(playerId)`                                                                                                                               | Implementada |
-| `physics.query`      | Raycasts                                                                                                                                                | Pendiente    |
-| `ui.hud`, `ui.panel` | `ctx.ui.setHud(node, playerId?)`, `ctx.ui.setScreen(node)` (UI declarativa)                                                                             | Implementada |
-| `storage.world`      | Datos persistentes del plugin                                                                                                                           | Pendiente    |
-| `players.read`       | `ctx.players.list()` y avisos de entrada y salida en Game Modes                                                                                         | Implementada |
-| `net.broadcast`      | `ctx.net.broadcast("Salida")` muestra un aviso de texto a todos los jugadores. Hasta 200 caracteres y un aviso por segundo por plugin.                  | Implementada |
+| Capability           | API                                                                                                                                              | Status      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| `world.read`         | Queries return any entity (without it, only your own)                                                                                            | Implemented |
+| `world.write:own`    | `ctx.world.create / set / remove / destroy` on entities created by the plugin; `set / remove` also on those that carry a component of the plugin | Implemented |
+| `world.write:any`    | The same on any entity (Game Modes only)                                                                                                         | Implemented |
+| `physics.impulse`    | `ctx.physics.addVelocity`, `ctx.physics.impulse`                                                                                                 | Implemented |
+| `input.read`         | `ctx.input.get(playerId)`                                                                                                                        | Implemented |
+| `physics.query`      | Raycasts                                                                                                                                         | Pending     |
+| `ui.hud`, `ui.panel` | `ctx.ui.setHud(node, playerId?)`, `ctx.ui.setScreen(node)` (declarative UI)                                                                      | Implemented |
+| `storage.world`      | Persistent plugin data                                                                                                                           | Pending     |
+| `players.read`       | `ctx.players.list()` and join and leave notifications in Game Modes                                                                              | Implemented |
+| `net.broadcast`      | `ctx.net.broadcast("Start")` shows a text notice to all players. Up to 200 characters and one notice per second per plugin.                      | Implemented |
 
-## Código
+## Code
 
 ```ts
 import { CORE, component, definePlugin, defineSystem, z, type TransformData } from "@universe/plugin-sdk";
 
 const Spinner = component(
-  z.object({ speed: z.number().min(0).max(10).default(1).meta({ title: "Velocidad (rad/s)" }) }),
+  z.object({ speed: z.number().min(0).max(10).default(1).meta({ title: "Speed (rad/s)" }) }),
 );
 
 export default definePlugin({
-  components: { Spinner }, // → "mi-plugin:Spinner"
+  components: { Spinner }, // → "my-plugin:Spinner"
   prefabs: {
     spinner: {
-      label: "Peonza",
+      label: "Spinning top",
       components: {
         [CORE.Renderable]: { shape: { kind: "box", size: [1, 1, 1] } },
-        "mi-plugin:Spinner": { speed: 2 },
+        "my-plugin:Spinner": { speed: 2 },
       },
     },
   },
   systems: [
     defineSystem({
       name: "spin",
-      queries: { spinners: ["mi-plugin:Spinner", CORE.Transform] },
+      queries: { spinners: ["my-plugin:Spinner", CORE.Transform] },
       onTick(ctx, { spinners }, dt) {
         for (const e of spinners) {
           const t = e.get<TransformData>(CORE.Transform)!;
-          // ...calcula la nueva rotación y la envía como comando. Con world.write:own se permite
-          // porque la entidad lleva un componente del plugin (mi-plugin:Spinner).
+          // ...computes the new rotation and sends it as a command. With world.write:own this is allowed
+          // because the entity carries a component of the plugin (my-plugin:Spinner).
           ctx.world.set(e.id, CORE.Transform, { ...t });
         }
       },
@@ -89,74 +89,74 @@ export default definePlugin({
 });
 ```
 
-Este ejemplo necesita `world.read` y `world.write:own` en `permissions`.
+This example needs `world.read` and `world.write:own` in `permissions`.
 
-Reglas:
+Rules:
 
-- Solo puedes importar `@universe/plugin-sdk` y tu propio código. El build falla con cualquier otro import (Node, Babylon, paquetes de npm).
-- Los componentes son datos JSON: declara el esquema con tipos simples (objetos, números, textos, enumeraciones, booleanos, listas y tuplas) y usa `.default()`, `.min()`, `.max()` y `.meta({ title, description })`. El editor genera el formulario a partir del esquema. No se admiten `regex`, uniones ni transformaciones.
-- `onTick` recibe una **copia** del estado en ese tick. Tus comandos se aplican al principio del siguiente tick, después de que el motor los valide. Si alguno se rechaza, lo verás como aviso en el registro del plugin.
-- Las entidades que crea un plugin reciben un id provisional negativo, que es válido en tus propios comandos. `ctx.world.resolve(ref)` devuelve el id definitivo a partir del tick siguiente. No se guardan con el mundo.
-- En `onLoad` aún no hay mundo: no escribas en él desde ahí.
-- Los datos de tipos del núcleo (`TransformData`, `RenderableData`, `PhysicsBodyData`…) y sus nombres (`CORE.Transform`…) están en el SDK. Un test comprueba que coinciden con el motor.
+- You can only import `@universe/plugin-sdk` and your own code. The build fails with any other import (Node, Babylon, npm packages).
+- Components are JSON data: declare the schema with simple types (objects, numbers, strings, enums, booleans, lists and tuples) and use `.default()`, `.min()`, `.max()` and `.meta({ title, description })`. The editor generates the form from the schema. `regex`, unions and transforms are not supported.
+- `onTick` receives a **copy** of the state at that tick. Your commands are applied at the start of the next tick, after the engine validates them. If any is rejected, you will see it as a warning in the plugin's log.
+- Entities created by a plugin receive a negative provisional id, which is valid in your own commands. `ctx.world.resolve(ref)` returns the final id from the next tick onwards. They are not saved with the world.
+- In `onLoad` there is no world yet: do not write to it from there.
+- The core data types (`TransformData`, `RenderableData`, `PhysicsBodyData`…) and their names (`CORE.Transform`…) are in the SDK. A test checks that they match the engine.
 
-## Interfaz (UI declarativa)
+## Interface (declarative UI)
 
-Un plugin no dibuja: describe lo que quiere mostrar y el cliente lo pinta con sus propios componentes (nunca hay HTML del plugin).
+A plugin does not draw: it describes what it wants to show and the client renders it with its own components (there is never any plugin HTML).
 
 ```ts
 import { ui } from "@universe/plugin-sdk";
 
-ctx.ui.setHud(ui.row(ui.text("Anillo 2/4", "accent"), ui.timer(startTick))); // ui.hud
-ctx.ui.setScreen(ui.column(ui.text("Pausa", "title"), ui.button("Seguir", "resume"))); // ui.panel
+ctx.ui.setHud(ui.row(ui.text("Ring 2/4", "accent"), ui.timer(startTick))); // ui.hud
+ctx.ui.setScreen(ui.column(ui.text("Paused", "title"), ui.button("Continue", "resume"))); // ui.panel
 ```
 
-- Nodos: `text` (variantes `title`, `big`, `normal`, `muted`, `accent`), `timer` (cuenta desde un tick; con `until` se detiene), `progress`, `button`, `list` y `stack` (`row` o `column`).
-- Límites: 5 niveles, 128 nodos y 200 caracteres por texto. Lo que no cumple se rechaza y aparece en el registro del plugin.
-- Solo se envía cuando cambia. Usa `timer` para cronómetros en lugar de mandar el texto en cada tick.
-- Al pulsar un botón, el plugin recibe `onUiAction(ctx, action, playerId)` al principio del siguiente tick.
+- Nodes: `text` (variants `title`, `big`, `normal`, `muted`, `accent`), `timer` (counts from a tick; with `until` it stops), `progress`, `button`, `list` and `stack` (`row` or `column`).
+- Limits: 5 levels, 128 nodes and 200 characters per text. Anything that does not comply is rejected and appears in the plugin's log.
+- It is only sent when it changes. Use `timer` for stopwatches instead of sending the text on every tick.
+- When a button is pressed, the plugin receives `onUiAction(ctx, action, playerId)` at the start of the next tick.
 
 ## Game Modes
 
-Un Game Mode es un plugin con `"kind": "gamemode"` en `plugin.json` y `defineGameMode` en el código. El ejemplo completo es [`gamemodes/checkpoint-race`](../gamemodes/checkpoint-race).
+A Game Mode is a plugin with `"kind": "gamemode"` in `plugin.json` and `defineGameMode` in the code. The complete example is [`gamemodes/checkpoint-race`](../gamemodes/checkpoint-race).
 
 ```ts
 export default defineGameMode({
-  rules: z.object({ laps: z.number().int().min(1).max(10).default(1).meta({ title: "Vueltas" }) }),
+  rules: z.object({ laps: z.number().int().min(1).max(10).default(1).meta({ title: "Laps" }) }),
   components: { Checkpoint },
   systems: [race],
   onStart(ctx, rules) {
-    /* primer tick: el mundo ya existe */
+    /* first tick: the world already exists */
   },
   onPlayerJoin(ctx, player) {
-    /* requiere players.read */
+    /* requires players.read */
   },
   checkVictory(ctx) {
-    return finished ? { winners: [playerId], reason: "Meta alcanzada", time, details } : null;
+    return finished ? { winners: [playerId], reason: "Finish reached", time, details } : null;
   },
   onEnd(ctx, result) {},
 });
 ```
 
-- El mundo elige su Game Mode con `gameMode` y guarda sus reglas en `rules`. En el editor: **Plugins → Modo de juego**, donde también se editan las reglas con un formulario generado desde su esquema.
-- Solo se carga el Game Mode que usa el mundo. Si sus reglas no son válidas, no se carga y el jugador ve el motivo.
-- `checkVictory` se llama después de los sistemas en cada tick. El primer resultado termina la partida y el cliente muestra la pantalla final («Repetir», «Seguir explorando», «Menú»). `winners` vacío significa que nadie ganó.
-- Los Game Modes pueden recibir `world.write:any` (por ejemplo, para colocar a los jugadores en la salida).
-- Separa la lógica de partida en funciones puras y pruébala sin sandbox, como `gamemodes/checkpoint-race/src/race.test.ts`.
+- The world chooses its Game Mode with `gameMode` and stores its rules in `rules`. In the editor: **Plugins → Game mode**, where the rules are also edited with a form generated from their schema.
+- Only the Game Mode used by the world is loaded. If its rules are not valid, it is not loaded and the player sees the reason.
+- `checkVictory` is called after the systems on every tick. The first result ends the match and the client shows the final screen ("Play again", "Keep exploring", "Menu"). An empty `winners` means nobody won.
+- Game Modes can receive `world.write:any` (for example, to place the players at the start).
+- Separate the match logic into pure functions and test it without a sandbox, like `gamemodes/checkpoint-race/src/race.test.ts`.
 
-## Construir y probar
+## Building and testing
 
 ```bash
-pnpm --filter @universe/plugin-<id> build   # universe-plugin build → dist/index.js + dist/meta.json (huella sha256)
+pnpm --filter @universe/plugin-<id> build   # universe-plugin build → dist/index.js + dist/meta.json (sha256 hash)
 pnpm --filter @universe/plugin-<id> test
 ```
 
-Separa la lógica pura (geometría, reglas) en funciones y pruébala sin sandbox, como `plugins/jump-pads/src/pads.test.ts`. Para una prueba de extremo a extremo con el motor headless y el plugin en un worker, sigue el modelo de `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
+Separate the pure logic (geometry, rules) into functions and test it without a sandbox, like `plugins/jump-pads/src/pads.test.ts`. For an end-to-end test with the headless engine and the plugin in a worker, follow the model of `packages/plugin-runtime/src/__tests__/jump-pads.test.ts`.
 
-## En el juego
+## In the game
 
-- El campo `plugins` del mundo es su lockfile, con versiones exactas. En EDITAR → **Plugins** se activa o se quita un plugin del mundo. Quitarlo no borra sus datos: se conservan como huérfanos y vuelven a funcionar al activarlo.
-- Los prefabs del plugin aparecen en la paleta del editor y sus componentes, en el inspector (también se pueden añadir a cualquier objeto).
-- El diálogo **Plugins** muestra el estado (activo, aviso, desactivado, detenido o no se pudo cargar), las capacidades, el consumo por tick, los comandos rechazados y el registro.
-- En PLAY → **MUNDOS LOCALES** están Genesis (modo libre) y Circuito (carrera con `checkpoint-race`), y se pueden crear mundos nuevos a partir de ellos.
-- En multijugador los plugins se ejecutan en el servidor. La pantalla previa muestra versiones, huellas y capacidades. `ctx.ui.setHud(node, playerId)` permite que cada jugador vea su propio marcador. Consulta la [guía del operador](SELF_HOSTING.md).
+- The world's `plugins` field is its lockfile, with exact versions. In EDIT → **Plugins** you enable a plugin in the world or remove it. Removing it does not delete its data: it is kept as orphan components and works again when you enable the plugin.
+- The plugin's prefabs appear in the editor palette and its components in the inspector (they can also be added to any object).
+- The **Plugins** dialog shows the status (active, warning, disabled, stopped or failed to load), the capabilities, the usage per tick, the rejected commands and the log.
+- In PLAY → **LOCAL WORLDS** you will find Genesis (free mode) and Circuit (race with `checkpoint-race`), and you can create new worlds from them.
+- In multiplayer, plugins run on the server. The screen before joining shows versions, integrity hashes and capabilities. `ctx.ui.setHud(node, playerId)` lets each player see their own scoreboard. See the [operator's guide](SELF_HOSTING.md).

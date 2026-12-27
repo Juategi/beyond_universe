@@ -9,16 +9,16 @@ export interface Checkpoint {
 
 export type Phase = "countdown" | "racing" | "finished" | "timeout";
 
-/** Progreso de un jugador. Los tiempos se guardan en ticks para que no dependan del reloj real. */
+/** A player's progress. Times are stored in ticks so they do not depend on the real clock. */
 export interface RaceState {
   phase: Phase;
-  /** Tick en el que empieza (o empezó) la carrera. */
+  /** Tick at which the race starts (or started). */
   startTick: number;
   finishTick?: number;
-  /** Índice del siguiente anillo en el orden de la carrera. */
+  /** Index of the next ring in race order. */
   next: number;
   lap: number;
-  /** Tick en el que se pasó cada anillo. */
+  /** Tick at which each ring was passed. */
   splits: number[];
 }
 
@@ -28,7 +28,7 @@ export interface RaceRules {
   timeLimit: number;
 }
 
-/** Anillos en orden de carrera (por `order`, y por id si empatan). */
+/** Rings in race order (by `order`, and by id if tied). */
 export function sortCheckpoints(list: Checkpoint[]): Checkpoint[] {
   return [...list].sort((a, b) => a.order - b.order || a.id - b.id);
 }
@@ -40,8 +40,8 @@ export function newRace(startTick: number): RaceState {
 const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
 /**
- * Avanza el estado de un jugador un tick. Es una función pura: misma entrada, mismo resultado
- * (lo que permite ejecutarla igual en el cliente y en el servidor).
+ * Advances a player's state by one tick. It is a pure function: same input, same result
+ * (so it can run identically on the client and on the server).
  */
 export function step(
   state: RaceState,

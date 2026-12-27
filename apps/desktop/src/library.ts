@@ -27,7 +27,7 @@ export class DiskLibrary {
     this.backend = new FileBackend(dir);
     this.store = new WorldStore(this.backend);
   }
-  // Serializa las escrituras y las lecturas del índice, incluso con varios Ctrl+S seguidos.
+  // Serializes index writes and reads, even with several Ctrl+S in a row.
   private serial<T>(task: () => Promise<T>) {
     const result = this.queue.then(task);
     this.queue = result.then(
@@ -46,11 +46,11 @@ export class DiskLibrary {
   selected(value: unknown) {
     return this.serial(async () => {
       const id = worldId.parse(value);
-      if ((await this.meta()).worlds[id]?.trashedAt) throw new Error("Este mundo está en la papelera.");
+      if ((await this.meta()).worlds[id]?.trashedAt) throw new Error("This world is in the trash.");
       const saved = await this.store.load(id);
       const doc =
         saved ?? parseWorldDocument(JSON.parse(await readFile(join(this.seeds, id + ".world.json"), "utf8")));
-      if (doc.id !== id) throw new Error("El identificador del mundo no coincide.");
+      if (doc.id !== id) throw new Error("The world identifier does not match.");
       return doc;
     });
   }
@@ -68,7 +68,7 @@ export class DiskLibrary {
           return this.store.revisions(q.id);
         case "remove":
           if (!(await this.meta()).worlds[q.id]?.trashedAt)
-            throw new Error("Primero lleva el mundo a la papelera.");
+            throw new Error("Move the world to the trash first.");
           return this.store.remove(q.id);
         case "getMeta":
           return JSON.stringify(await this.meta());

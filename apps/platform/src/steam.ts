@@ -17,11 +17,11 @@ export const secret = () => randomBytes(32).toString("base64url");
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
 export function signingKey(value = process.env.PLATFORM_PRIVATE_KEY) {
-  if (!value && process.env.NODE_ENV === "production") throw new Error("Falta PLATFORM_PRIVATE_KEY.");
+  if (!value && process.env.NODE_ENV === "production") throw new Error("PLATFORM_PRIVATE_KEY is missing.");
   const key = value
     ? createPrivateKey({ key: Buffer.from(value, "base64"), format: "der", type: "pkcs8" })
     : generateKeyPairSync("ed25519").privateKey;
-  if (key.asymmetricKeyType !== "ed25519") throw new Error("Se requiere una clave Ed25519.");
+  if (key.asymmetricKeyType !== "ed25519") throw new Error("An Ed25519 key is required.");
   return key;
 }
 export function publicKey(key: KeyObject) {
@@ -44,7 +44,7 @@ export class Steam {
   ) {
     if (simulated !== undefined) {
       if (process.env.NODE_ENV === "production")
-        throw new Error("Simulador de Steam prohibido en producción.");
+        throw new Error("The Steam simulator is forbidden in production.");
       steamId.parse(simulated);
     }
   }
@@ -73,7 +73,7 @@ export class Steam {
     const claimed = get("claimed_id") ?? "";
     const id = /^https?:\/\/steamcommunity\.com\/openid\/id\/(7656119\d{10})$/.exec(claimed)?.[1];
     const timestamp = Date.parse(get("response_nonce")?.slice(0, 20) ?? "");
-    const denied = new Problem(401, "Steam no pudo confirmar tu identidad.");
+    const denied = new Problem(401, "Steam could not confirm your identity.");
     if (
       !id ||
       get("mode") !== "id_res" ||

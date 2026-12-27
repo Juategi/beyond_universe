@@ -12,7 +12,7 @@ afterEach(() => {
 });
 
 const pad = entity(10, {
-  "core:Name": { value: "Plataforma" },
+  "core:Name": { value: "Pad" },
   "core:Transform": { position: [0, 0.1, 0] },
   "core:Renderable": { shape: { kind: "cylinder", height: 0.2, diameter: 1.8 } },
   "core:PhysicsBody": { motion: "static", shape: "cylinder", mass: 0 },
@@ -27,8 +27,8 @@ async function boot(withPlugin: boolean) {
   return { host, runtime };
 }
 
-describe("plugin jump-pads (worker + motor headless)", () => {
-  it("lanza al jugador que pisa la plataforma, sin código específico en el motor", async () => {
+describe("jump-pads plugin (worker + headless engine)", () => {
+  it("launches the player who steps on the pad, with no specific code in the engine", async () => {
     const { host, runtime } = await boot(true);
     expect(host.plugin("jump-pads")?.status).toBe("active");
     expect(runtime.loadReport.orphaned).toEqual([]);
@@ -37,23 +37,23 @@ describe("plugin jump-pads (worker + motor headless)", () => {
     await run(runtime, host, 180, () => {
       peak = Math.max(peak, runtime.world.require(player, Transform).position[1]);
     });
-    // 10 m/s hacia arriba → ~5 m de altura; un salto normal no pasa de ~2,5 m.
+    // 10 m/s upward → ~5 m high; a normal jump does not exceed ~2.5 m.
     expect(peak).toBeGreaterThan(4);
     const info = host.plugin("jump-pads")!;
     expect(info.stats.rejected).toBe(0);
     expect(info.stats.ticks).toBeGreaterThan(150);
   });
 
-  it("ofrece su prefab y describe su componente para el editor", async () => {
+  it("offers its prefab and describes its component for the editor", async () => {
     const { host } = await boot(true);
-    expect(host.prefabs.map((p) => p.label)).toEqual(["Plataforma de salto"]);
+    expect(host.prefabs.map((p) => p.label)).toEqual(["Jump pad"]);
     const schema = host.describeComponent("jump-pads:JumpPad")?.schema;
     expect(schema?.type).toBe("object");
     expect(schema?.type === "object" && Object.keys(schema.properties)).toEqual(["force", "cooldown"]);
-    expect(schema?.type === "object" && schema.properties.force?.title).toBe("Fuerza (m/s)");
+    expect(schema?.type === "object" && schema.properties.force?.title).toBe("Force (m/s)");
   });
 
-  it("sin el plugin, la plataforma se conserva como dato huérfano y no lanza", async () => {
+  it("without the plugin, the pad is kept as orphan data and does not launch", async () => {
     const { host, runtime } = await boot(false);
     expect(runtime.loadReport.orphaned.map((o) => o.component)).toEqual(["jump-pads:JumpPad"]);
     const player = runtime.spawnPlayer();

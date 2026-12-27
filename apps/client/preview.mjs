@@ -21,19 +21,19 @@ export async function servePackage(file, key, { workshop = false } = {}) {
     createPublicKey(key).asymmetricKeyType !== "ed25519" ||
     !verify(null, Buffer.concat([Buffer.from("universe:" + name + "\n"), bytes]), key, signature)
   )
-    throw new Error("Firma del paquete no válida.");
+    throw new Error("Invalid package signature.");
   const assets = new Map();
   let size = 0;
-  // Solo ficheros del cliente y siempre en memoria, sin extraer rutas de la propuesta.
+  // Client files only and always in memory, without extracting paths from the proposal.
   const prefix = workshop ? "apps/client/node_modules/.universe-workshop" : "apps/client/dist";
   for await (const entry of entries(bytes, { strict: true })) {
     const path = entry.path.slice(prefix.length);
     if (entry.type !== "File" || !entry.path.startsWith(prefix + "/") || !mime[extname(path)]) continue;
     size += entry.size;
-    if (size > 96 * 1024 * 1024) throw new Error("Cliente demasiado grande.");
+    if (size > 96 * 1024 * 1024) throw new Error("The client is too large.");
     assets.set(path, await entry.bytes());
   }
-  if (!assets.has("/index.html")) throw new Error("Falta el cliente.");
+  if (!assets.has("/index.html")) throw new Error("The client is missing.");
   const server = createServer((req, res) => {
     const path = req.url.split("?")[0] || "/";
     const id = path === "/" ? "/index.html" : path;
@@ -54,7 +54,7 @@ export async function servePackage(file, key, { workshop = false } = {}) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , file, pem] = process.argv;
-  if (!file || !pem) throw new Error("Uso: node preview.mjs <paquete.tar.gz> <clave-publica.pem>");
+  if (!file || !pem) throw new Error("Usage: node preview.mjs <package.tar.gz> <public-key.pem>");
   const { url } = await servePackage(file, await readFile(pem));
-  console.log("Paquete verificado. Abre " + url + " en una ventana privada. Ctrl+C para terminar.");
+  console.log("Package verified. Open " + url + " in a private window. Press Ctrl+C to stop.");
 }

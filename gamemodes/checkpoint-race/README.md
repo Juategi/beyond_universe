@@ -1,11 +1,11 @@
 # checkpoint-race
 
-Game Mode de ejemplo: carrera por anillos de control.
+Example Game Mode: a race through checkpoint rings.
 
-- **Componente** `checkpoint-race:Checkpoint`: `order` (los anillos se pasan de menor a mayor; el último es la meta) y `radius`.
-- **Prefab** «Anillo de control»: toroide vertical con el componente.
-- **Reglas** (`rules` del mundo): `laps` (vueltas), `countdown` (s) y `timeLimit` (s, 0 = sin límite).
-- **Partida**: cuenta atrás con el jugador retenido en la salida, cronómetro en el HUD, marcador sobre el siguiente anillo, victoria con tiempo y parciales, o derrota si se agota el tiempo.
-- **Capacidades**: `world.read`, `world.write:any` (retener al jugador; solo Game Modes), `players.read` y `ui.hud`.
+- **Component** `checkpoint-race:Checkpoint`: `order` (rings are passed from lowest to highest; the last one is the finish) and `radius`.
+- **Prefab** "Checkpoint ring": vertical torus with the component.
+- **Rules** (the world's `rules`): `laps`, `countdown` (s) and `timeLimit` (s, 0 = no limit).
+- **Match**: countdown with the player held at the start, timer in the HUD, marker above the next ring, victory with time and splits, or defeat if time runs out.
+- **Capabilities**: `world.read`, `world.write:any` (to hold the player; Game Modes only), `players.read` and `ui.hud`.
 
-La lógica de la carrera (`src/race.ts`) es pura y tiene tests propios. La prueba de extremo a extremo con el mundo `circuito` está en `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.
+The race logic (`src/race.ts`) is pure and has its own tests. The end-to-end test with the `circuit` world is in `packages/plugin-runtime/src/__tests__/checkpoint-race.test.ts`.

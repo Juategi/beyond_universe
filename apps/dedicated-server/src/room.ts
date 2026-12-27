@@ -31,11 +31,7 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
     closing = false;
   let resetting: Promise<void> | undefined;
   const save = (backup = false) =>
-    storage.save(
-      game.runtime.save(),
-      backup ? "Copia de seguridad" : "Guardado",
-      backup ? cfg.backups.keep : undefined,
-    );
+    storage.save(game.runtime.save(), backup ? "Backup" : "Saved", backup ? cfg.backups.keep : undefined);
   function restart() {
     if (!resetting)
       resetting = simulation(cfg, game.runtime.save(), content, havok, broadcast)
@@ -56,9 +52,7 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
     const [op, arg] = line.trim().split(/\s+/);
     const action = adminSchema.parse(op);
     if (action === "players")
-      return (
-        [...players.values()].map((p) => p.id + " " + (p.steam ?? "invitado")).join("\n") || "Sala vacía"
-      );
+      return [...players.values()].map((p) => p.id + " " + (p.steam ?? "guest")).join("\n") || "Empty room";
     if (action === "backup" || action === "save") await save(action === "backup");
     else if (action === "restart") await restart();
     else {
@@ -66,7 +60,7 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
       if (action !== "unban")
         for (const [client, p] of players) if (p.steam === arg || p.id === arg) client.leave(4001);
     }
-    return "Hecho";
+    return "Done";
   }
 
   function snapshot() {
@@ -127,7 +121,7 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
         if (!id || !cfg.admins.includes(id) || typeof raw !== "string" || raw.length > 100) return;
         void command(raw).then(
           (msg) => c.send("notice", msg),
-          () => c.send("notice", "No se pudo ejecutar el comando."),
+          () => c.send("notice", "Could not run the command."),
         );
       });
       this.setSimulationInterval((dt) => {
@@ -143,13 +137,13 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
         }
       }, 1000 / 60);
       this.clock.setInterval(() => {
-        void save(true).catch(() => console.error("Falló la copia de seguridad."));
+        void save(true).catch(() => console.error("The backup failed."));
       }, cfg.backups.everyMinutes * 60000);
     }
     override onJoin(client: Client, options: unknown) {
       const { steam } = z.object({ steam: steamId64.nullable() }).parse(options);
       if (steam && (storage.banned(steam) || [...players.values()].some((p) => p.steam === steam)))
-        throw new Error("Cuenta bloqueada o ya conectada.");
+        throw new Error("Account banned or already connected.");
       const id = "P" + ++counter;
       players.set(client, {
         id,
@@ -167,7 +161,7 @@ export async function makeRoom(cfg: ServerConfig, storage: Storage, dir?: string
       game.runtime.world.destroy(p.entity);
       game.runtime.world.getResource(PlayerInputs)!.delete(p.id);
       if (!closing && !players.size && cfg.gameMode !== "free")
-        void restart().catch(() => console.error("No se pudo reiniciar la partida."));
+        void restart().catch(() => console.error("Could not restart the match."));
     }
   }
   return {

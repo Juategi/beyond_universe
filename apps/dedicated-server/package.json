@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Servidor de juego autohosteable. Lo ejecutan los jugadores; nosotros no operamos servidores de juego.",
+  "description": "Self-hostable game server. Players run it; we do not operate game servers.",
   "bin": {
     "universe-server": "dist/cli.js"
   },

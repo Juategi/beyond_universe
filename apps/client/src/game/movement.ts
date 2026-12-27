@@ -20,7 +20,7 @@ export const emptyStage = {
   format: "universe.world",
   formatVersion: 1,
   id: "movement",
-  name: "Movimiento",
+  name: "Movement",
   engine: ENGINE_VERSION,
   entities: [
     {
@@ -53,7 +53,7 @@ const walk = 1.55,
 const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const approach = (a: number, b: number, step: number) => a + Math.max(-step, Math.min(step, b - a));
 
-/** Control de marcha a paso fijo. Los clips se sincronizan con los metros recorridos. */
+/** Fixed-step gait control. The clips are synced with the meters traveled. */
 export class Movement {
   readonly pose: LocomotionPose = {
     idlePhase: 0,
@@ -139,7 +139,7 @@ export async function createMovementStage(
     world.add(player, CharacterController, { walkSpeed: walk, runSpeed: run, jumpSpeed, airControl: 0.22 });
     world.add(player, Renderable, { shape: { kind: "model", asset: "human.glb" } });
     const model = await runtime.bridge.model(player);
-    if (!model) throw new Error("No se pudo cargar el personaje.");
+    if (!model) throw new Error("Could not load the character.");
     const animator = new LocomotionAnimator(model, 0.37);
     const motion = new Movement();
     camera.targetOffset = 0.14;
@@ -171,7 +171,7 @@ export async function createMovementStage(
           ground = y;
           motion.land();
         }
-        // El pavimento se repite cada cuatro metros. Mantener el origen cerca evita llegar al borde.
+        // The paving repeats every four meters. Keeping the origin close avoids reaching the edge.
         if (Math.abs(x) > 512 || Math.abs(z) > 512) {
           transform.position = [x - Math.round(x / 128) * 128, y, z - Math.round(z / 128) * 128];
           body.setPosition(transform.position);

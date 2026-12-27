@@ -31,7 +31,7 @@ export default function HostScreen({ bridge, settings, back }: Props) {
         addresses(ips);
       })
       .catch(() => {
-        if (active) warn("No se pudo leer la biblioteca.");
+        if (active) warn("Could not read the library.");
       });
     return () => {
       active = false;
@@ -62,7 +62,7 @@ export default function HostScreen({ bridge, settings, back }: Props) {
       port: Number(form.get("port")),
       password: form.get("password") || null,
     });
-    if (!request.success) return warn("Revisa el nombre y la configuración de la partida.");
+    if (!request.success) return warn("Check the game's name and settings.");
     wait(true);
     warn("");
     let opened = false;
@@ -81,8 +81,8 @@ export default function HostScreen({ bridge, settings, back }: Props) {
       if (opened) await bridge.stop().catch(() => {});
       warn(
         opened
-          ? "No se pudo verificar la sala. Comprueba la red y vuelve a intentarlo."
-          : (String(error).split("Error: ").pop() ?? "No se pudo abrir la sala."),
+          ? "Could not verify the room. Check the network and try again."
+          : (String(error).split("Error: ").pop() ?? "Could not open the room."),
       );
     } finally {
       wait(false);
@@ -94,7 +94,7 @@ export default function HostScreen({ bridge, settings, back }: Props) {
     try {
       await bridge.stop();
     } catch {
-      warn("La sala se cerró sin confirmar el guardado. Comprueba la última copia de seguridad.");
+      warn("The room closed without confirming the save. Check the latest backup.");
     } finally {
       setRoom(null);
       wait(false);
@@ -102,13 +102,13 @@ export default function HostScreen({ bridge, settings, back }: Props) {
   }
   if (playing && room)
     return createPortal(
-      <Suspense fallback={<p>Cargando el motor…</p>}>
+      <Suspense fallback={<p>Loading the engine…</p>}>
         <NetworkGame {...room} settings={settings} exit={() => play(false)} />
       </Suspense>,
       document.body,
     );
   return (
-    <section className="worlds community servers" aria-label="Hostear partida">
+    <section className="worlds community servers" aria-label="Host game">
       {error && (
         <p role="alert" className="notice">
           {error}
@@ -116,38 +116,41 @@ export default function HostScreen({ bridge, settings, back }: Props) {
       )}
       {room ? (
         <article>
-          <h2>{room.info.name} · Sala privada</h2>
+          <h2>{room.info.name} · Private room</h2>
           <p>
-            {room.info.world} · {room.info.gameMode} · Hasta {room.info.players.max} jugadores ·{" "}
+            {room.info.world} · {room.info.gameMode} · Up to {room.info.players.max} players ·{" "}
             {badge(room.info)}
           </p>
           <p>
             {room.address.startsWith("http://127.")
-              ? "Solo se puede entrar desde este equipo."
-              : "Comparte la dirección o el código en tu red local."}{" "}
-            {room.password && "Envía la contraseña por separado."}
+              ? "Only this computer can join."
+              : "Share the address or the code on your local network."}{" "}
+            {room.password && "Send the password separately."}
           </p>
           <label className="setting">
-            Dirección de la sala
+            Room address
             <input readOnly value={room.address} onFocus={(e) => e.target.select()} />
           </label>
           <label className="setting">
-            Código de invitación
+            Invite code
             <input readOnly value={"U-" + btoa(room.address)} onFocus={(e) => e.target.select()} />
           </label>
-          <h3>Permisos de los plugins</h3>
+          <h3>Plugin permissions</h3>
           {room.info.lock.map((p) => (
             <p key={p.id}>
-              {p.id} · {p.version} · {p.permissions.join(" · ") || "Sin permisos"}
+              {p.id} · {p.version} · {p.permissions.join(" · ") || "No permissions"}
             </p>
           ))}
-          <p>Al desconectarte vuelves aquí. Cerrar la sala guarda el mundo y desconecta a todos.</p>
+          <p>
+            When you disconnect, you come back here. Closing the room saves the world and disconnects
+            everyone.
+          </p>
           <div className="actions">
             <button disabled={busy} className="primary" onClick={() => play(true)}>
-              Entrar en mi partida
+              Join my game
             </button>
             <button disabled={busy} onClick={() => void stop()}>
-              {busy ? "Guardando…" : "Cerrar sala"}
+              {busy ? "Saving…" : "Close room"}
             </button>
           </div>
         </article>
@@ -155,13 +158,13 @@ export default function HostScreen({ bridge, settings, back }: Props) {
         <>
           <div className="actions">
             <button disabled={busy} onClick={back}>
-              VOLVER
+              BACK
             </button>
-            <h2>Partida privada</h2>
+            <h2>Private game</h2>
           </div>
           <p>
-            La sala usa una copia de tu mundo. Si vuelves a abrir el mismo mundo sin modificarlo, retomas la
-            copia multijugador.
+            The room uses a copy of your world. If you open the same world again without changing it, you
+            resume the multiplayer copy.
           </p>
           {interfaces.length > 0 && (
             <form
@@ -173,54 +176,54 @@ export default function HostScreen({ bridge, settings, back }: Props) {
               <fieldset disabled={busy}>
                 <div className="actions">
                   <label className="setting wide">
-                    Mundo
+                    World
                     <select name="world" required>
                       {worlds.map((w) => (
                         <option key={w.id} value={w.id}>
-                          {w.name} · {w.gameMode === "free" ? "Modo libre" : w.gameMode}
+                          {w.name} · {w.gameMode === "free" ? "Free mode" : w.gameMode}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="setting wide">
-                    Nombre de la sala
-                    <input name="name" required maxLength={64} defaultValue="Mi partida" />
+                    Room name
+                    <input name="name" required maxLength={64} defaultValue="My game" />
                   </label>
                 </div>
                 <div className="actions">
                   <label className="setting">
-                    Red
+                    Network
                     <select name="bind">
                       {interfaces.map((ip) => (
                         <option key={ip} value={ip}>
-                          {ip === "127.0.0.1" ? "Solo este equipo" : "Red local · " + ip}
+                          {ip === "127.0.0.1" ? "This computer only" : "Local network · " + ip}
                         </option>
                       ))}
                     </select>
                   </label>
                   <label className="setting">
-                    Puerto (0 para automático)
+                    Port (0 for automatic)
                     <input name="port" type="number" min={0} max={65535} defaultValue={0} required />
                   </label>
                   <label className="setting">
-                    Jugadores
+                    Players
                     <input name="players" type="number" min={2} max={1000} defaultValue={8} required />
                   </label>
                   <label className="setting">
-                    Contraseña de acceso (opcional)
+                    Access password (optional)
                     <input
                       type="password"
                       autoComplete="off"
                       name="password"
                       minLength={4}
                       maxLength={128}
-                      placeholder="Mínimo 4 caracteres"
+                      placeholder="At least 4 characters"
                     />
                   </label>
                 </div>
-                <p>Acceso como invitado. La conexión va sin cifrar. Usa solo redes de confianza.</p>
+                <p>Guest access. The connection is not encrypted. Only use trusted networks.</p>
                 <button className="primary" disabled={!worlds.length}>
-                  {busy ? "Abriendo…" : "Abrir sala"}
+                  {busy ? "Opening…" : "Open room"}
                 </button>
               </fieldset>
             </form>

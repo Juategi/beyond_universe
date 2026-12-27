@@ -1,35 +1,35 @@
 import { z } from "zod";
 import { steamId } from "./community.js";
 
-/** Repositorio de GitHub cuyas pull requests abiertas son las propuestas del juego. */
+/** GitHub repository whose open pull requests are the game's proposals. */
 export const REPOSITORY = "Juategi/beyond_universe";
 export const pullUrl = (number: number) => `https://github.com/${REPOSITORY}/pull/${number}`;
 
 export const pull = z.object({
   number: z.int().positive(),
   title: z.string(),
-  /** Una o dos frases para decidir el voto sin abrir la descripción. */
+  /** One or two sentences to decide the vote without opening the description. */
   summary: z.string(),
   description: z.string(),
   author: z.string(),
   created: z.number(),
-  /** Commit actual de la rama. Permite saber qué votos son de una versión anterior. */
+  /** Current commit of the branch. Tells which votes belong to an earlier version. */
   revision: z.string(),
-  /** `null` si GitHub no tiene un resultado, por ejemplo mientras espera la autorización de un mantenedor. */
+  /** `null` if GitHub has no result, for example while it waits for a maintainer's approval. */
   checks: z.enum(["passed", "failed", "running"]).nullable(),
 });
 export type Pull = z.infer<typeof pull>;
 
 export const ballot = z.object({
   votes: z.int().nonnegative(),
-  /** Votos emitidos antes del último cambio de la propuesta. */
+  /** Votes cast before the proposal's latest change. */
   outdated: z.int().nonnegative(),
   mine: z.boolean(),
 });
 export const pullBoard = z.object({
   steamId: steamId.nullable(),
   simulated: z.boolean(),
-  /** Momento desde el que podrá votar una cuenta que aún no alcanza la antigüedad mínima. */
+  /** Time from which an account that has not reached the minimum age can vote. */
   votesFrom: z.number().nullable(),
   pulls: z.array(pull.extend(ballot.shape)),
 });
@@ -40,7 +40,7 @@ const MAX_BODY = 20000;
 const MAX_SUMMARY = 280;
 const heading = /^#{1,6}\s/;
 
-/** Quita lo que no se puede mostrar como texto. Los límites evitan expresiones lentas con texto hostil. */
+/** Removes what cannot be shown as text. The limits prevent slow expressions with hostile text. */
 export function pullText(body: string) {
   return body
     .slice(0, MAX_BODY)
@@ -51,10 +51,10 @@ export function pullText(body: string) {
     .trim();
 }
 
-/** Primer párrafo de «En pocas palabras» o, si falta la sección, de la descripción. */
+/** First paragraph of "In a few words" or, if the section is missing, of the description. */
 export function pullSummary(body: string) {
   const lines = pullText(body).split("\n");
-  const section = lines.findIndex((line) => /^#{1,6}\s+en pocas palabras/i.test(line));
+  const section = lines.findIndex((line) => /^#{1,6}\s+in a few words/i.test(line));
   const paragraph: string[] = [];
   for (const line of lines.slice(section + 1)) {
     if (line.trim() && !heading.test(line)) paragraph.push(line);
@@ -92,7 +92,7 @@ const githubRuns = z.object({
 });
 type Run = z.infer<typeof githubRuns>["workflow_runs"][number];
 
-/** Resume la última ejecución de cada workflow. GitHub las devuelve de la más reciente a la más antigua. */
+/** Summarizes the latest run of each workflow. GitHub returns them from newest to oldest. */
 function checksOf(revision: string, runs: Run[]): Pull["checks"] {
   const latest = new Map<number, Run>();
   for (const run of runs)
@@ -108,8 +108,8 @@ const PAGE = 100;
 const MAX_PAGES = 5;
 
 /**
- * Lee las propuestas abiertas hacia main desde la API pública de GitHub. Funciona sin credenciales, con 60
- * peticiones por hora y dirección IP. El token es opcional y solo amplía ese límite.
+ * Reads the open proposals to main from GitHub's public API. Works without credentials, with 60 requests
+ * per hour and IP address. The token is optional and only raises that limit.
  */
 export async function loadPulls(token?: string): Promise<Pull[]> {
   async function get(path: string): Promise<unknown> {
@@ -120,7 +120,7 @@ export async function loadPulls(token?: string): Promise<Pull[]> {
       },
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) throw new Error("GitHub respondió " + res.status);
+    if (!res.ok) throw new Error("GitHub responded with " + res.status);
     return res.json();
   }
   async function open() {
@@ -136,7 +136,7 @@ export async function loadPulls(token?: string): Promise<Pull[]> {
   }
   const [items, runs] = await Promise.all([
     open(),
-    // Sin el resultado de la CI el tablón sigue siendo útil.
+    // The board is still useful without the CI result.
     get(`actions/runs?event=pull_request&per_page=${PAGE}`).then(
       (data) => githubRuns.parse(data).workflow_runs,
       () => [],

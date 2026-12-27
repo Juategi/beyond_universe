@@ -16,10 +16,10 @@ afterAll(async () => {
 
 let dbCounter = 0;
 const backends: [string, () => Promise<KeyValueBackend>][] = [
-  ["memoria", async () => new MemoryBackend()],
+  ["memory", async () => new MemoryBackend()],
   ["IndexedDB", async () => new IndexedDBBackend(`test-${dbCounter++}`)],
   [
-    "archivos",
+    "files",
     async () => {
       const dir = await mkdtemp(join(tmpdir(), "universe-store-"));
       dirs.push(dir);
@@ -32,40 +32,40 @@ const base = parseWorldDocument(genesis);
 const withName = (name: string) => ({ ...structuredClone(base), name });
 
 describe.each(backends)("WorldStore (%s)", (_label, make) => {
-  it("devuelve null si el mundo no existe", async () => {
+  it("returns null if the world does not exist", async () => {
     const store = new WorldStore(await make());
     expect(await store.load("genesis")).toBeNull();
     expect(await store.list()).toEqual([]);
   });
 
-  it("cada guardado crea una revisión nueva sin tocar las anteriores", async () => {
+  it("each save creates a new revision without touching the previous ones", async () => {
     let t = 0;
     const store = new WorldStore(await make(), { now: () => new Date(Date.UTC(2026, 11, 15, 12, 0, t++)) });
-    const r1 = await store.save(withName("Uno"));
-    const r2 = await store.save(withName("Dos"), "segunda");
+    const r1 = await store.save(withName("One"));
+    const r2 = await store.save(withName("Two"), "second");
     expect([r1.revision, r2.revision]).toEqual([1, 2]);
-    expect((await store.load("genesis"))?.name).toBe("Dos");
-    expect((await store.load("genesis", 1))?.name).toBe("Uno");
+    expect((await store.load("genesis"))?.name).toBe("Two");
+    expect((await store.load("genesis", 1))?.name).toBe("One");
     expect((await store.revisions("genesis")).map((r) => r.revision)).toEqual([2, 1]);
-    expect((await store.revisions("genesis"))[0]?.note).toBe("segunda");
+    expect((await store.revisions("genesis"))[0]?.note).toBe("second");
     const [summary] = await store.list();
-    expect(summary).toMatchObject({ id: "genesis", name: "Dos", revisions: 2 });
+    expect(summary).toMatchObject({ id: "genesis", name: "Two", revisions: 2 });
   });
 
-  it("conserva solo las últimas N revisiones", async () => {
+  it("keeps only the last N revisions", async () => {
     const store = new WorldStore(await make(), { keep: 3 });
     for (let i = 1; i <= 5; i++) await store.save(withName(`v${i}`));
     expect((await store.revisions("genesis")).map((r) => r.revision)).toEqual([5, 4, 3]);
     expect(await store.load("genesis", 1)).toBeNull();
   });
 
-  it("el documento cargado es idéntico al guardado", async () => {
+  it("the loaded document is identical to the saved one", async () => {
     const store = new WorldStore(await make());
     await store.save(base);
     expect(await store.load("genesis")).toEqual(base);
   });
 
-  it("elimina un mundo con todas sus revisiones", async () => {
+  it("removes a world with all its revisions", async () => {
     const store = new WorldStore(await make());
     await store.save(base);
     await store.save(base);
@@ -76,9 +76,9 @@ describe.each(backends)("WorldStore (%s)", (_label, make) => {
 });
 
 describe("FileBackend", () => {
-  it("rechaza claves que escapan del directorio", async () => {
-    const backend = new FileBackend(join(tmpdir(), "no-se-usa"));
-    await expect(backend.set("../fuera", "x")).rejects.toThrow();
+  it("rejects keys that escape the directory", async () => {
+    const backend = new FileBackend(join(tmpdir(), "not-used"));
+    await expect(backend.set("../outside", "x")).rejects.toThrow();
     await expect(backend.get("a/../../b")).rejects.toThrow();
   });
 });

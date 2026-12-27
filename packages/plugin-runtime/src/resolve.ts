@@ -1,11 +1,11 @@
 import { isCompatible, parseVersion } from "@universe/shared";
 import type { PluginManifest } from "@universe/plugin-sdk";
 
-/** Plugin disponible para cargar: manifiesto validado y código ya construido (`dist/index.js`). */
+/** Plugin available for loading: validated manifest and already built code (`dist/index.js`). */
 export interface PluginSource {
   manifest: PluginManifest;
   code: string;
-  /** Huella `sha256-<base64>` del código. Si se indica, el host se niega a ejecutar un código distinto. */
+  /** `sha256-<base64>` hash of the code. If given, the host refuses to run different code. */
   integrity?: string;
 }
 
@@ -18,11 +18,11 @@ export interface ResolveIssue {
 export interface Resolution {
   load: PluginSource[];
   issues: ResolveIssue[];
-  /** Lockfile resultante (versiones exactas) para guardar con el mundo. */
+  /** Resulting lockfile (exact versions) to save with the world. */
   lock: Record<string, string>;
 }
 
-/** ¿La versión del motor cumple el rango del manifiesto? Admite `X.Y.Z`, `^X.Y.Z` y `~X.Y.Z`. */
+/** Does the engine version satisfy the manifest's range? Supports `X.Y.Z`, `^X.Y.Z` and `~X.Y.Z`. */
 export function satisfiesEngine(range: string, engineVersion: string): boolean {
   const m = /^([~^]?)(\d+\.\d+\.\d+)$/.exec(range.trim());
   if (!m) return false;
@@ -38,8 +38,8 @@ export function satisfiesEngine(range: string, engineVersion: string): boolean {
 }
 
 /**
- * Decide qué plugins cargar para un mundo a partir de su lockfile (`plugins` del documento) y del
- * catálogo disponible. Un plugin que no se carga no rompe el mundo: sus componentes quedan como huérfanos.
+ * Decides which plugins to load for a world from its lockfile (the document's `plugins`) and the
+ * available catalog. A plugin that is not loaded does not break the world: its components become orphans.
  */
 export function resolvePlugins(
   lock: Readonly<Record<string, string>>,
@@ -55,7 +55,7 @@ export function resolvePlugins(
       result.issues.push({
         id,
         level: "warning",
-        message: `No está disponible: sus datos se conservan sin usar.`,
+        message: `Not available: its data is kept unused.`,
       });
       continue;
     }
@@ -64,7 +64,7 @@ export function resolvePlugins(
       result.issues.push({
         id,
         level: "warning",
-        message: `Necesita el motor ${source.manifest.engine} (este es ${engineVersion}).`,
+        message: `Needs engine ${source.manifest.engine} (this is ${engineVersion}).`,
       });
       continue;
     }
@@ -74,13 +74,13 @@ export function resolvePlugins(
     } else if (isUpgrade(locked, available)) {
       result.load.push(source);
       result.lock[id] = available;
-      result.issues.push({ id, level: "info", message: `Actualizado de ${locked} a ${available}.` });
+      result.issues.push({ id, level: "info", message: `Updated from ${locked} to ${available}.` });
     } else {
       result.lock[id] = locked;
       result.issues.push({
         id,
         level: "warning",
-        message: `El mundo usa la versión ${locked} y hay disponible la ${available}, que no es compatible.`,
+        message: `The world uses version ${locked} and the available one is ${available}, which is not compatible.`,
       });
     }
   }
@@ -98,7 +98,7 @@ function isUpgrade(from: string, to: string): boolean {
   }
 }
 
-/** Huella `sha256-<base64>` de un texto (Web Crypto: navegador y Node). */
+/** `sha256-<base64>` hash of a text (Web Crypto: browser and Node). */
 export async function computeIntegrity(code: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code));
   let binary = "";

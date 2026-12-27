@@ -1,8 +1,8 @@
 import type { Quat, Vec3 } from "./api.js";
 
 /**
- * Nombres y tipos de los componentes del núcleo, para leerlos desde un plugin.
- * Son la vista de datos de `packages/engine/src/components/core.ts` (un test comprueba que coinciden).
+ * Names and types of the core components, for reading them from a plugin.
+ * They are the data view of `packages/engine/src/components/core.ts` (a test checks that they match).
  */
 export const CORE = {
   Transform: "core:Transform",
@@ -14,7 +14,7 @@ export const CORE = {
   SpawnPoint: "core:SpawnPoint",
 } as const;
 
-/** Para personajes, `position` es el centro de la cápsula. */
+/** For characters, `position` is the center of the capsule. */
 export interface TransformData {
   position: Vec3;
   rotation: Quat;

@@ -1,15 +1,15 @@
 import { defineResource } from "../ecs/resource.js";
 
 /**
- * Intención de un jugador en un instante. Es lo que un cliente enviará al servidor en multijugador,
- * por eso no contiene teclas sino acciones abstractas.
+ * A player's intent at a given moment. This is what a client will send to the server in multiplayer,
+ * so it contains abstract actions rather than keys.
  */
 export interface PlayerInput {
-  /** x: derecha (+) / izquierda (−) · y: adelante (+) / atrás (−). Longitud ≤ 1. */
+  /** x: right (+) / left (−) · y: forward (+) / back (−). Length ≤ 1. */
   move: { x: number; y: number };
   jump: boolean;
   sprint: boolean;
-  /** Orientación horizontal de la vista en radianes (0 = +Z). Define qué es «adelante». */
+  /** Horizontal view orientation in radians (0 = +Z). Defines what "forward" means. */
   yaw: number;
 }
 
@@ -19,13 +19,13 @@ export function emptyInput(): PlayerInput {
   return { move: { x: 0, y: 0 }, jump: false, sprint: false, yaw: 0 };
 }
 
-/** Entrada actual de cada jugador (playerId → entrada). */
+/** Current input of each player (playerId → input). */
 export const PlayerInputs = defineResource<Map<string, PlayerInput>>("core:playerInputs");
 
 export type InputAction = "forward" | "back" | "left" | "right" | "jump" | "sprint";
 export type KeyBindings = Record<InputAction, string[]>;
 
-/** Asignación por `KeyboardEvent.code` (posición física: en AZERTY, WASD sigue en el mismo sitio). */
+/** Bindings by `KeyboardEvent.code` (physical position: on AZERTY, WASD stays in the same place). */
 export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   forward: ["KeyW", "ArrowUp"],
   back: ["KeyS", "ArrowDown"],
@@ -35,21 +35,21 @@ export const DEFAULT_KEY_BINDINGS: KeyBindings = {
   sprint: ["ShiftLeft", "ShiftRight"],
 };
 
-/** true si el evento ocurre mientras se escribe en un campo de texto (no debe mover al personaje). */
+/** true if the event happens while typing in a text field (it must not move the character). */
 export function isTypingTarget(target: EventTarget | null): boolean {
   const el = target as { tagName?: string; isContentEditable?: boolean } | null;
   if (!el || typeof el.tagName !== "string") return false;
   return ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.isContentEditable === true;
 }
 
-/** Convierte el estado de las teclas en acciones. */
+/** Converts key state into actions. */
 export class KeyboardInput {
   #queuedJump = false;
   readonly #pressed = new Set<string>();
   readonly #onDown = (e: KeyboardEvent) => {
     if (isTypingTarget(e.target)) return;
     if (this.#isBound(e.code)) {
-      // Una pulsación breve puede empezar y terminar entre dos pasos de física.
+      // A short press can start and end between two physics steps.
       if (!e.repeat && this.bindings.jump.includes(e.code)) this.#queuedJump = true;
       this.#pressed.add(e.code);
       e.preventDefault();

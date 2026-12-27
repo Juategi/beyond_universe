@@ -1,4 +1,4 @@
-name: Descripción de la propuesta
+name: Proposal description
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]

@@ -7,32 +7,32 @@ afterEach(() => vi.unstubAllGlobals());
 const item = (number: number, votes: number, created: number) =>
   ({ number, votes, created }) as unknown as BoardItem;
 
-describe("Prompt para el agente", () => {
-  it("incluye la idea sin interpretarla y no deja huecos por rellenar", () => {
-    const prompt = agentPrompt("  Que llueva $& y {{REPO}}  ");
-    expect(prompt).toContain("\nQue llueva $& y {{REPO}}\n");
+describe("Prompt for the agent", () => {
+  it("includes the idea without interpreting it and leaves no gaps to fill", () => {
+    const prompt = agentPrompt("  Make it rain $& and {{REPO}}  ");
+    expect(prompt).toContain("\nMake it rain $& and {{REPO}}\n");
     expect(agentPrompt("")).not.toMatch(/\{\{|\}\}/);
-    expect(agentPrompt("")).toContain("Pregúntamela");
+    expect(agentPrompt("")).toContain("Ask me");
   });
-  it("coincide con el repositorio y con las reglas que comprueba GitHub", () => {
+  it("matches the repository and the rules that GitHub checks", () => {
     const prompt = agentPrompt("");
     expect(prompt).toContain("gh repo fork " + REPOSITORY);
     for (const heading of SECTIONS) expect(prompt).toContain("## " + heading);
-    expect(prompt).toContain(`entre ${TITLE.min} y ${TITLE.max} caracteres`);
-    expect(prompt).toContain(`entre ${SUMMARY.min} y ${SUMMARY.max} caracteres`);
+    expect(prompt).toContain(`between ${TITLE.min} and ${TITLE.max} characters`);
+    expect(prompt).toContain(`between ${SUMMARY.min} and ${SUMMARY.max} characters`);
   });
 });
 
-describe("Tablón", () => {
-  it("ordena por votos y desempata por fecha", () => {
+describe("Board", () => {
+  it("sorts by votes and breaks ties by date", () => {
     const pulls = [item(1, 2, 10), item(2, 5, 5), item(3, 2, 20)];
     expect(sorted(pulls, "votes").map((p) => p.number)).toEqual([2, 3, 1]);
     expect(sorted(pulls, "recent").map((p) => p.number)).toEqual([3, 1, 2]);
   });
-  it("sin plataforma lee GitHub, no inventa votos y muestra el error del servidor al votar", async () => {
+  it("without the platform it reads GitHub, makes up no votes and shows the server error when voting", async () => {
     const pull: Pull = {
       number: 4,
-      title: "Lluvia",
+      title: "Rain",
       summary: "",
       description: "",
       author: "ana",
@@ -41,7 +41,8 @@ describe("Tablón", () => {
       checks: null,
     };
     const get = vi.fn(async (url: string) => {
-      if (url.startsWith("/api/")) return Response.json({ message: "Ya no está abierta." }, { status: 404 });
+      if (url.startsWith("/api/"))
+        return Response.json({ message: "It is no longer open." }, { status: 404 });
       if (url.includes("/actions/")) return Response.json({ workflow_runs: [] });
       return Response.json([
         {
@@ -64,7 +65,7 @@ describe("Tablón", () => {
     });
     const calls = get.mock.calls.length;
     await loadBoard();
-    expect(get.mock.calls.length).toBe(calls + 1); // GitHub queda en memoria
-    await expect(castVote(4, true)).rejects.toThrow("Ya no está abierta.");
+    expect(get.mock.calls.length).toBe(calls + 1); // GitHub stays in memory
+    await expect(castVote(4, true)).rejects.toThrow("It is no longer open.");
   });
 });

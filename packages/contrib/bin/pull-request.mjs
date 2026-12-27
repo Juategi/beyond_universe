@@ -1,9 +1,9 @@
-/** Longitudes del título y del resumen que se leen de un vistazo en el tablón del juego. */
+/** Title and summary lengths that can be read at a glance on the game's board. */
 export const TITLE = { min: 15, max: 90 };
 export const SUMMARY = { min: 40, max: 280 };
-export const SECTIONS = ["En pocas palabras", "Qué cambia al jugar", "Cómo probarlo"];
+export const SECTIONS = ["In a few words", "What changes in the game", "How to try it"];
 
-/** Texto de una sección de Markdown, sin los comentarios de la plantilla. `null` si no existe. */
+/** Text of a Markdown section, without the template comments. `null` if it does not exist. */
 function section(body, name) {
   const lines = body
     .replace(/\r\n?/g, "\n")
@@ -21,7 +21,7 @@ function section(body, name) {
 }
 
 /**
- * Comprueba que una propuesta se entienda desde el tablón del juego. Devuelve los problemas encontrados.
+ * Checks that a proposal can be understood from the game's board. Returns the problems found.
  * @param {{ title: string, body: string | null }} pull
  * @returns {string[]}
  */
@@ -29,16 +29,18 @@ export function reviewPull({ title, body }) {
   const problems = [];
   const name = title.trim();
   if (name.length < TITLE.min || name.length > TITLE.max)
-    problems.push(`El título debe tener entre ${TITLE.min} y ${TITLE.max} caracteres. Tiene ${name.length}.`);
+    problems.push(
+      `The title must be between ${TITLE.min} and ${TITLE.max} characters. It has ${name.length}.`,
+    );
   if (/^\w+(\([^)]*\))?!?:/.test(name))
-    problems.push("El título no lleva prefijos técnicos como «feat:». Di qué notará quien juegue.");
-  if (name.split(/\s+/).length < 3) problems.push("El título debe ser una frase, no un nombre suelto.");
+    problems.push("The title takes no technical prefixes such as “feat:”. Say what players will notice.");
+  if (name.split(/\s+/).length < 3) problems.push("The title must be a sentence, not a bare name.");
   for (const heading of SECTIONS) {
     const text = section(body ?? "", heading);
-    if (!text) problems.push(`Falta rellenar la sección «## ${heading}».`);
+    if (!text) problems.push(`The “## ${heading}” section is not filled in.`);
     else if (heading === SECTIONS[0] && (text.length < SUMMARY.min || text.length > SUMMARY.max))
       problems.push(
-        `«${heading}» debe tener entre ${SUMMARY.min} y ${SUMMARY.max} caracteres. Tiene ${text.length}.`,
+        `“${heading}” must be between ${SUMMARY.min} and ${SUMMARY.max} characters. It has ${text.length}.`,
       );
   }
   return problems;

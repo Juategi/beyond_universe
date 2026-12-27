@@ -1,9 +1,9 @@
-/** Almacén clave-valor mínimo sobre el que se construye `WorldStore`. Las claves usan `/` como separador. */
+/** Minimal key-value store that `WorldStore` is built on. Keys use `/` as a separator. */
 export interface KeyValueBackend {
   get(key: string): Promise<string | null>;
   set(key: string, value: string): Promise<void>;
   delete(key: string): Promise<void>;
-  /** Claves que empiezan por `prefix`. */
+  /** Keys that start with `prefix`. */
   keys(prefix: string): Promise<string[]>;
 }
 
@@ -24,7 +24,7 @@ export class MemoryBackend implements KeyValueBackend {
   }
 }
 
-/** IndexedDB del navegador (un único object store clave → texto). */
+/** Browser IndexedDB (a single key → text object store). */
 export class IndexedDBBackend implements KeyValueBackend {
   readonly #db: Promise<IDBDatabase>;
 
@@ -33,7 +33,7 @@ export class IndexedDBBackend implements KeyValueBackend {
     private readonly storeName = "kv",
     factory: IDBFactory = globalThis.indexedDB,
   ) {
-    if (!factory) throw new Error("IndexedDB no está disponible en este entorno");
+    if (!factory) throw new Error("IndexedDB is not available in this environment");
     this.#db = new Promise((resolve, reject) => {
       const req = factory.open(dbName, 1);
       req.onupgradeneeded = () => req.result.createObjectStore(storeName);
@@ -49,7 +49,7 @@ export class IndexedDBBackend implements KeyValueBackend {
       const req = fn(tx.objectStore(this.storeName));
       tx.oncomplete = () => resolve(req.result);
       tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error ?? new Error("Transacción abortada"));
+      tx.onabort = () => reject(tx.error ?? new Error("Transaction aborted"));
     });
   }
 

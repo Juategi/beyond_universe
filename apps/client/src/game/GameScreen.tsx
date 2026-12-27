@@ -30,7 +30,7 @@ import { getLocalStore } from "./store";
 
 interface Props {
   worldId: string;
-  /** Ajustes del jugador (no cambian mientras se está dentro del mundo). */
+  /** Player settings (they do not change while inside the world). */
   settings: Settings;
   onExit: () => void;
 }
@@ -40,16 +40,16 @@ type Status =
   | { kind: "running"; backend: RendererBackend }
   | { kind: "error"; message: string; hint?: string };
 
-// Mensajes de validación en español (zod se comparte con el motor: misma instancia).
-z.config(z.locales.es());
+// Validation messages in English (zod is shared with the engine: same instance).
+z.config(z.locales.en());
 
-/** `?renderer=null`: motor sin GPU (NullEngine) para probar la interfaz en entornos sin aceleración gráfica. */
+/** `?renderer=null`: engine without a GPU (NullEngine) to test the interface without graphics acceleration. */
 const NULL_RENDERER =
   typeof location !== "undefined" && new URLSearchParams(location.search).get("renderer") === "null";
 let havokPromise: Promise<HavokModule> | null = null;
 const getHavok = () => (havokPromise ??= loadHavok({ locateFile: () => havokWasmUrl }));
 
-/** Pantalla de juego: ejecuta un mundo, permite editarlo y guardarlo en local. */
+/** Game screen: runs a world and lets you edit it and save it locally. */
 export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Props) {
   const { store, library, persistent } = useMemo(() => getLocalStore(), []);
   const settingsRef = useRef(settings);
@@ -64,13 +64,13 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
   const [editorState, setEditorState] = useState<EditorState | null>(null);
   const [stats, setStats] = useState({ fps: 0, ticks: 0 });
   const [notice, setNotice] = useState<string | null>(
-    persistent ? null : "Sin IndexedDB: lo que guardes se perderá al cerrar.",
+    persistent ? null : "No IndexedDB: anything you save will be lost when you close.",
   );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [pluginsOpen, setPluginsOpen] = useState(false);
-  /** El jugador cerró la pantalla de fin de partida para seguir explorando. */
+  /** The player closed the end-of-match screen to keep exploring. */
   const [matchDismissed, setMatchDismissed] = useState(false);
-  /** Motor, editor y plugins activos (estado para el render; las refs se usan en manejadores de eventos). */
+  /** Active engine, editor and plugins (state for rendering; the refs are used in event handlers). */
   const [session, setSession] = useState<{
     runtime: Runtime;
     editor: Editor;
@@ -78,19 +78,19 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     issues: ResolveIssue[];
   } | null>(null);
   const [, setPluginsVersion] = useState(0);
-  /** Tras recargar el mundo por un cambio de plugins, el editor debe marcarse como no guardado. */
+  /** After reloading the world for a plugin change, the editor must be marked as unsaved. */
   const unsavedAfterReload = useRef(false);
-  /** Aviso que debe mostrarse junto a los de carga tras recargar el mundo. */
+  /** Notice to show along with the loading ones after reloading the world. */
   const reloadNotice = useRef<string | null>(null);
   const modeRef = useRef(mode);
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
 
-  /** El mundo salió de una plantilla y se puede volver a su versión original. */
+  /** The world came from a template and can go back to its original version. */
   const [canReset, setCanReset] = useState(false);
 
-  // 1. Cargar la última revisión guardada (o la versión original si nunca se ha guardado).
+  // 1. Load the latest saved revision (or the original version if it was never saved).
   useEffect(() => {
     let cancelled = false;
     void library.original(WORLD_ID).then((o) => !cancelled && setCanReset(o !== null));
@@ -101,7 +101,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
         if (!original) throw err;
         if (!cancelled)
           setNotice(
-            `No se pudo leer el mundo guardado (${(err as Error).message}). Se carga la versión original.`,
+            `Could not read the saved world (${(err as Error).message}). Loading the original version.`,
           );
         return original;
       })
@@ -109,14 +109,14 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
         (loaded) => !cancelled && setDoc(loaded),
         (err: unknown) =>
           !cancelled &&
-          setStatus({ kind: "error", message: `no se pudo abrir el mundo (${(err as Error).message})` }),
+          setStatus({ kind: "error", message: `could not open the world (${(err as Error).message})` }),
       );
     return () => {
       cancelled = true;
     };
   }, [library, WORLD_ID]);
 
-  // 2. Crear motor, mundo y editor para el documento actual.
+  // 2. Create the engine, world and editor for the current document.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || !doc) return;
@@ -125,9 +125,9 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
 
     (async () => {
       setStatus({ kind: "loading" });
-      // Los plugins se cargan antes que el mundo: sus componentes deben estar registrados al leerlo.
+      // Plugins load before the world: their components must be registered when it is read.
       const resolution = resolvePlugins(doc.plugins, PLUGIN_CATALOG, ENGINE_VERSION);
-      // De los Game Modes solo se carga el que usa el mundo.
+      // Of the Game Modes, only the one the world uses is loaded.
       const toLoad = resolution.load.filter(
         (s) => s.manifest.kind !== "gamemode" || s.manifest.id === doc.gameMode,
       );
@@ -151,7 +151,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
         host.dispose();
         return renderer.dispose();
       }
-      // Resolución de dibujo: menos píxeles que la pantalla para ganar velocidad.
+      // Drawing resolution: fewer pixels than the screen to gain speed.
       if (prefs.resolution !== 1)
         renderer.engine.setHardwareScalingLevel(renderer.engine.getHardwareScalingLevel() / prefs.resolution);
       const registry = createCoreRegistry();
@@ -181,7 +181,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       runtimeRef.current = runtime;
       editorRef.current = editor;
       setSession({ runtime, editor, host, issues: resolution.issues });
-      // Acceso de depuración en desarrollo: window.__universe.runtime / .editor / .host
+      // Debug access in development: window.__universe.runtime / .editor / .host
       if (import.meta.env.DEV)
         (window as unknown as Record<string, unknown>).__universe = { runtime, editor, host };
       setEditorState(editor.state);
@@ -191,14 +191,14 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       const failed = host.plugins().filter((p) => p.status === "failed");
       const pluginWarnings = resolution.issues.filter((i) => i.level === "warning");
       const messages = [
-        migrated.length ? `${migrated.length} componentes migrados a la versión actual` : "",
+        migrated.length ? `${migrated.length} components migrated to the current version` : "",
         orphaned.length
-          ? `${orphaned.length} componentes conservados sin usar (plugin ausente o versión desconocida)`
+          ? `${orphaned.length} components kept unused (missing plugin or unknown version)`
           : "",
-        failed.length ? `Plugins que no se pudieron cargar: ${failed.map((p) => p.id).join(", ")}` : "",
-        pluginWarnings.length ? `Plugins no disponibles: ${pluginWarnings.map((i) => i.id).join(", ")}` : "",
+        failed.length ? `Plugins that could not be loaded: ${failed.map((p) => p.id).join(", ")}` : "",
+        pluginWarnings.length ? `Unavailable plugins: ${pluginWarnings.map((i) => i.id).join(", ")}` : "",
         host.match.status === "failed"
-          ? `El Game Mode ${doc.gameMode} no funciona: ${host.match.reason}`
+          ? `The Game Mode ${doc.gameMode} is not working: ${host.match.reason}`
           : "",
       ].filter(Boolean);
       if (reloadNotice.current) messages.unshift(reloadNotice.current);
@@ -229,9 +229,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       setStatus({
         kind: "error",
         message: err instanceof Error ? err.message : String(err),
-        ...(gpu
-          ? { hint: "Este navegador necesita WebGPU o WebGL2 (puedes elegir WebGL2 en SETTINGS)." }
-          : {}),
+        ...(gpu ? { hint: "This browser needs WebGPU or WebGL2 (you can choose WebGL2 in SETTINGS)." } : {}),
       });
     });
 
@@ -241,7 +239,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     };
   }, [doc]);
 
-  // 3. Aplicar el modo (jugar / editar).
+  // 3. Apply the mode (play / edit).
   useEffect(() => {
     if (!session) return;
     const { runtime, editor } = session;
@@ -255,7 +253,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
 
   const dirty = editorState?.dirty ?? false;
   const confirmDiscard = useCallback(
-    () => !editorRef.current?.state.dirty || window.confirm("Hay cambios sin guardar. ¿Descartarlos?"),
+    () => !editorRef.current?.state.dirty || window.confirm("There are unsaved changes. Discard them?"),
     [],
   );
 
@@ -265,9 +263,9 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     try {
       const info = await store.save(runtime.save());
       editorRef.current?.markSaved();
-      setNotice(`Guardado · revisión ${info.revision}`);
+      setNotice(`Saved · revision ${info.revision}`);
     } catch (err) {
-      setNotice(`Error al guardar: ${(err as Error).message}`);
+      setNotice(`Could not save: ${(err as Error).message}`);
     }
   }, [store]);
 
@@ -289,13 +287,13 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       try {
         const imported = parseWorldDocument(JSON.parse(await file.text()));
         const next = { ...imported, id: WORLD_ID };
-        await store.save(next, `importado de ${file.name}`.slice(0, 80));
+        await store.save(next, `imported from ${file.name}`.slice(0, 80));
         reloadNotice.current =
-          `Importado «${imported.name}» como nueva revisión de este mundo (las anteriores siguen en el historial). ` +
-          "Para añadirlo como mundo aparte, usa «Importar .world» en MUNDOS LOCALES.";
+          `Imported “${imported.name}” as a new revision of this world (the earlier ones are still in the history). ` +
+          "To add it as a separate world, use “Import .world” in LOCAL WORLDS.";
         setDoc(next);
       } catch (err) {
-        setNotice(`No se pudo importar: ${(err as Error).message}`);
+        setNotice(`Could not import: ${(err as Error).message}`);
       }
     },
     [store, confirmDiscard, WORLD_ID],
@@ -308,7 +306,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
       setHistoryOpen(false);
       if (loaded) {
         setDoc(loaded);
-        setNotice(`Cargada la revisión ${revision}. Guarda para convertirla en la última.`);
+        setNotice(`Loaded revision ${revision}. Save to make it the latest.`);
       }
     },
     [store, confirmDiscard, WORLD_ID],
@@ -318,21 +316,21 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     const name = runtimeRef.current?.meta.name;
     if (
       !window.confirm(
-        `¿Volver a la versión original de ${name ?? "este mundo"}? Las revisiones guardadas se conservan en el historial.`,
+        `Go back to the original version of ${name ?? "this world"}? Saved revisions stay in the history.`,
       )
     )
       return;
     const original = await library.original(WORLD_ID, name);
     if (!original) return;
-    // Queda como no guardado: «Restablecer» no crea una revisión hasta que el jugador guarda.
+    // It stays unsaved: "Reset" does not create a revision until the player saves.
     unsavedAfterReload.current = true;
-    reloadNotice.current = "Versión original cargada. Guarda para crear una revisión con ella.";
+    reloadNotice.current = "Original version loaded. Save to create a revision with it.";
     setDoc(original);
   }, [library, WORLD_ID]);
 
   const loadRevisions = useCallback(() => store.revisions(WORLD_ID), [store, WORLD_ID]);
 
-  /** Recarga el mundo con el estado actual modificado (plugins, modo, reglas). Queda como no guardado. */
+  /** Reloads the world with the current state modified (plugins, mode, rules). It stays unsaved. */
   const reloadWith = useCallback((change: (doc: WorldDocument) => WorldDocument, message: string) => {
     const runtime = runtimeRef.current;
     if (!runtime) return;
@@ -342,12 +340,12 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     setDoc(change(runtime.save()));
   }, []);
 
-  /** Pide confirmación si se va a perder el historial de deshacer. */
+  /** Asks for confirmation if the undo history is going to be lost. */
   const confirmReload = useCallback(
     () =>
       !(editorRef.current?.state.canUndo ?? false) ||
       window.confirm(
-        "Se recargará el mundo conservando los cambios actuales, pero el historial de deshacer empezará de cero. ¿Seguir?",
+        "The world will reload and keep the current changes, but the undo history will start over. Continue?",
       ),
     [],
   );
@@ -364,26 +362,26 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
           return { ...current, gameMode: entry ? id : "free", rules: {}, plugins };
         },
         id === "free"
-          ? "Modo libre. Guarda para conservar el cambio."
-          : `Game Mode ${id} activado. Guarda para conservar el cambio.`,
+          ? "Free mode. Save to keep the change."
+          : `Game Mode ${id} enabled. Save to keep the change.`,
       ),
     [reloadWith],
   );
 
   const setRules = useCallback(
     (rules: Record<string, unknown>) =>
-      reloadWith((current) => ({ ...current, rules }), "Reglas aplicadas: la partida empieza de nuevo."),
+      reloadWith((current) => ({ ...current, rules }), "Rules applied: the match starts over."),
     [reloadWith],
   );
 
-  /** Repetir la partida: vuelve a cargar el mundo tal como se abrió (sin el estado de la simulación). */
+  /** Play again: reloads the world as it was opened (without the simulation state). */
   const restart = useCallback(() => {
     if (!confirmDiscard()) return;
     setMatchDismissed(false);
     setDoc((d) => (d ? { ...d } : d));
   }, [confirmDiscard]);
 
-  /** Activa o quita un plugin del mundo: recarga el mundo con el estado actual y el nuevo lockfile. */
+  /** Enables or removes a world plugin: reloads the world with the current state and the new lockfile. */
   const togglePlugin = useCallback(
     (id: string, enable: boolean) =>
       reloadWith(
@@ -395,8 +393,8 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
           return { ...current, plugins };
         },
         enable
-          ? `Plugin ${id} activado en este mundo. Guarda para conservar el cambio.`
-          : `Plugin ${id} quitado. Sus datos se conservan; guarda para conservar el cambio.`,
+          ? `Plugin ${id} enabled in this world. Save to keep the change.`
+          : `Plugin ${id} removed. Its data is kept; save to keep the change.`,
       ),
     [reloadWith],
   );
@@ -405,7 +403,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     if (confirmDiscard()) onExit();
   }, [confirmDiscard, onExit]);
 
-  // Atajos de teclado.
+  // Keyboard shortcuts.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target) || historyOpen || pluginsOpen) return;
@@ -442,7 +440,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
     return () => window.removeEventListener("keydown", onKey);
   }, [save, exit, historyOpen, pluginsOpen]);
 
-  // Avisar al cerrar la pestaña con cambios sin guardar.
+  // Warn when closing the tab with unsaved changes.
   useEffect(() => {
     if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -474,20 +472,20 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
 
   return (
     <div className={`game mode-${mode}`}>
-      <canvas ref={canvasRef} className="viewport" tabIndex={0} aria-label="Mundo 3D" />
+      <canvas ref={canvasRef} className="viewport" tabIndex={0} aria-label="3D world" />
       <div
         className="hud"
         onClickCapture={(e) => {
-          // Que Espacio (saltar) no vuelva a pulsar el último botón usado.
+          // Keep Space (jump) from pressing the last used button again.
           const button = (e.target as HTMLElement).closest("button");
           if (button) window.setTimeout(() => button.blur());
         }}
       >
         <div className="toolbar">
           <span className="world-name">{doc?.name.toUpperCase() ?? "…"}</span>
-          <div className="segmented" role="group" aria-label="Modo">
+          <div className="segmented" role="group" aria-label="Mode">
             <button type="button" className={mode === "play" ? "active" : ""} onClick={() => setMode("play")}>
-              JUGAR
+              PLAY
             </button>
             <button
               type="button"
@@ -495,7 +493,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
               onClick={() => setMode("edit")}
               title="Tab"
             >
-              EDITAR
+              EDIT
             </button>
           </div>
           {mode === "edit" && (
@@ -506,7 +504,7 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
                 onClick={() => editor?.undo()}
                 title="Ctrl+Z"
               >
-                Deshacer
+                Undo
               </button>
               <button
                 type="button"
@@ -514,16 +512,16 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
                 onClick={() => editor?.redo()}
                 title="Ctrl+Y"
               >
-                Rehacer
+                Redo
               </button>
             </div>
           )}
           <div className="group">
             <button type="button" disabled={!running} onClick={() => void save()} title="Ctrl+S">
-              Guardar{dirty ? " •" : ""}
+              Save{dirty ? " •" : ""}
             </button>
             <button type="button" onClick={() => setHistoryOpen(true)}>
-              Historial
+              History
             </button>
             <button type="button" disabled={!running} onClick={() => setPluginsOpen(true)}>
               Plugins
@@ -531,26 +529,26 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
               {session?.host.plugins().some((p) => p.status !== "active") ? " !" : ""}
             </button>
             <button type="button" disabled={!running} onClick={exportWorld}>
-              Exportar
+              Export
             </button>
             <button type="button" onClick={() => fileRef.current?.click()}>
-              Importar
+              Import
             </button>
             <button
               type="button"
               disabled={!running || !canReset}
               title={
                 canReset
-                  ? "Volver a la versión original de la plantilla"
-                  : "Este mundo se importó: no tiene versión original. Usa el historial para volver atrás."
+                  ? "Go back to the template's original version"
+                  : "This world was imported: it has no original version. Use the history to go back."
               }
               onClick={() => void resetWorld()}
             >
-              Restablecer
+              Reset
             </button>
           </div>
           <button type="button" className="hud-exit" onClick={exit}>
-            ESC · MENÚ
+            ESC · MENU
           </button>
           <input
             ref={fileRef}
@@ -570,10 +568,10 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
             {notice}
           </p>
         )}
-        {status.kind === "loading" && <p className="hud-center">Cargando el universo…</p>}
+        {status.kind === "loading" && <p className="hud-center">Loading the universe…</p>}
         {status.kind === "error" && (
           <p className="hud-center error" role="alert">
-            No se pudo iniciar el mundo: {status.message}
+            Could not start the world: {status.message}
             {status.hint && (
               <>
                 <br />
@@ -611,8 +609,8 @@ export default function GameScreen({ worldId: WORLD_ID, settings, onExit }: Prop
           <span>
             {match?.mode ? `${match.mode} · ` : ""}
             {mode === "play"
-              ? "WASD / flechas · mover   Espacio · saltar   Shift · correr   arrastrar · cámara   Tab · editar"
-              : "Edición: la simulación está en pausa · Tab · jugar"}
+              ? "WASD / arrows · move   Space · jump   Shift · run   drag · camera   Tab · edit"
+              : "Editing: the simulation is paused · Tab · play"}
           </span>
           {running && settings.showStats && (
             <span>

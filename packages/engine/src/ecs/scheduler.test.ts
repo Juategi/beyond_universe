@@ -6,7 +6,7 @@ function recorder(name: string, phase: System["phase"], order: number, log: stri
 }
 
 describe("Scheduler", () => {
-  it("ejecuta ticks fijos según el tiempo acumulado", () => {
+  it("runs fixed ticks according to the accumulated time", () => {
     const s = new Scheduler(new World(), { fixedDt: 0.1 });
     expect(s.frame(0.05)).toBe(0);
     expect(s.frame(0.05)).toBe(1);
@@ -14,13 +14,13 @@ describe("Scheduler", () => {
     expect(s.tickCount).toBe(3);
   });
 
-  it("limita los ticks por frame tras una pausa larga", () => {
+  it("limits ticks per frame after a long pause", () => {
     const s = new Scheduler(new World(), { fixedDt: 0.1, maxTicksPerFrame: 3 });
     expect(s.frame(10)).toBe(3);
     expect(s.frame(0)).toBe(1);
   });
 
-  it("respeta fases y orden", () => {
+  it("respects phases and order", () => {
     const log: string[] = [];
     const s = new Scheduler(new World(), { fixedDt: 0.1 });
     s.add(recorder("render", "frame", 500, log))
@@ -31,7 +31,7 @@ describe("Scheduler", () => {
     expect(log).toEqual(["input", "gameplay", "physics", "render"]);
   });
 
-  it("rechaza sistemas duplicados", () => {
+  it("rejects duplicate systems", () => {
     const s = new Scheduler(new World());
     s.add(recorder("a", "fixed", 0, []));
     expect(() => s.add(recorder("a", "fixed", 0, []))).toThrow();

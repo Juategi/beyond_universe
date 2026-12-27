@@ -1,9 +1,9 @@
-// El preload de Electron en sandbox usa CommonJS y solo importa el puente nativo.
+// The sandboxed Electron preload uses CommonJS and only imports the native bridge.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 import electron = require("electron");
 const { contextBridge, ipcRenderer } = electron;
 
-// Sin canales arbitrarios, rutas del sistema ni acceso directo a Node.
+// No arbitrary channels, system paths or direct access to Node.
 contextBridge.exposeInMainWorld("universeDesktop", {
   platformEnabled: process.argv.includes("--universe-platform-enabled"),
   list: () => ipcRenderer.invoke("library", { op: "list" }),

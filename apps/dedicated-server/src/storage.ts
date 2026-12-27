@@ -25,7 +25,7 @@ class Backend implements KeyValueBackend {
   }
 }
 
-/** Una base por mundo. Los backups no se mezclan con las revisiones del editor. */
+/** One database per world. Backups are kept apart from the editor revisions. */
 export class Storage {
   private readonly db: DatabaseSync;
   readonly worlds: WorldStore;
@@ -78,9 +78,9 @@ export class Storage {
     const source = new DatabaseSync(file, { readOnly: true });
     try {
       const doc = await new WorldStore(new Backend(source)).load(this.id);
-      if (!doc || doc.id !== this.id) throw new Error("La copia no contiene este mundo.");
+      if (!doc || doc.id !== this.id) throw new Error("The backup does not contain this world.");
       if (await this.worlds.load(this.id)) this.backup(Infinity);
-      await this.save(doc, "Restaurado desde una copia");
+      await this.save(doc, "Restored from a backup");
     } finally {
       source.close();
     }

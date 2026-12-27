@@ -1,4 +1,4 @@
-/** Versión del protocolo de red cliente ↔ servidor dedicado. */
+/** Version of the client ↔ dedicated server network protocol. */
 export const PROTOCOL_VERSION = "0.1.0";
 
 export * from "./multiplayer.js";

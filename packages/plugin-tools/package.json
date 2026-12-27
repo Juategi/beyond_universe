@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "CLI para construir y validar plugins: universe-plugin build",
+  "description": "CLI to build and validate plugins: universe-plugin build",
   "bin": {
     "universe-plugin": "./bin/universe-plugin.mjs"
   },

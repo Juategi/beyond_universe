@@ -1,4 +1,4 @@
 # worlds/
 
-Mundos semilla versionados en el repositorio (paquete `@universe/worlds`). `genesis.world.json` es el lienzo inicial.
-Los mundos de los jugadores **no** viven aquí: se guardan en local o en el servidor de quien los aloja.
+Seed worlds versioned in the repository (package `@universe/worlds`). `genesis.world.json` is the initial canvas.
+Players' worlds do **not** live here: they are saved locally or on the server of whoever hosts them.

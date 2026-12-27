@@ -1,24 +1,24 @@
 import { z } from "zod";
 
 /**
- * Las cuentas son solo de Steam (ADR 0009): a un jugador se le identifica por su SteamID64,
- * un número de 17 cifras que empieza por 7656119.
+ * Accounts are Steam only (ADR 0009): a player is identified by their SteamID64,
+ * a 17-digit number starting with 7656119.
  */
 export const steamId64 = z
   .string()
-  .regex(/^7656119\d{10}$/, "Debe ser un SteamID64 (17 cifras, empieza por 7656119)");
+  .regex(/^7656119\d{10}$/, "Must be a SteamID64 (17 digits, starting with 7656119)");
 
 /**
- * Configuración de un servidor dedicado (`server.yaml`).
- * Los servidores los alojan los jugadores: cada operador decide visibilidad, capacidad y plugins.
+ * Configuration of a dedicated server (`server.yaml`).
+ * Servers are hosted by players: each operator decides visibility, capacity and plugins.
  */
 export const serverConfigSchema = z
   .object({
     name: z.string().min(1).max(64),
     port: z.number().int().min(0).max(65535).default(7777),
-    /** private: solo con dirección/contraseña · unlisted: con código, sin listar · public: aparece en el directorio. */
+    /** private: address/password only · unlisted: with a code, not listed · public: appears in the directory. */
     visibility: z.enum(["private", "unlisted", "public"]).default("private"),
-    /** Contraseña de acceso al servidor (opcional). No es una cuenta: las cuentas son de Steam. */
+    /** Server access password (optional). It is not an account: accounts are Steam accounts. */
     password: z.string().min(4).max(128).nullable().default(null),
     maxPlayers: z.number().int().min(1).max(1000).default(16),
     tickRate: z.number().int().min(10).max(120).default(30),
@@ -33,14 +33,14 @@ export const serverConfigSchema = z
       .default({}),
     allowUnofficialPlugins: z.boolean().default(false),
     /**
-     * steam: identidad de Steam (token firmado por la plataforma con el SteamID como sujeto, o ticket de Steam).
-     * none: sin identidad; solo en servidores privados o no listados (LAN, amigos).
+     * steam: Steam identity (token signed by the platform with the SteamID as subject, or a Steam ticket).
+     * none: no identity; only on private or unlisted servers (LAN, friends).
      */
     auth: z.enum(["steam", "none"]).default("steam"),
-    /** SteamID64 de los administradores. */
+    /** SteamID64s of the administrators. */
     bans: z.array(steamId64).default([]),
     admins: z.array(steamId64).default([]),
-    /** Si no está vacía, solo pueden entrar estos SteamID64. */
+    /** If not empty, only these SteamID64s can join. */
     whitelist: z.array(steamId64).default([]),
     backups: z
       .object({
@@ -55,14 +55,14 @@ export const serverConfigSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["auth"],
-        message: "Un servidor público necesita identidad de Steam (auth: steam).",
+        message: "A public server needs Steam identity (auth: steam).",
       });
     }
     if (cfg.auth === "none" && (cfg.bans.length || cfg.admins.length || cfg.whitelist.length)) {
       ctx.addIssue({
         code: "custom",
         path: ["auth"],
-        message: "bans, admins y whitelist usan SteamID64: necesitan auth: steam.",
+        message: "bans, admins and whitelist use SteamID64: they need auth: steam.",
       });
     }
   });
@@ -70,7 +70,7 @@ export const serverConfigSchema = z
 export type ServerConfig = z.infer<typeof serverConfigSchema>;
 export type ServerConfigInput = z.input<typeof serverConfigSchema>;
 
-/** Información pública de un servidor. Nunca incluye la contraseña ni las listas de cuentas. */
+/** Public information about a server. Never includes the password or the account lists. */
 export interface PublicServerInfo {
   name: string;
   visibility: ServerConfig["visibility"];

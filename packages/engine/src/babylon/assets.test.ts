@@ -4,12 +4,12 @@ import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
 import { AssetLoader, isAllowedAssetUrl } from "./assets.js";
 
 describe("isAllowedAssetUrl", () => {
-  it("permite rutas relativas y data:", () => {
-    expect(isAllowedAssetUrl("models/arbol.glb")).toBe(true);
+  it("allows relative paths and data:", () => {
+    expect(isAllowedAssetUrl("models/tree.glb")).toBe(true);
     expect(isAllowedAssetUrl("data:model/gltf+json;base64,AAAA")).toBe(true);
   });
 
-  it("bloquea URLs absolutas, rutas raíz y escapes", () => {
+  it("blocks absolute URLs, root paths and escapes", () => {
     for (const url of [
       "https://evil.example/x.glb",
       "//evil.example/x.glb",
@@ -24,7 +24,7 @@ describe("isAllowedAssetUrl", () => {
   });
 });
 
-// glTF mínimo: un triángulo con el buffer embebido.
+// Minimal glTF: a triangle with an embedded buffer.
 function triangleGltf(): string {
   const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
   const buffer = Buffer.from(positions.buffer).toString("base64");
@@ -44,14 +44,13 @@ function triangleGltf(): string {
 }
 
 describe("AssetLoader", () => {
-  it("en red rechaza también modelos relativos y embebidos", () => {
+  it("also rejects relative and embedded models in networked play", () => {
     const r = createHeadlessRenderer();
     const loader = new AssetLoader(r.scene, { allowModels: false });
-    for (const url of ["modelo.glb", triangleGltf()])
-      expect(() => loader.resolve(url)).toThrow(/desactivados/);
+    for (const url of ["model.glb", triangleGltf()]) expect(() => loader.resolve(url)).toThrow(/disabled/);
     r.dispose();
   });
-  it("instancia un modelo glTF bajo el nodo de la entidad", async () => {
+  it("instantiates a glTF model under the entity node", async () => {
     const r = createHeadlessRenderer();
     const loader = new AssetLoader(r.scene);
     const parent = new TransformNode("e1", r.scene);
@@ -61,12 +60,12 @@ describe("AssetLoader", () => {
     r.dispose();
   });
 
-  it("rechaza URLs no permitidas antes de hacer ninguna petición", async () => {
+  it("rejects disallowed URLs before making any request", async () => {
     const r = createHeadlessRenderer();
     const loader = new AssetLoader(r.scene);
     await expect(
       loader.instantiate("https://evil.example/x.glb", new TransformNode("e", r.scene)),
-    ).rejects.toThrow(/no permitida/);
+    ).rejects.toThrow(/not allowed/);
     r.dispose();
   });
 });

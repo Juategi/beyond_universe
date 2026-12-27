@@ -1,5 +1,5 @@
 # plugins/
 
-Plugins de la comunidad (contenido y sistemas). Cada plugin vive en `plugins/<id>/` con su `plugin.json`.
-El primer plugin de ejemplo (`jump-pads`) llega en la Fase 3. Los plugins **no pueden importar Babylon ni APIs de Node**:
-solo `@universe/plugin-sdk` (lo comprueba ESLint).
+Community plugins (content and systems). Each plugin lives in `plugins/<id>/` with its `plugin.json`.
+The first example plugin (`jump-pads`) arrives in Phase 3. Plugins **cannot import Babylon or Node APIs**:
+only `@universe/plugin-sdk` (ESLint checks this).

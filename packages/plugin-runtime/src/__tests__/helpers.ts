@@ -17,7 +17,7 @@ import type { PluginSource } from "../resolve.js";
 
 let guest: Promise<string> | undefined;
 
-/** El guest empaquetado como script CommonJS para `worker_threads`. */
+/** The guest bundled as a CommonJS script for `worker_threads`. */
 export function guestScript(): Promise<string> {
   guest ??= build({
     entryPoints: [fileURLToPath(new URL("../guest-node.ts", import.meta.url))],
@@ -48,7 +48,7 @@ export function manifest(
   });
 }
 
-/** Código CommonJS de un plugin de prueba: `body` es el objeto que se pasa a definePlugin. */
+/** CommonJS code of a test plugin: `body` is the object passed to definePlugin. */
 export function pluginCode(body: string): string {
   return `const { definePlugin, component, z } = require("@universe/plugin-sdk");\nmodule.exports.default = definePlugin(${body});\n`;
 }
@@ -65,7 +65,7 @@ export function jumpPadsSource(): PluginSource & { integrity: string } {
   return bundledSource("@universe/plugin-jump-pads");
 }
 
-/** Plugin construido (`dist/`) de un paquete del monorepo, como lo carga el cliente. */
+/** Built plugin (`dist/`) of a monorepo package, as the client loads it. */
 export function bundledSource(pkg: string): PluginSource & { integrity: string } {
   const require = createRequire(import.meta.url);
   const read = (p: string) => readFileSync(require.resolve(`${pkg}/${p}`), "utf8");
@@ -86,24 +86,24 @@ export const entity = (id: number, components: Record<string, unknown>) => ({
   components: Object.fromEntries(Object.entries(components).map(([k, data]) => [k, { v: 1, data }])),
 });
 
-/** Mundo mínimo: suelo, punto de aparición y las entidades extra que se pasen. */
+/** Minimal world: ground, spawn point and any extra entities passed in. */
 export function testWorld(extra: ReturnType<typeof entity>[] = [], plugins: Record<string, string> = {}) {
   return {
     format: "universe.world",
     formatVersion: 1,
-    id: "prueba",
-    name: "Prueba",
+    id: "test",
+    name: "Test",
     engine: "0.1.0",
     plugins,
     entities: [
       entity(1, {
-        "core:Name": { value: "Suelo" },
+        "core:Name": { value: "Ground" },
         "core:Transform": { position: [0, -0.5, 0] },
         "core:Renderable": { shape: { kind: "box", size: [60, 1, 60] } },
         "core:PhysicsBody": { motion: "static", shape: "box", mass: 0 },
       }),
       entity(2, {
-        "core:Name": { value: "Aparición" },
+        "core:Name": { value: "Spawn" },
         "core:Transform": { position: [0, 1.2, 0] },
         "core:SpawnPoint": { tag: "default" },
       }),
@@ -112,7 +112,7 @@ export function testWorld(extra: ReturnType<typeof entity>[] = [], plugins: Reco
   };
 }
 
-/** Crea un runtime headless con los componentes de los plugins ya cargados en `host`. */
+/** Creates a headless runtime with the components of the plugins already loaded in `host`. */
 export async function bootRuntime(host: PluginHost, world: unknown): Promise<Runtime> {
   const registry = createCoreRegistry();
   host.registerComponents(registry);
@@ -126,7 +126,7 @@ export async function bootRuntime(host: PluginHost, world: unknown): Promise<Run
   return runtime;
 }
 
-/** Avanza tick a tick esperando la respuesta de los plugins, como haría un servidor. */
+/** Advances tick by tick waiting for the plugins to respond, as a server would. */
 export async function run(runtime: Runtime, host: PluginHost, ticks: number, each?: (i: number) => void) {
   for (let i = 0; i < ticks; i++) {
     runtime.step(1);
@@ -135,7 +135,7 @@ export async function run(runtime: Runtime, host: PluginHost, ticks: number, eac
   }
 }
 
-/** Sandbox falso que responde lo que se le programe: simula un plugin hostil que se salta el SDK. */
+/** Fake sandbox that replies with whatever it is programmed to: simulates a hostile plugin that bypasses the SDK. */
 export class FakeSandbox implements SandboxEndpoint {
   onMessage: (m: unknown) => void = () => {};
   terminated = false;

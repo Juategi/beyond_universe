@@ -3,22 +3,22 @@ import type { LocalWorldStore } from "../desktop";
 import { z } from "zod";
 import { TEMPLATES, type WorldTemplate } from "./templates";
 
-/** Un mundo de la biblioteca local, tal como lo muestra el selector. */
+/** A world in the local library, as the selector shows it. */
 export interface LibraryEntry {
   id: string;
   name: string;
   description: string;
-  /** `free` o el id del Game Mode. */
+  /** `free` or the Game Mode id. */
   gameMode: string;
-  /** Plantilla de la que salió (para «Restablecer»). */
+  /** Template it came from (for "Reset"). */
   template?: string;
-  /** false: mundo semilla que todavía no se ha guardado nunca. */
+  /** false: seed world that has never been saved. */
   saved: boolean;
   savedAt?: string;
   revisions: number;
-  /** En la papelera desde esta fecha. */
+  /** In the trash since this date. */
   trashedAt?: string;
-  /** No se pudo leer la última revisión. */
+  /** The latest revision could not be read. */
   error?: string;
 }
 
@@ -27,7 +27,7 @@ export interface LibraryListing {
   trash: LibraryEntry[];
 }
 
-/** Error de uso de la biblioteca con un mensaje para el jugador. */
+/** Library usage error with a message for the player. */
 export class LibraryError extends Error {}
 
 const META_KEY = "library/meta";
@@ -42,16 +42,19 @@ type Meta = z.infer<typeof metaSchema>;
 const emptyMeta = (): Meta => ({ version: 1, worlds: {} });
 
 const MAX_NAME = 64;
+/** Templates that changed id. Worlds saved with the old one still belong to them. */
+const RENAMED_TEMPLATES = new Map([["circuito", "circuit"]]);
 
-/** Normaliza el nombre que escribe el jugador. */
+/** Normalizes the name the player types. */
 export function normalizeName(name: string): string {
   const clean = name.replace(/\s+/g, " ").trim();
-  if (!clean) throw new LibraryError("El mundo necesita un nombre.");
-  if (clean.length > MAX_NAME) throw new LibraryError(`El nombre no puede pasar de ${MAX_NAME} caracteres.`);
+  if (!clean) throw new LibraryError("The world needs a name.");
+  if (clean.length > MAX_NAME)
+    throw new LibraryError(`The name cannot be longer than ${MAX_NAME} characters.`);
   return clean;
 }
 
-/** Id de mundo a partir de su nombre: minúsculas, sin acentos, con guiones. */
+/** World id derived from its name: lowercase, no accents, with hyphens. */
 export function slugify(name: string): string {
   const slug = name
     .normalize("NFD")
@@ -61,13 +64,13 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, "")
     .slice(0, 56)
     .replace(/-+$/, "");
-  return slug || "mundo";
+  return slug || "world";
 }
 
 /**
- * Biblioteca de mundos locales: los mundos guardados en el `WorldStore` más los mundos semilla que aún
- * no se han guardado. Nunca borra un mundo de golpe: primero va a la papelera y solo desde allí se
- * elimina de forma definitiva.
+ * Local world library: the worlds saved in the `WorldStore` plus the seed worlds that have not been saved
+ * yet. It never deletes a world outright: it goes to the trash first, and only from there is it permanently
+ * deleted.
  */
 export class WorldLibrary {
   readonly #now: () => Date;
@@ -127,8 +130,8 @@ export class WorldLibrary {
   }
 
   /**
-   * Versión original de un mundo, para cargarlo la primera vez o para «Restablecer»: la semilla de su
-   * plantilla con el id y el nombre del mundo. `null` si no salió de una plantilla (importado).
+   * Original version of a world, to load it the first time or for "Reset": the seed of its template with the
+   * world's id and name. `null` if it did not come from a template (imported).
    */
   async original(id: string, name?: string): Promise<WorldDocument | null> {
     const meta = await this.#meta();
@@ -138,59 +141,59 @@ export class WorldLibrary {
     return { ...seed, id, name: name ?? seed.name };
   }
 
-  /** Última revisión guardada o, si no hay, la versión original. */
+  /** Latest saved revision or, if there is none, the original version. */
   async document(id: string): Promise<WorldDocument> {
     const doc = (await this.store.load(id)) ?? (await this.original(id));
-    if (!doc) throw new LibraryError(`No existe el mundo «${id}».`);
+    if (!doc) throw new LibraryError(`The world “${id}” does not exist.`);
     return doc;
   }
 
-  /** Mundo nuevo a partir de una plantilla. Devuelve su id. */
+  /** New world from a template. Returns its id. */
   async create(templateId: string, name: string): Promise<string> {
     const template = this.#findTemplate(templateId);
-    if (!template) throw new LibraryError(`No existe la plantilla «${templateId}».`);
+    if (!template) throw new LibraryError(`The template “${templateId}” does not exist.`);
     const clean = normalizeName(name);
     const id = await this.#uniqueId(clean);
     const seed = parseWorldDocument(template.seed);
-    await this.store.save({ ...seed, id, name: clean }, `creado desde ${seed.name}`);
+    await this.store.save({ ...seed, id, name: clean }, `created from ${seed.name}`);
     await this.#updateMeta((m) => (m.worlds[id] = { template: template.id }));
     return id;
   }
 
-  /** Copia la última revisión de un mundo en un mundo nuevo. Devuelve su id. */
+  /** Copies the latest revision of a world into a new world. Returns its id. */
   async duplicate(sourceId: string, name: string): Promise<string> {
     const source = await this.document(sourceId);
     const clean = normalizeName(name);
     const id = await this.#uniqueId(clean);
-    await this.store.save({ ...source, id, name: clean }, `copia de ${source.name}`.slice(0, 80));
+    await this.store.save({ ...source, id, name: clean }, `copy of ${source.name}`.slice(0, 80));
     const meta = await this.#meta();
     const template = this.#origin(sourceId, meta.worlds[sourceId]?.template).template;
     await this.#updateMeta((m) => (m.worlds[id] = template ? { template } : {}));
     return id;
   }
 
-  /** Cambia el nombre creando una revisión nueva (las anteriores se conservan). */
+  /** Changes the name by creating a new revision (the earlier ones are kept). */
   async rename(id: string, name: string): Promise<void> {
     const doc = await this.document(id);
     const clean = normalizeName(name);
     if (clean === doc.name) return;
-    await this.store.save({ ...doc, name: clean }, "renombrado");
+    await this.store.save({ ...doc, name: clean }, "renamed");
   }
 
-  /** Añade un mundo importado de un archivo `.world` como mundo nuevo. Devuelve su id. */
+  /** Adds a world imported from a `.world` file as a new world. Returns its id. */
   async importWorld(raw: unknown, fileName: string): Promise<string> {
     const doc = parseWorldDocument(raw);
     const taken = await this.#takenIds();
     const id = taken.has(doc.id) ? await this.#uniqueId(doc.name, taken) : doc.id;
-    await this.store.save({ ...doc, id }, `importado de ${fileName}`.slice(0, 80));
+    await this.store.save({ ...doc, id }, `imported from ${fileName}`.slice(0, 80));
     await this.#updateMeta((m) => (m.worlds[id] = {}));
     return id;
   }
 
-  /** Lleva un mundo guardado a la papelera. Sigue entero hasta que se elimine de forma definitiva. */
+  /** Moves a saved world to the trash. It stays intact until it is permanently deleted. */
   async trash(id: string): Promise<void> {
     if (!(await this.store.revisions(id)).length)
-      throw new LibraryError("Este mundo aún no se ha guardado: no hay nada que llevar a la papelera.");
+      throw new LibraryError("This world has not been saved yet: there is nothing to move to the trash.");
     const at = this.#now().toISOString();
     await this.#updateMeta((m) => (m.worlds[id] = { ...m.worlds[id], trashedAt: at }));
   }
@@ -202,23 +205,25 @@ export class WorldLibrary {
     });
   }
 
-  /** Elimina para siempre un mundo de la papelera, con todas sus revisiones. */
+  /** Permanently deletes a world from the trash, with all its revisions. */
   async purge(id: string): Promise<void> {
     const meta = await this.#meta();
     if (!meta.worlds[id]?.trashedAt)
-      throw new LibraryError("Solo se pueden eliminar definitivamente los mundos de la papelera.");
+      throw new LibraryError("Only worlds in the trash can be permanently deleted.");
     await this.store.remove(id);
     await this.#updateMeta((m) => delete m.worlds[id]);
   }
 
-  /** Los mundos semilla guardados con su propio id siguen siendo de su plantilla. */
+  /** Seed worlds saved under their own id still belong to their template. */
   #origin(id: string, template: string | undefined): { template?: string } {
-    const t = template ?? (this.#findTemplate(id) ? id : undefined);
+    const t = this.#findTemplate(template ?? id)?.id ?? template;
     return t ? { template: t } : {};
   }
 
   #findTemplate(id: string | undefined): WorldTemplate | undefined {
-    return id === undefined ? undefined : this.#templates.find((t) => t.id === id);
+    if (id === undefined) return undefined;
+    const current = RENAMED_TEMPLATES.get(id) ?? id;
+    return this.#templates.find((t) => t.id === current);
   }
 
   async #takenIds(): Promise<Set<string>> {

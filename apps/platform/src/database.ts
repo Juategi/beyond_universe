@@ -17,7 +17,7 @@ export async function migrate(db: Database) {
     for (const version of [1, 2]) {
       if ((await rows(tx, sql`select 1 from migrations where version=${version}`)).length) continue;
       const source = await readFile(new URL(`../migrations/00${version}.sql`, import.meta.url), "utf8");
-      // Una sentencia por consulta preparada, conservando el cuerpo de PL/pgSQL.
+      // One statement per prepared query, keeping the PL/pgSQL body intact.
       for (const statement of source.split(/;\r?\n(?=CREATE|$)/).filter((s) => s.trim()))
         await tx.execute(sql.raw(statement));
       await tx.execute(sql`insert into migrations values (${version})`);

@@ -6,8 +6,8 @@ import { applyTransform, readTransform, type RenderBridge } from "../babylon/ren
 import type { PhysicsPort } from "../physics/port.js";
 
 /**
- * Crea los cuerpos físicos cuando su malla está lista, avanza la simulación y devuelve
- * la posición de los cuerpos dinámicos al componente `Transform` (la física manda sobre ellos).
+ * Creates physics bodies when their mesh is ready, advances the simulation and writes
+ * the position of dynamic bodies back to the `Transform` component (physics is authoritative over them).
  */
 export class PhysicsSystem implements System {
   readonly name = "core:physics";
@@ -21,7 +21,7 @@ export class PhysicsSystem implements System {
     world: World,
   ) {
     const drop = (e: Entity) => physics.removeBody(e);
-    // Reemplazar Transform o PhysicsBody (editor, carga) reconstruye el cuerpo en el siguiente tick.
+    // Replacing Transform or PhysicsBody (editor, loading) rebuilds the body on the next tick.
     this.#unsubscribe = [
       world.onRemoved(PhysicsBody, drop),
       world.onRemoved(Renderable, drop),

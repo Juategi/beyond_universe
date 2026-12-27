@@ -8,8 +8,8 @@ pnpm install --store-dir /tmp/store --offline --frozen-lockfile --ignore-scripts
 if [ "$1" = test ]; then
   pnpm lint
   pnpm exec turbo run typecheck --concurrency=2
-  # El contenedor dispone de 3 CPU. Limitar también los procesos por paquete evita
-  # que la carga del cliente retrase el inicio de los workers de los plugins.
+  # The container has 3 CPUs. Limiting the processes per package as well keeps the
+  # client's load from delaying the start of the plugin workers.
   VITEST_MAX_WORKERS=2 pnpm exec turbo run test --concurrency=2
 else
   pnpm exec turbo run build --concurrency=2 --filter='!@universe/client'

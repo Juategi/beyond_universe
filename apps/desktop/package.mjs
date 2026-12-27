@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve, basename } from "node:path";
 import electron from "electron";
 if (process.platform !== "win32" || process.arch !== "x64")
-  throw new Error("Este paquete requiere Windows y Node x64.");
+  throw new Error("This package requires Windows and Node x64.");
 const root = resolve(import.meta.dirname, "../..");
 const dist = join(root, "dist");
 const staging = await mkdtemp(join(tmpdir(), "universe-pack-"));
@@ -25,8 +25,8 @@ try {
     "https://raw.githubusercontent.com/nodejs/node/" + process.version + "/LICENSE",
     { signal: AbortSignal.timeout(20000) },
   );
-  if (!license.ok) throw new Error("No se pudo obtener la licencia de Node " + process.version);
-  // Instala el árbol de producción en un directorio vacío, fuera del repositorio.
+  if (!license.ok) throw new Error("Could not fetch the license for Node " + process.version);
+  // Installs the production tree in an empty directory, outside the repository.
   for (const path of [
     "package.json",
     "pnpm-lock.yaml",
@@ -68,7 +68,7 @@ try {
       main: "apps/desktop/dist/main.js",
     }),
   );
-  // Los enlaces de pnpm al workspace dejarían de funcionar al mover la carpeta.
+  // pnpm links to the workspace would break when the folder is moved.
   await copy(
     join(staging, "node_modules"),
     join(app, "node_modules"),
@@ -95,7 +95,7 @@ try {
   );
   for (const file of await readdir(join(root, "worlds")))
     if (file.endsWith(".world.json")) await copy(join(root, "worlds", file), join(app, "worlds", file));
-  console.log("Aplicación disponible en", join(out, "Universe.exe"));
+  console.log("App available at", join(out, "Universe.exe"));
 } finally {
   await rm(staging, { recursive: true, force: true, maxRetries: 3 });
 }

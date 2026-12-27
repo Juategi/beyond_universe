@@ -92,7 +92,7 @@ async function open() {
     ipcMain.handle(channel, (event: IpcMainInvokeEvent, value: unknown) => {
       const frame = event.senderFrame;
       if (event.sender !== main || !frame || frame !== main.mainFrame || frame.url.split("?")[0] !== home)
-        throw new Error("Origen no autorizado.");
+        throw new Error("Unauthorized origin.");
       return work(value);
     });
   }
@@ -116,16 +116,15 @@ async function open() {
   main.on("will-prevent-unload", (event) => {
     if (
       dialog.showMessageBoxSync(win, {
-        message: "Hay cambios sin guardar. ¿Salir del mundo?",
-        buttons: ["Cancelar", "Salir sin guardar"],
+        message: "There are unsaved changes. Leave the world?",
+        buttons: ["Cancel", "Leave without saving"],
         cancelId: 0,
         defaultId: 0,
       }) === 1
     )
       event.preventDefault();
   });
-  const stop = () =>
-    host.stop().catch((err: unknown) => dialog.showErrorBox("Guardado de la sala", String(err)));
+  const stop = () => host.stop().catch((err: unknown) => dialog.showErrorBox("Saving the room", String(err)));
   main.on("render-process-gone", () => void stop());
   main.on("did-start-navigation", (_event, _url, inPlace, mainFrame) => {
     if (mainFrame && !inPlace) void stop();
@@ -134,7 +133,7 @@ async function open() {
     void Promise.all([stop(), library.idle()]).then(() => app.quit());
   });
   app.on("window-all-closed", () => {
-    /* El cierre espera al servidor y la biblioteca. */
+    /* Closing waits for the server and the library. */
   });
   app.on("second-instance", () => {
     if (!win.isDestroyed()) {

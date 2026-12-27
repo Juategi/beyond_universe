@@ -5,8 +5,8 @@ afterEach(() => vi.unstubAllGlobals());
 
 const item = (number: number, extra: object = {}) => ({
   number,
-  title: "Propuesta " + number,
-  body: "## En pocas palabras\n\nAñade **lluvia**.",
+  title: "Proposal " + number,
+  body: "## In a few words\n\nAdds **rain**.",
   draft: false,
   created_at: "2026-12-26T10:00:00Z",
   user: { login: "ana" },
@@ -30,21 +30,21 @@ function github(pulls: object[], runs: object[] | null) {
   return get;
 }
 
-describe("Resumen de una pull request", () => {
-  it("usa «En pocas palabras» aunque no sea la primera sección y limpia el formato", () => {
+describe("Pull request summary", () => {
+  it("uses “In a few words” even if it is not the first section and cleans up the formatting", () => {
     const body =
-      "Hola.\r\n\r\n## En pocas palabras\r\n<!-- instrucciones -->\r\nAñade **lluvia** y\r\n[charcos](https://example.com).\r\n\r\nOtro párrafo.\r\n## Cómo probarlo\r\nMira arriba.";
-    expect(pullSummary(body)).toBe("Añade lluvia y charcos.");
+      "Hello.\r\n\r\n## In a few words\r\n<!-- instructions -->\r\nAdds **rain** and\r\n[puddles](https://example.com).\r\n\r\nAnother paragraph.\r\n## How to try it\r\nLook up.";
+    expect(pullSummary(body)).toBe("Adds rain and puddles.");
   });
-  it("sin esa sección toma el primer párrafo, y corta los textos largos por palabras", () => {
-    expect(pullSummary("# Título\n\nPrimer párrafo.\n\nSegundo.")).toBe("Primer párrafo.");
-    const long = pullSummary("palabra ".repeat(100));
+  it("without that section it takes the first paragraph, and cuts long texts at word boundaries", () => {
+    expect(pullSummary("# Title\n\nFirst paragraph.\n\nSecond.")).toBe("First paragraph.");
+    const long = pullSummary("word ".repeat(100));
     expect(long.length).toBeLessThanOrEqual(281);
-    expect(long).toMatch(/palabra…$/);
+    expect(long).toMatch(/word…$/);
     expect(pullSummary("")).toBe("");
   });
-  it("retira comentarios sin cerrar e imágenes y responde pronto con texto hostil", () => {
-    expect(pullText("Antes ![foto](https://example.com/a.png) después <!-- oculto")).toBe("Antes  después");
+  it("removes unclosed comments and images and responds quickly to hostile text", () => {
+    expect(pullText("Before ![photo](https://example.com/a.png) after <!-- hidden")).toBe("Before  after");
     const started = performance.now();
     pullSummary("![".repeat(40000));
     pullSummary("<!-".repeat(40000));
@@ -52,14 +52,14 @@ describe("Resumen de una pull request", () => {
   });
 });
 
-describe("Lectura de GitHub", () => {
-  it("omite los borradores, resume la CI de la revisión actual y recorre las páginas", async () => {
+describe("Reading from GitHub", () => {
+  it("skips drafts, summarizes the CI of the current revision and goes through the pages", async () => {
     const many = Array.from({ length: 100 }, (_, i) => item(i + 10));
     const get = github(
       [item(1), item(2), item(3), item(4), item(5, { draft: true, body: null }), ...many],
       [
         run("sha1", 7, "completed", "success"),
-        run("sha1", 7, "completed", "failure"), // ejecución anterior del mismo workflow
+        run("sha1", 7, "completed", "failure"), // earlier run of the same workflow
         run("sha1", 8, "completed", "success"),
         run("sha2", 7, "completed", "success"),
         run("sha2", 8, "completed", "failure"),
@@ -70,14 +70,14 @@ describe("Lectura de GitHub", () => {
     const pulls = await loadPulls();
     expect(pulls).toHaveLength(104);
     expect(pulls.slice(0, 4).map((p) => p.checks)).toEqual(["passed", "failed", "running", null]);
-    expect(pulls[0]).toMatchObject({ number: 1, author: "ana", summary: "Añade lluvia.", revision: "sha1" });
+    expect(pulls[0]).toMatchObject({ number: 1, author: "ana", summary: "Adds rain.", revision: "sha1" });
     expect(get).toHaveBeenCalledTimes(3);
     expect(get.mock.calls[0]![1]?.headers).not.toHaveProperty("Authorization");
   });
-  it("sigue mostrando propuestas si falla la CI y avisa si falla la lista", async () => {
+  it("still shows proposals if the CI fails and reports it if the list fails", async () => {
     const get = github([item(1, { user: null, body: null })], null);
-    expect(await loadPulls("clave")).toMatchObject([{ author: "ghost", summary: "", checks: null }]);
-    expect(get.mock.calls[0]![1]?.headers).toHaveProperty("Authorization", "Bearer clave");
+    expect(await loadPulls("key")).toMatchObject([{ author: "ghost", summary: "", checks: null }]);
+    expect(get.mock.calls[0]![1]?.headers).toHaveProperty("Authorization", "Bearer key");
     vi.stubGlobal("fetch", async () => new Response(null, { status: 403 }));
     await expect(loadPulls()).rejects.toThrow("403");
   });

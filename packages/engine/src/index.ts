@@ -1,4 +1,4 @@
-/** Versión del motor; los plugins declaran el rango compatible en su manifiesto. */
+/** Engine version; plugins declare the compatible range in their manifest. */
 export const ENGINE_VERSION = "0.1.0";
 
 export * from "./ecs/index.js";

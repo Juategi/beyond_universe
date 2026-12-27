@@ -1,6 +1,6 @@
 import type { RenderableData, TransformData, Vec3 } from "@universe/plugin-sdk";
 
-/** Zona de lanzamiento de una plataforma: círculo horizontal y altura de su cara superior. */
+/** Launch area of a pad: horizontal circle and height of its top face. */
 export interface PadArea {
   x: number;
   z: number;
@@ -8,7 +8,7 @@ export interface PadArea {
   radius: number;
 }
 
-/** Calcula la zona a partir de la forma visible (cilindro, caja o esfera) y la escala. Ignora la rotación. */
+/** Computes the area from the visible shape (cylinder, box or sphere) and the scale. Ignores rotation. */
 export function padArea(t: TransformData, r: RenderableData): PadArea {
   const [sx, sy, sz] = t.scale;
   const wide = Math.max(Math.abs(sx), Math.abs(sz));
@@ -28,13 +28,13 @@ export function padArea(t: TransformData, r: RenderableData): PadArea {
   return { x: t.position[0], z: t.position[2], top: t.position[1] + halfHeight, radius };
 }
 
-/** ¿Está un punto de apoyo (pies de un personaje, base de un objeto) sobre la plataforma? */
+/** Is a contact point (a character's feet, an object's base) on the pad? */
 export function isOnPad(area: PadArea, foot: Vec3, margin = 0): boolean {
   const distance = Math.hypot(foot[0] - area.x, foot[2] - area.z);
   return distance <= area.radius + margin && foot[1] >= area.top - 0.25 && foot[1] <= area.top + 0.35;
 }
 
-/** Mitad de la altura de una forma, para saber dónde está la base de un objeto. */
+/** Half the height of a shape, to know where an object's base is. */
 export function halfHeightOf(r: RenderableData, scaleY: number): number {
   const s = r.shape;
   const h =

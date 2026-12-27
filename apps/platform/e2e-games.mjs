@@ -1,4 +1,4 @@
-// Solo lo importa el proceso local de Playwright. No se distribuye con la plataforma.
+// Only imported by the local Playwright process. Not shipped with the platform.
 import { createServer } from "node:http";
 import { promisify } from "node:util";
 import { execFile } from "node:child_process";
@@ -31,9 +31,9 @@ export async function gameRoutes(app, db, cfg) {
   }
   async function start(visibility) {
     const config = {
-      name: "Carrera de Playwright",
+      name: "Playwright race",
       auth: "steam",
-      world: "circuito",
+      world: "circuit",
       gameMode: "checkpoint-race",
       universeVersion: "0.1.0",
       visibility,
@@ -42,7 +42,7 @@ export async function gameRoutes(app, db, cfg) {
     };
     if (docker) {
       if (!relay) {
-        // Docker Desktop y Linux. El único mensaje admitido es el latido con esta clave efímera.
+        // Docker Desktop and Linux. The only accepted message is the heartbeat with this ephemeral key.
         relay = createServer(async (req, res) => {
           if (
             req.headers.authorization !== "Bearer " + token ||

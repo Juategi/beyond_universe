@@ -11,7 +11,7 @@ import type { materialSchema, Shape } from "../components/core.js";
 
 type MaterialData = z.infer<typeof materialSchema>;
 
-/** Crea y reutiliza materiales a partir de los datos de `Renderable.material`. */
+/** Creates and reuses materials from the `Renderable.material` data. */
 export class MaterialCache {
   readonly #cache = new Map<string, Material>();
 
@@ -78,7 +78,7 @@ export class MaterialCache {
       }
     }
     if (kind !== "box" && data.style === "standard" && this.graphical) {
-      // Reflejo coloreado en el contorno de las superficies curvas.
+      // Tinted reflection along the outline of curved surfaces.
       material.emissiveColor = color;
       material.emissiveFresnelParameters = new FresnelParameters({
         leftColor: new Color3(0.57, 0.68, 0.8),
@@ -104,7 +104,7 @@ export class MaterialCache {
   }
 }
 
-// Un mosaico de cuatro metros. Separamos el relieve pintado de la luz de la retícula.
+// A four-meter tile. We keep the painted relief separate from the grid light.
 function drawTiles(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "#29313d";
   ctx.fillRect(0, 0, 512, 512);

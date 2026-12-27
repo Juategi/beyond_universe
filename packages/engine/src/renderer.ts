@@ -26,7 +26,7 @@ function wrap(engine: AbstractEngine, backend: RendererBackend): Renderer {
   };
 }
 
-/** Crea el renderer del cliente: WebGPU si está disponible, si no WebGL2. */
+/** Creates the client renderer: WebGPU if available, otherwise WebGL2. */
 export async function createRenderer(
   canvas: HTMLCanvasElement,
   options: { preferWebGPU?: boolean } = {},
@@ -40,7 +40,7 @@ export async function createRenderer(
   return wrap(engine, "webgl");
 }
 
-/** Renderer sin GPU para tests, CI y servidor dedicado. */
+/** GPU-less renderer for tests, CI and the dedicated server. */
 export function createHeadlessRenderer(): Renderer {
   return wrap(new NullEngine(), "null");
 }

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Plataformas de salto colocables que lanzan a jugadores y objetos.",
+  "description": "Placeable jump pads that launch players and objects.",
   "exports": {
     "./plugin.json": "./plugin.json",
     "./dist/index.js": "./dist/index.js",

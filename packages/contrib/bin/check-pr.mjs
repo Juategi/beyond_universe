@@ -1,6 +1,6 @@
-// Comprueba el título y la descripción de una pull request. No necesita instalar dependencias.
-//   node packages/contrib/bin/check-pr.mjs "Título" descripcion.md
-// En GitHub Actions, sin argumentos, lee el evento de la pull request.
+// Checks the title and description of a pull request. No dependencies need to be installed.
+//   node packages/contrib/bin/check-pr.mjs "Title" description.md
+// In GitHub Actions, with no arguments, it reads the pull request event.
 import { readFile } from "node:fs/promises";
 import { reviewPull } from "./pull-request.mjs";
 
@@ -10,12 +10,12 @@ let pull;
 if (title && file) pull = { title, body: await readFile(file, "utf8") };
 else if (event) pull = JSON.parse(await readFile(event, "utf8")).pull_request;
 if (!pull) {
-  console.error('Uso: node packages/contrib/bin/check-pr.mjs "Título" descripcion.md');
+  console.error('Usage: node packages/contrib/bin/check-pr.mjs "Title" description.md');
   process.exit(2);
 }
 const problems = reviewPull(pull);
 if (problems.length) {
-  console.error("La propuesta aún no se entiende bien desde el juego:\n- " + problems.join("\n- "));
+  console.error("The proposal is not clear enough from the game yet:\n- " + problems.join("\n- "));
   process.exit(1);
 }
-console.log("El título y la descripción están listos para el tablón.");
+console.log("The title and description are ready for the board.");

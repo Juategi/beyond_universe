@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { Problem } from "./governance.js";
 
-// Solo se entrega un archivo Git por stdin. Sin directorios compartidos, secretos ni socket Docker.
+// Only a Git archive is passed through stdin. No shared directories, secrets or Docker socket.
 async function container(dir: string, stage: "test" | "build") {
   const script = await readFile(new URL("../../../infra/checks.sh", import.meta.url), "utf8");
   const name = "universe-" + randomUUID();
@@ -68,7 +68,7 @@ async function container(dir: string, stage: "test" | "build") {
   try {
     const codes = await Promise.all([exit(git), exit(proc)]);
     if (codes.some((c) => c !== 0) || size > 64000000 || (stage === "build" && !size))
-      throw new Problem(422, "Error de CI (" + stage + "). " + log);
+      throw new Problem(422, "CI error (" + stage + "). " + log);
     return Buffer.concat(output);
   } finally {
     clearTimeout(timer);
@@ -76,6 +76,6 @@ async function container(dir: string, stage: "test" | "build") {
 }
 export async function checks(dir: string) {
   await container(dir, "test");
-  // El build parte otra vez del commit, sin archivos que hayan podido escribir los tests.
+  // The build starts from the commit again, without any files the tests may have written.
   return container(dir, "build");
 }

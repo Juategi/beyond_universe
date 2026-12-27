@@ -4,7 +4,7 @@ export const PROPOSAL_CATEGORIES = ["content", "mechanic", "system", "gamemode",
 export type ProposalCategory = (typeof PROPOSAL_CATEGORIES)[number];
 
 export interface PathCheckContext {
-  /** Carpeta del plugin o game mode que crea la propuesta (p. ej. "jump-pads"). */
+  /** Folder of the plugin or game mode the proposal creates (e.g. "jump-pads"). */
   target?: string;
 }
 
@@ -21,8 +21,8 @@ function normalize(path: string): string | null {
 const under = (path: string, dir: string) => path.startsWith(`${dir}/`);
 
 /**
- * Decide si una propuesta de cierta categoría puede modificar una ruta del repositorio universo.
- * Las propuestas solo tocan su propia carpeta; los cambios de arquitectura requieren además revisión.
+ * Decides whether a proposal of a given category can modify a path in the universe repository.
+ * Proposals only touch their own folder; architecture changes also require review.
  */
 export function checkProposalPath(
   category: ProposalCategory,
@@ -30,15 +30,15 @@ export function checkProposalPath(
   ctx: PathCheckContext = {},
 ): PathCheck {
   const path = normalize(rawPath);
-  if (!path) return { allowed: false, reason: "Ruta no válida o fuera del repositorio" };
+  if (!path) return { allowed: false, reason: "Invalid path or outside the repository" };
   if (path === ".git" || under(path, ".git") || path.split("/").includes(".git")) {
-    return { allowed: false, reason: "No se puede modificar .git" };
+    return { allowed: false, reason: ".git cannot be modified" };
   }
 
   const target = ctx.target;
   const needsTarget = category !== "architecture";
   if (needsTarget && (!target || !/^[a-z][a-z0-9-]{1,47}$/.test(target))) {
-    return { allowed: false, reason: "La propuesta necesita una carpeta destino válida" };
+    return { allowed: false, reason: "The proposal needs a valid target folder" };
   }
 
   switch (category) {
@@ -56,5 +56,5 @@ export function checkProposalPath(
       if (under(path, "packages") || under(path, "apps")) return { allowed: true };
       break;
   }
-  return { allowed: false, reason: `La categoría "${category}" no puede modificar ${path}` };
+  return { allowed: false, reason: `The "${category}" category cannot modify ${path}` };
 }

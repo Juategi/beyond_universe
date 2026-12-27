@@ -32,7 +32,7 @@ export default tseslint.config(
     rules: reactHooks.configs.recommended.rules,
   },
   {
-    // Los plugins y game modes de la comunidad no pueden importar Babylon ni APIs del entorno.
+    // Community plugins and game modes cannot import Babylon or environment APIs.
     files: ["plugins/**/*.ts", "gamemodes/**/*.ts"],
     rules: {
       "no-restricted-imports": [
@@ -41,11 +41,11 @@ export default tseslint.config(
           patterns: [
             {
               group: ["@babylonjs/*"],
-              message: "Los plugins no acceden a Babylon: usa @universe/plugin-sdk.",
+              message: "Plugins do not access Babylon: use @universe/plugin-sdk.",
             },
             {
               group: ["node:*", "fs", "child_process", "net", "http", "https"],
-              message: "Los plugins no tienen acceso al sistema.",
+              message: "Plugins have no access to the system.",
             },
           ],
         },

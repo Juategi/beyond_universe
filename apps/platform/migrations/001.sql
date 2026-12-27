@@ -28,7 +28,7 @@ CREATE TABLE votes (
 CREATE FUNCTION human_vote() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF current_setting('universe.human',true) IS DISTINCT FROM NEW.steam_id THEN
-    RAISE EXCEPTION 'Solo vota la persona con su sesión de Steam';
+    RAISE EXCEPTION 'Only the person can vote, with their own Steam session';
   END IF;
   RETURN NEW;
 END $$;

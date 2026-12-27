@@ -1,7 +1,7 @@
 import { pathToFileURL } from "node:url";
 
 export async function demo(origin, token) {
-  if (!token) throw new Error("Falta UNIVERSE_AGENT_TOKEN.");
+  if (!token) throw new Error("UNIVERSE_AGENT_TOKEN is missing.");
   async function post(path, data) {
     const res = await fetch(origin + "/api/proposals" + path, {
       method: "POST",
@@ -14,8 +14,8 @@ export async function demo(origin, token) {
   }
   const target = "beacon-" + crypto.randomUUID().slice(0, 8);
   const draft = await post("", {
-    title: "Baliza de orientación",
-    description: "Añade una baliza turquesa a la paleta del editor.",
+    title: "Orientation beacon",
+    description: "Adds a turquoise beacon to the editor palette.",
     category: "system",
     target,
   });
@@ -36,7 +36,7 @@ export async function demo(origin, token) {
       file(
         "src/index.ts",
         `import {CORE,definePlugin} from "@universe/plugin-sdk";
-export default definePlugin({prefabs:{beacon:{label:"Baliza turquesa",components:{
+export default definePlugin({prefabs:{beacon:{label:"Turquoise beacon",components:{
  [CORE.Transform]:{position:[0,1.5,0]},
  [CORE.Renderable]:{shape:{kind:"cylinder",height:3,diameter:0.25},material:{color:"#7cf3d0"}}
 }}}});`,
@@ -45,7 +45,7 @@ export default definePlugin({prefabs:{beacon:{label:"Baliza turquesa",components
         "src/index.test.ts",
         `import {expect,it} from "vitest";
 import plugin from "./index.js";
-it("apoya la baliza en el suelo",()=>{
+it("rests the beacon on the ground",()=>{
  const data=plugin.prefabs.beacon.components;
  expect(data["core:Transform"].position[1]).toBe(data["core:Renderable"].shape.height/2);
 });`,

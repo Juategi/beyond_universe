@@ -49,7 +49,7 @@ export const originSchema = z
     } catch {
       return false;
     }
-  }, "Se necesita un origen HTTP o HTTPS, sin rutas ni credenciales.");
+  }, "An HTTP or HTTPS origin is required, without paths or credentials.");
 export const directorySchema = z.array(z.object({ address: originSchema, info: serverInfoSchema }));
 export const accessSchema = z.strictObject({
   instance: z.uuid(),
@@ -58,7 +58,7 @@ export const accessSchema = z.strictObject({
   password: z.string().max(128).optional(),
 });
 const seatId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
-// No aceptar redirecciones a otra máquina al consumir una reserva.
+// Do not accept redirects to another machine when consuming a seat reservation.
 export const seatSchema = z.object({
   roomId: seatId,
   sessionId: seatId,

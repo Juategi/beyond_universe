@@ -20,127 +20,127 @@ async function setup(sources: ReturnType<typeof source>[], options: Parameters<t
 }
 
 const counter = source(
-  "contador",
-  `{ systems: [{ name: "cuenta", queries: {}, onTick(ctx) { if (ctx.tick % 10 === 0) ctx.log("vivo", ctx.tick); } }] }`,
+  "counter",
+  `{ systems: [{ name: "count", queries: {}, onTick(ctx) { if (ctx.tick % 10 === 0) ctx.log("alive", ctx.tick); } }] }`,
 );
 
-describe("aislamiento de plugins", () => {
-  it("un bucle infinito en onTick detiene solo ese plugin; el mundo y los demás plugins siguen", async () => {
-    const loop = source("bucle", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
+describe("plugin isolation", () => {
+  it("an infinite loop in onTick stops only that plugin; the world and the other plugins carry on", async () => {
+    const loop = source("loop", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
     const { host, runtime } = await setup([loop, counter], { hangTimeoutMs: 250 });
     const started = performance.now();
     await run(runtime, host, 3);
     expect(performance.now() - started).toBeLessThan(2000);
 
-    const bad = host.plugin("bucle")!;
+    const bad = host.plugin("loop")!;
     expect(bad.status).toBe("crashed");
-    expect(bad.reason).toMatch(/bucle infinito/);
+    expect(bad.reason).toMatch(/infinite loop/);
     await run(runtime, host, 30);
     expect(runtime.scheduler.tickCount).toBe(33);
-    const good = host.plugin("contador")!;
+    const good = host.plugin("counter")!;
     expect(good.status).toBe("active");
     expect(good.stats.ticks).toBeGreaterThanOrEqual(32);
   });
 
-  it("el vigilante del bucle de render detecta el bloqueo sin esperar a idle()", async () => {
-    const loop = source("bucle", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
+  it("the render loop watchdog detects the hang without waiting for idle()", async () => {
+    const loop = source("loop", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
     const { host, runtime } = await setup([loop], { hangTimeoutMs: 100 });
     runtime.step(1);
     await new Promise((r) => setTimeout(r, 150));
-    runtime.step(1); // la fase «pre» comprueba los plazos
-    expect(host.plugin("bucle")?.status).toBe("crashed");
+    runtime.step(1); // the "pre" phase checks the deadlines
+    expect(host.plugin("loop")?.status).toBe("crashed");
   });
 
-  it("un bucle infinito en onLoad hace fallar la carga sin bloquear a los demás", async () => {
-    const loop = source("carga-eterna", `{ onLoad() { while (true) {} } }`);
-    // Margen para que el plugin sano arranque su worker en una máquina de CI lenta.
+  it("an infinite loop in onLoad makes the load fail without blocking the others", async () => {
+    const loop = source("endless-load", `{ onLoad() { while (true) {} } }`);
+    // Leeway for the healthy plugin to start its worker on a slow CI machine.
     const host = await nodeHost({ loadTimeoutMs: 2000 });
     open.push({ host });
     await host.load([loop, counter]);
-    expect(host.plugin("carga-eterna")?.status).toBe("failed");
-    expect(host.plugin("carga-eterna")?.reason).toMatch(/onLoad/);
-    expect(host.plugin("contador")?.status).toBe("active");
+    expect(host.plugin("endless-load")?.status).toBe("failed");
+    expect(host.plugin("endless-load")?.reason).toMatch(/onLoad/);
+    expect(host.plugin("counter")?.status).toBe("active");
   });
 
-  it("avisa y luego desactiva a un plugin que supera su presupuesto de forma continuada", async () => {
+  it("warns and then disables a plugin that continuously exceeds its budget", async () => {
     const slow = source(
-      "lento",
+      "slow",
       `{ systems: [{ name: "s", queries: {}, onTick() { const end = performance.now() + 4; while (performance.now() < end) {} } }] }`,
       { limits: { tickBudgetMs: 1 } },
     );
     const { host, runtime } = await setup([slow], { budget: { warnAfter: 3, disableAfter: 8 } });
     const statuses: string[] = [];
-    await run(runtime, host, 12, () => statuses.push(host.plugin("lento")!.status));
+    await run(runtime, host, 12, () => statuses.push(host.plugin("slow")!.status));
     expect(statuses).toContain("warning");
     expect(statuses.at(-1)).toBe("disabled");
-    expect(host.plugin("lento")?.reason).toMatch(/presupuesto/);
+    expect(host.plugin("slow")?.reason).toMatch(/budget/);
   });
 
-  it("desactiva a un plugin que lanza errores en cada tick y guarda el mensaje", async () => {
+  it("disables a plugin that throws errors on every tick and keeps the message", async () => {
     const thrower = source(
-      "roto",
-      `{ systems: [{ name: "s", queries: {}, onTick() { throw new Error("algo salió mal"); } }] }`,
+      "broken",
+      `{ systems: [{ name: "s", queries: {}, onTick() { throw new Error("something went wrong"); } }] }`,
     );
     const { host, runtime } = await setup([thrower], { maxErrorTicks: 5 });
     await run(runtime, host, 8);
-    const info = host.plugin("roto")!;
+    const info = host.plugin("broken")!;
     expect(info.status).toBe("disabled");
-    expect(info.logs.some((l) => l.message.includes("algo salió mal"))).toBe(true);
+    expect(info.logs.some((l) => l.message.includes("something went wrong"))).toBe(true);
   });
 
-  it("el sandbox no expone red ni módulos del sistema", async () => {
+  it("the sandbox does not expose the network or system modules", async () => {
     const probe = source(
-      "sonda",
+      "probe",
       `{ onLoad(ctx) { ctx.log("fetch:" + typeof fetch, "ws:" + typeof WebSocket, "xhr:" + typeof XMLHttpRequest); } }`,
     );
-    const fs = source("archivos", `(() => { require("node:fs"); return {}; })()`);
+    const fs = source("files", `(() => { require("node:fs"); return {}; })()`);
     const host = await nodeHost();
     open.push({ host });
     await host.load([probe, fs]);
-    expect(host.plugin("sonda")?.logs[0]?.message).toBe("fetch:undefined ws:undefined xhr:undefined");
-    expect(host.plugin("archivos")?.status).toBe("failed");
-    expect(host.plugin("archivos")?.reason).toMatch(/Módulo no permitido/);
+    expect(host.plugin("probe")?.logs[0]?.message).toBe("fetch:undefined ws:undefined xhr:undefined");
+    expect(host.plugin("files")?.status).toBe("failed");
+    expect(host.plugin("files")?.reason).toMatch(/Module not allowed/);
   });
 
-  it("los plugins no pueden escribir en el mundo durante onLoad", async () => {
-    const early = source("temprano", `{ onLoad(ctx) { ctx.world.create({}); } }`, {
+  it("plugins cannot write to the world during onLoad", async () => {
+    const early = source("early", `{ onLoad(ctx) { ctx.world.create({}); } }`, {
       permissions: ["world.write:own"],
     });
     const host = await nodeHost();
     open.push({ host });
     await host.load([early]);
-    expect(host.plugin("temprano")?.reason).toMatch(/no está disponible en onLoad/);
+    expect(host.plugin("early")?.reason).toMatch(/not available in onLoad/);
   });
 
-  it("rechaza componentes que no declara plugin.json y esquemas no admitidos", async () => {
+  it("rejects components that plugin.json does not declare and unsupported schemas", async () => {
     const undeclared = source(
-      "sin-declarar",
-      `{ components: { Cosa: component(z.object({ a: z.number() })) } }`,
+      "undeclared",
+      `{ components: { Thing: component(z.object({ a: z.number() })) } }`,
     );
     const regex = source(
       "regex",
-      `{ components: { Texto: component(z.object({ s: z.string().regex(/a+/) })) } }`,
+      `{ components: { Text: component(z.object({ s: z.string().regex(/a+/) })) } }`,
       {
-        components: ["regex:Texto"],
+        components: ["regex:Text"],
       },
     );
     const host = await nodeHost();
     open.push({ host });
     await host.load([undeclared, regex]);
-    expect(host.plugin("sin-declarar")?.reason).toMatch(/no está en plugin.json/);
+    expect(host.plugin("undeclared")?.reason).toMatch(/not in plugin.json/);
     expect(host.plugin("regex")?.reason).toMatch(/pattern/);
   });
 
-  it("se niega a ejecutar código que no coincide con su huella de integridad", async () => {
+  it("refuses to run code that does not match its integrity hash", async () => {
     const host = await nodeHost();
     open.push({ host });
     await host.load([{ ...counter, integrity: "sha256-AAAA" }]);
-    expect(host.plugin("contador")?.status).toBe("failed");
-    expect(host.plugin("contador")?.reason).toMatch(/integridad/);
+    expect(host.plugin("counter")?.status).toBe("failed");
+    expect(host.plugin("counter")?.reason).toMatch(/integrity/);
   });
 
-  it("el personaje sigue moviéndose con normalidad aunque un plugin esté colgado", async () => {
-    const loop = source("bucle", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
+  it("the character keeps moving normally even if a plugin is hung", async () => {
+    const loop = source("loop", `{ systems: [{ name: "s", queries: {}, onTick() { while (true) {} } }] }`);
     const { host, runtime } = await setup([loop], { hangTimeoutMs: 200 });
     const player = runtime.spawnPlayer();
     await run(runtime, host, 120);

@@ -1,6 +1,6 @@
 /**
- * Mensajes entre el host (motor) y el sandbox de un plugin (Web Worker, worker_threads o
- * isolated-vm). El host nunca confía en lo que llega del sandbox: todo se valida con estos esquemas.
+ * Messages between the host (engine) and a plugin's sandbox (Web Worker, worker_threads or
+ * isolated-vm). The host never trusts what comes from the sandbox: everything is validated with these schemas.
  */
 import { z } from "zod";
 import {
@@ -16,7 +16,7 @@ const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 const entityRef = z
   .number()
   .int()
-  .refine((n) => n !== 0, "Id de entidad no válido");
+  .refine((n) => n !== 0, "Invalid entity id");
 const componentName = z.string().max(96);
 const text = z.string().max(2000);
 
@@ -42,7 +42,7 @@ export type Command = z.infer<typeof commandSchema>;
 const uiText = z.string().max(UI_LIMITS.text);
 const tickRef = z.number().int().nonnegative();
 
-/** Árbol de UI declarativa. Además del esquema, `checkUiTree` limita la profundidad y el número de nodos. */
+/** Declarative UI tree. On top of the schema, `checkUiTree` limits the depth and the number of nodes. */
 export const uiNodeSchema: z.ZodType<UiNode> = z.lazy(() =>
   z.discriminatedUnion("type", [
     z.object({
@@ -75,12 +75,12 @@ export const uiNodeSchema: z.ZodType<UiNode> = z.lazy(() =>
   ]),
 ) as z.ZodType<UiNode>;
 
-/** Devuelve un motivo si el árbol supera los límites, o `null` si es aceptable. */
+/** Returns a reason if the tree exceeds the limits, or `null` if it is acceptable. */
 export function checkUiTree(node: UiNode): string | null {
   let count = 0;
   const walk = (n: UiNode, depth: number): string | null => {
-    if (++count > UI_LIMITS.nodes) return `más de ${UI_LIMITS.nodes} nodos`;
-    if (depth > UI_LIMITS.depth) return `más de ${UI_LIMITS.depth} niveles`;
+    if (++count > UI_LIMITS.nodes) return `more than ${UI_LIMITS.nodes} nodes`;
+    if (depth > UI_LIMITS.depth) return `more than ${UI_LIMITS.depth} levels`;
     if (n.type === "stack")
       for (const c of n.children) {
         const r = walk(c, depth + 1);
@@ -128,7 +128,7 @@ export const guestMessageSchema = z.discriminatedUnion("t", [
         }),
       )
       .max(16),
-    /** JSON Schema de las reglas (solo Game Modes). */
+    /** JSON Schema of the rules (Game Modes only). */
     rules: z.unknown().optional(),
     logs: z.array(logEntry).max(50),
   }),
@@ -140,7 +140,7 @@ export const guestMessageSchema = z.discriminatedUnion("t", [
     commands: z.array(commandSchema),
     logs: z.array(logEntry).max(50),
     errors: z.array(text).max(16),
-    /** Solo si cambió desde el último tick. `null` quita el elemento. */
+    /** Only if it changed since the last tick. `null` removes the element. */
     ui: z
       .object({
         huds: z
@@ -161,7 +161,7 @@ export type ResultMessage = Extract<GuestMessage, { t: "result" }>;
 export interface EntitySnapshot {
   id: number;
   owned: boolean;
-  /** Solo los componentes que pide la consulta. */
+  /** Only the components the query asks for. */
   c: Record<string, unknown>;
 }
 
@@ -177,7 +177,7 @@ export type HostMessage =
       manifest: PluginManifest;
       granted: Capability[];
       code: string;
-      /** Solo para el Game Mode activo del mundo. */
+      /** Only for the world's active Game Mode. */
       gameMode?: { rules: Record<string, unknown> };
     }
   | {
@@ -185,14 +185,14 @@ export type HostMessage =
       tick: number;
       dt: number;
       fixedDt: number;
-      /** sistema → consulta → entidades */
+      /** system → query → entities */
       views: Record<string, Record<string, EntitySnapshot[]>>;
       inputs: Record<string, PlayerInputView> | null;
-      /** Con `players.read`. */
+      /** With `players.read`. */
       players: PlayerInfo[] | null;
-      /** Botones de la UI de este plugin pulsados desde el último tick. */
+      /** Buttons in this plugin's UI pressed since the last tick. */
       uiEvents: { action: string; player: string }[];
-      /** Ids definitivos de entidades creadas en lotes anteriores: [provisional, definitivo]. */
+      /** Final ids of entities created in previous batches: [provisional, final]. */
       created: [number, number][];
       rejected: Rejection[];
     }

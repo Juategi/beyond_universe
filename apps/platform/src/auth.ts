@@ -15,9 +15,9 @@ export function settings() {
   const origin = new URL(process.env.CLIENT_ORIGIN ?? "http://localhost:5173").origin;
   const steam = new Steam(process.env.STEAM_SIMULATOR_ID, process.env.STEAM_API_KEY);
   if (process.env.NODE_ENV === "production" && !origin.startsWith("https://"))
-    throw new Error("CLIENT_ORIGIN requiere HTTPS.");
+    throw new Error("CLIENT_ORIGIN requires HTTPS.");
   if (steam.simulated && !["localhost", "127.0.0.1"].includes(new URL(origin).hostname))
-    throw new Error("El simulador solo funciona en local.");
+    throw new Error("The simulator only works locally.");
   return {
     origin,
     steam,
@@ -31,12 +31,12 @@ export async function lookup(db: Database, req: FastifyRequest, now: number) {
   const auth = req.headers.authorization;
   if (auth !== undefined) {
     const token = /^Bearer (ua_[\w-]{43})$/.exec(auth)?.[1];
-    if (!token) throw new Problem(401, "Token incorrecto.");
+    if (!token) throw new Problem(401, "Incorrect token.");
     const [actor] = await rows<Actor>(
       db,
       sql`select steam_id as "user",0 as since,id as agent,scopes from agent_tokens where hash=${hash(token)} and not revoked and expires>${now}`,
     );
-    if (!actor) throw new Problem(401, "Token no válido o caducado.");
+    if (!actor) throw new Problem(401, "Invalid or expired token.");
     return actor;
   }
   const session = req.cookies.universe;
@@ -49,9 +49,9 @@ export async function lookup(db: Database, req: FastifyRequest, now: number) {
   return actor ?? null;
 }
 export function requireActor(actor: Actor | null, scope?: z.infer<typeof scopes>) {
-  if (!actor) throw new Problem(401, "Necesitas iniciar sesión con Steam.");
+  if (!actor) throw new Problem(401, "You need to sign in with Steam.");
   if (actor.agent && (!scope || !actor.scopes.includes(scope)))
-    throw new Problem(403, "Operación no autorizada para este agente.");
+    throw new Problem(403, "This agent is not authorized for this operation.");
   return actor;
 }
 
@@ -73,7 +73,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, cfg: Settin
       ((req.headers.origin && req.headers.origin !== origin) ||
         (!req.headers.authorization && req.headers["x-universe"] !== "1"))
     )
-      throw new Problem(403, "Origen o cabecera de sesión incorrectos.");
+      throw new Problem(403, "Incorrect origin or session header.");
   });
   app.get("/api/steam", async (_req, reply) => {
     const state = secret();
@@ -96,7 +96,7 @@ export async function authRoutes(app: FastifyInstance, db: Database, cfg: Settin
         )
       ).length
     )
-      throw new Problem(401, "La solicitud de Steam ha caducado.");
+      throw new Problem(401, "The Steam request has expired.");
     const { id, created } = await steam.verify(query, callback(state), now());
     const token = secret();
     await db.transaction(async (tx) => {

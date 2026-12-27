@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PROTOCOL_VERSION, serverConfigSchema, toPublicServerInfo } from "./index.js";
 
 describe("serverConfigSchema", () => {
-  it("aplica valores por defecto: privado, 16 jugadores, identidad de Steam", () => {
-    const cfg = serverConfigSchema.parse({ name: "Mi mundo", universeVersion: "0.1.0" });
+  it("applies defaults: private, 16 players, Steam identity", () => {
+    const cfg = serverConfigSchema.parse({ name: "My world", universeVersion: "0.1.0" });
     expect(cfg.visibility).toBe("private");
     expect(cfg.maxPlayers).toBe(16);
     expect(cfg.auth).toBe("steam");
@@ -11,11 +11,11 @@ describe("serverConfigSchema", () => {
     expect(cfg.password).toBeNull();
   });
 
-  it("rechaza capacidades fuera de rango", () => {
+  it("rejects out-of-range player capacities", () => {
     expect(() => serverConfigSchema.parse({ name: "x", universeVersion: "0.1.0", maxPlayers: 0 })).toThrow();
   });
 
-  it("no permite servidores públicos sin autenticación", () => {
+  it("does not allow public servers without authentication", () => {
     const result = serverConfigSchema.safeParse({
       name: "x",
       universeVersion: "0.1.0",
@@ -25,7 +25,7 @@ describe("serverConfigSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("solo admite cuentas de Steam: admins y whitelist son SteamID64", () => {
+  it("only accepts Steam accounts: admins and whitelist are SteamID64", () => {
     const base = { name: "x", universeVersion: "0.1.0" };
     expect(serverConfigSchema.safeParse({ ...base, admins: ["76561198000000001"] }).success).toBe(true);
     expect(serverConfigSchema.safeParse({ ...base, admins: ["acc_1"] }).success).toBe(false);
@@ -33,7 +33,7 @@ describe("serverConfigSchema", () => {
     expect(serverConfigSchema.safeParse({ ...base, auth: "platform" }).success).toBe(false);
   });
 
-  it("sin identidad (auth: none) no puede haber admins ni whitelist", () => {
+  it("without identity (auth: none) there can be no admins or whitelist", () => {
     const result = serverConfigSchema.safeParse({
       name: "x",
       universeVersion: "0.1.0",
@@ -45,13 +45,13 @@ describe("serverConfigSchema", () => {
 });
 
 describe("toPublicServerInfo", () => {
-  it("no expone contraseña ni listas de cuentas y marca plugins no oficiales", () => {
+  it("does not expose the password or account lists and flags unofficial plugins", () => {
     const cfg = serverConfigSchema.parse({
-      name: "Mundo de Ana",
+      name: "Ana's world",
       universeVersion: "0.1.0",
-      password: "secreto",
+      password: "secret",
       admins: ["76561198000000001"],
-      plugins: { "jump-pads": "1.0.0", "mi-plugin": "0.0.1" },
+      plugins: { "jump-pads": "1.0.0", "my-plugin": "0.0.1" },
     });
     const info = toPublicServerInfo(cfg, {
       online: 3,
@@ -61,7 +61,7 @@ describe("toPublicServerInfo", () => {
     expect(info.passwordProtected).toBe(true);
     expect(info.players).toEqual({ online: 3, max: 16 });
     expect(info.modified).toBe(true);
-    expect(JSON.stringify(info)).not.toContain("secreto");
+    expect(JSON.stringify(info)).not.toContain("secret");
     expect(JSON.stringify(info)).not.toContain("76561198000000001");
   });
 });

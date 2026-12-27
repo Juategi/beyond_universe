@@ -4,9 +4,9 @@ import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { mkdtemp, rm } from "node:fs/promises";
 
-// Prueba gráfica opcional. Cada ejecución utiliza un perfil vacío, sin abrir la biblioteca del jugador.
+// Optional graphics test. Each run uses an empty profile and never opens the player's library.
 for (const renderer of ["auto", "webgl"]) {
-  test("Movimiento en Electron " + renderer, async () => {
+  test("Movement in Electron " + renderer, async () => {
     const info = test.info();
     const cwd = resolve("../desktop");
     const data = await mkdtemp(join(tmpdir(), "universe-visual-"));
@@ -30,7 +30,7 @@ for (const renderer of ["auto", "webgl"]) {
         );
         await page.reload();
       }
-      const canvas = page.getByLabel("Personaje en tercera persona");
+      const canvas = page.getByLabel("Third-person character");
       const state = async (name: string) =>
         expect(canvas).toHaveAttribute("data-motion", name, { timeout: 10000 });
       await state("idle");

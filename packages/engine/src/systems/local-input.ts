@@ -6,7 +6,7 @@ export interface InputSource {
   read(): Omit<PlayerInput, "yaw">;
 }
 
-/** Copia cada frame la entrada local (teclado + orientación de cámara) al recurso `PlayerInputs`. */
+/** Copies the local input (keyboard + camera orientation) to the `PlayerInputs` resource every frame. */
 export class LocalInputSystem implements System {
   readonly name = "core:local-input";
   readonly phase = "pre" as const;

@@ -44,10 +44,10 @@ export async function list(db: Database, viewer: string | null, id?: string) {
 }
 
 export async function locked(tx: Database, id: string, viewer: string) {
-  // Esperar al voto anterior antes de leer el recuento en READ COMMITTED.
+  // Wait for the previous vote before reading the count in READ COMMITTED.
   await tx.execute(sql`select id from proposals where id=${id} for update`);
   const [p] = await list(tx, viewer, id);
-  if (!p) throw new Problem(404, "Propuesta desconocida.");
+  if (!p) throw new Problem(404, "Unknown proposal.");
   return p;
 }
 
@@ -76,11 +76,11 @@ export async function castVote(
   now: number,
 ) {
   if (p.status !== "voting" || !p.rules || !p.closes || now >= p.closes)
-    throw new Problem(409, "La votación no está abierta.");
+    throw new Problem(409, "Voting is not open.");
   if (now - since < p.rules.minAccountAgeDays * 86400000)
-    throw new Problem(403, "La cuenta aún no alcanza la antigüedad mínima verificable.");
+    throw new Problem(403, "The account has not reached the minimum verifiable age yet.");
   if (p.mine !== null && !p.rules.allowVoteChange)
-    throw new Problem(409, "Ya votaste. Esta votación no admite cambios.");
+    throw new Problem(409, "You already voted. This vote does not allow changes.");
   await tx.execute(sql`select set_config('universe.human',${user},true)`);
   await tx.execute(sql`insert into votes values (${p.id},${user},${approve})
     on conflict(proposal_id,steam_id) do update set approve=excluded.approve`);

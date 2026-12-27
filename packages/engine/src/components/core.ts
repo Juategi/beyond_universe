@@ -3,11 +3,11 @@ import { ComponentRegistry, defineComponent } from "../ecs/component.js";
 
 export const vec3 = z.tuple([z.number(), z.number(), z.number()]);
 export const quat = z.tuple([z.number(), z.number(), z.number(), z.number()]);
-export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color en formato #rrggbb");
+export const hexColor = z.string().regex(/^#[0-9a-fA-F]{6}$/, "Color in #rrggbb format");
 export type Vec3 = z.infer<typeof vec3>;
 export type Quat = z.infer<typeof quat>;
 
-/** Posición, rotación (cuaternión x, y, z, w) y escala. Para personajes, `position` es el centro de la cápsula. */
+/** Position, rotation (quaternion x, y, z, w) and scale. For characters, `position` is the center of the capsule. */
 export const Transform = defineComponent(
   "core:Transform",
   z.object({
@@ -26,21 +26,21 @@ export const shapeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sphere"), diameter: positive.default(1) }),
   z.object({ kind: z.literal("cylinder"), height: positive.default(1), diameter: positive.default(1) }),
   z.object({ kind: z.literal("capsule"), height: positive.default(1.8), radius: positive.default(0.4) }),
-  /** Anillo en el plano XZ (como un donut tumbado): `diameter` exterior y grosor del tubo. */
+  /** Ring in the XZ plane (like a donut lying flat): outer `diameter` and tube thickness. */
   z.object({ kind: z.literal("torus"), diameter: positive.default(2), thickness: positive.default(0.2) }),
-  /** Modelo glTF/GLB. Solo rutas relativas a la carpeta de assets o URIs `data:` (ver `isAllowedAssetUrl`). */
+  /** glTF/GLB model. Only paths relative to the assets folder or `data:` URIs (see `isAllowedAssetUrl`). */
   z.object({ kind: z.literal("model"), asset: z.string().min(1).max(2048) }),
 ]);
 export type Shape = z.infer<typeof shapeSchema>;
 
 export const materialSchema = z.object({
   color: hexColor.default("#9aa4b8"),
-  /** `grid`: retícula de «obra en construcción» · `wireframe`: solo aristas. */
+  /** `grid`: "under construction" grid · `wireframe`: edges only. */
   style: z.enum(["standard", "grid", "wireframe"]).default("standard"),
   opacity: z.number().min(0).max(1).default(1),
 });
 
-/** Representación visual. El núcleo la traduce a mallas de Babylon; los plugins solo ven estos datos. */
+/** Visual representation. The core translates it into Babylon meshes; plugins only see this data. */
 export const Renderable = defineComponent(
   "core:Renderable",
   z.object({
@@ -50,7 +50,7 @@ export const Renderable = defineComponent(
   }),
 );
 
-/** Cuerpo físico. La forma se ajusta a la malla del `Renderable` de la misma entidad. */
+/** Physics body. The shape is fitted to the mesh of the same entity's `Renderable`. */
 export const PhysicsBody = defineComponent(
   "core:PhysicsBody",
   z.object({
@@ -62,7 +62,7 @@ export const PhysicsBody = defineComponent(
   }),
 );
 
-/** Personaje controlable (cápsula cinemática de Havok). */
+/** Controllable character (Havok kinematic capsule). */
 export const CharacterController = defineComponent(
   "core:CharacterController",
   z.object({
@@ -71,18 +71,18 @@ export const CharacterController = defineComponent(
     jumpSpeed: z.number().min(0).max(50).default(6),
     height: positive.max(10).default(1.8),
     radius: positive.max(5).default(0.4),
-    /** 0 = sin control en el aire, 1 = control total. */
+    /** 0 = no air control, 1 = full control. */
     airControl: z.number().min(0).max(1).default(0.3),
   }),
 );
 
-/** Indica qué jugador controla la entidad. En solitario el jugador es `local`. */
+/** Tells which player controls the entity. In single player the player is `local`. */
 export const PlayerControlled = defineComponent(
   "core:PlayerControlled",
   z.object({ playerId: z.string().min(1) }),
 );
 
-/** Punto de aparición de jugadores. */
+/** Player spawn point. */
 export const SpawnPoint = defineComponent(
   "core:SpawnPoint",
   z.object({ tag: z.string().default("default") }),

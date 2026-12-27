@@ -1,20 +1,20 @@
 /**
- * Capacidades que un plugin puede solicitar en su manifiesto.
- * No existe ninguna capacidad de red externa, sistema de archivos, DOM ni eval.
+ * Capabilities a plugin can request in its manifest.
+ * There is no capability for external network, file system, DOM or eval.
  */
 export const CAPABILITIES = {
-  "world.read": "Consultar entidades y componentes.",
+  "world.read": "Query entities and components.",
   "world.write:own":
-    "Crear entidades propias y modificar las propias o las que llevan un componente del plugin.",
-  "world.write:any": "Modificar cualquier entidad (solo Game Modes, revisión reforzada).",
-  "physics.impulse": "Aplicar impulsos a cuerpos físicos.",
-  "physics.query": "Hacer raycasts y consultas de solapamiento.",
-  "input.read": "Leer acciones de entrada abstractas.",
-  "ui.panel": "Declarar paneles de interfaz.",
-  "ui.hud": "Declarar elementos de HUD.",
-  "storage.world": "Persistir datos propios dentro del mundo.",
-  "net.broadcast": "Enviar eventos a los jugadores de la sala.",
-  "players.read": "Leer la lista de jugadores conectados (sin datos personales).",
+    "Create its own entities, and modify those or any that carry one of the plugin's components.",
+  "world.write:any": "Modify any entity (Game Modes only, stricter review).",
+  "physics.impulse": "Apply impulses to physics bodies.",
+  "physics.query": "Run raycasts and overlap queries.",
+  "input.read": "Read abstract input actions.",
+  "ui.panel": "Declare interface panels.",
+  "ui.hud": "Declare HUD elements.",
+  "storage.world": "Persist its own data inside the world.",
+  "net.broadcast": "Send events to the players in the room.",
+  "players.read": "Read the list of connected players (no personal data).",
 } as const;
 
 export type Capability = keyof typeof CAPABILITIES;

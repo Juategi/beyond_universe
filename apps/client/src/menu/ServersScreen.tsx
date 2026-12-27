@@ -30,15 +30,15 @@ function SteamSession() {
       window.removeEventListener("focus", check);
     };
   }, []);
-  if (platformUnavailable) return <p>Configura UNIVERSE_PLATFORM para iniciar sesión con Steam.</p>;
+  if (platformUnavailable) return <p>Set UNIVERSE_PLATFORM to sign in with Steam.</p>;
   return (
     <p>
-      {session?.simulated && <strong>Simulador de Steam · solo pruebas · </strong>}
+      {session?.simulated && <strong>Steam simulator · testing only · </strong>}
       {session?.steamId ? (
-        "Al entrar compartes tu SteamID con este servidor."
+        "When you join, you share your SteamID with this server."
       ) : (
         <a href="/api/steam" target="_blank" rel="noopener">
-          {session?.simulated ? "Abrir simulador" : "Iniciar sesión con Steam"}
+          {session?.simulated ? "Open simulator" : "Sign in with Steam"}
         </a>
       )}
     </p>
@@ -57,7 +57,7 @@ function DirectoryKeys() {
       if (method === "POST") setSecret(z.object({ token: z.string() }).parse(await r.json()).token);
       setKeys(keysSchema.parse(await (method === "GET" ? r : await fetch("/api/servers/keys")).json()));
     } catch {
-      setError("Inicia sesión con Steam. Se admiten hasta cinco claves por cuenta.");
+      setError("Sign in with Steam. Each account can have up to five keys.");
     }
   }
   return (
@@ -67,10 +67,10 @@ function DirectoryKeys() {
         else setSecret("");
       }}
     >
-      <summary>Publicar mi servidor</summary>
-      <p>Guarda la clave en DIRECTORY_TOKEN. Solo se muestra una vez. Revocarla retira el anuncio.</p>
-      <button onClick={() => void update("POST")}>Crear clave de servidor</button>
-      {secret && <input aria-label="Clave del servidor" readOnly value={secret} />}
+      <summary>Publish my server</summary>
+      <p>Save the key in DIRECTORY_TOKEN. It is only shown once. Revoking it removes the listing.</p>
+      <button onClick={() => void update("POST")}>Create server key</button>
+      {secret && <input aria-label="Server key" readOnly value={secret} />}
       {error && (
         <div>
           {error} <SteamSession />
@@ -78,7 +78,7 @@ function DirectoryKeys() {
       )}
       {keys.map((k) => (
         <p key={k.id}>
-          {k.address ?? k.id} <button onClick={() => void update("DELETE", "/" + k.id)}>Revocar</button>
+          {k.address ?? k.id} <button onClick={() => void update("DELETE", "/" + k.id)}>Revoke</button>
         </p>
       ))}
     </details>
@@ -111,7 +111,7 @@ export default function ServersScreen({
         if (!controller.signal.aborted) setList(directorySchema.parse(data));
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError("Directorio no disponible. Puedes conectar por dirección.");
+        if (!controller.signal.aborted) setError("Directory unavailable. You can connect by address.");
       });
     return () => controller.abort();
   }, [browse, revision]);
@@ -130,14 +130,14 @@ export default function ServersScreen({
       if (!r.ok) throw new Error();
       select({ address, info: serverInfoSchema.parse(await r.json()) });
     } catch {
-      setError("No se pudo consultar el servidor. Comprueba la dirección, el puerto y la versión.");
+      setError("Could not check the server. Check the address, the port and the version.");
     } finally {
       setBusy(false);
     }
   }
   if (play && selected)
     return createPortal(
-      <Suspense fallback={<p>Cargando el motor…</p>}>
+      <Suspense fallback={<p>Loading the engine…</p>}>
         <NetworkGame
           {...selected}
           password={password}
@@ -156,10 +156,10 @@ export default function ServersScreen({
   return (
     <section className="worlds community servers">
       <div className="actions">
-        <button onClick={back}>VOLVER</button>
+        <button onClick={back}>BACK</button>
         {browse ? (
           <>
-            <h2>Servidores públicos</h2>
+            <h2>Public servers</h2>
             <button
               disabled={busy}
               onClick={() => {
@@ -168,7 +168,7 @@ export default function ServersScreen({
                 refresh((n) => n + 1);
               }}
             >
-              Actualizar
+              Refresh
             </button>
           </>
         ) : (
@@ -180,7 +180,7 @@ export default function ServersScreen({
             }}
           >
             <label className="setting">
-              Dirección o código{" "}
+              Address or code{" "}
               <input
                 required
                 value={value}
@@ -191,7 +191,7 @@ export default function ServersScreen({
               />
             </label>
             <button className="primary" disabled={busy}>
-              Consultar servidor
+              Check server
             </button>
           </form>
         )}
@@ -201,11 +201,11 @@ export default function ServersScreen({
           {error}
         </p>
       )}
-      {busy && <p>Consultando…</p>}
+      {busy && <p>Checking…</p>}
       {browse && !selected && (
         <>
-          {!list && !error && <p>Buscando servidores…</p>}
-          {list?.length === 0 && <p>No hay servidores públicos activos.</p>}
+          {!list && !error && <p>Looking for servers…</p>}
+          {list?.length === 0 && <p>There are no active public servers.</p>}
           {list?.map(({ address, info: s }) => (
             <article key={address} className="actions">
               <div className="wide">
@@ -213,12 +213,12 @@ export default function ServersScreen({
                   {s.name} · {s.players.online}/{s.players.max}
                 </h3>
                 {s.world} · {s.gameMode} · {badge(s)} · v{s.universeVersion}{" "}
-                {s.passwordProtected && "· Con contraseña"}
+                {s.passwordProtected && "· Password required"}
                 <br />
                 {address}
               </div>
               <button disabled={busy || !compatible(s)} onClick={() => void inspect(address)}>
-                {compatible(s) ? "Ver permisos" : "Versión incompatible"}
+                {compatible(s) ? "View permissions" : "Incompatible version"}
               </button>
             </article>
           ))}
@@ -231,28 +231,24 @@ export default function ServersScreen({
             {info.name} · {info.players.online}/{info.players.max} · {badge(info)}
           </h3>
           <p>
-            {selected.address} · {info.world} · {info.gameMode} ·{" "}
-            {info.auth === "steam" ? "Steam" : "Invitado"}
+            {selected.address} · {info.world} · {info.gameMode} · {info.auth === "steam" ? "Steam" : "Guest"}
           </p>
-          <h2>Permisos de los plugins</h2>
-          <p>
-            Los plugins se ejecutan en el servidor. Solo se reciben datos de juego. Los modelos glTF remotos
-            están pendientes.
-          </p>
-          {info.lock.length === 0 && <p>Sin plugins.</p>}
+          <h2>Plugin permissions</h2>
+          <p>Plugins run on the server. Only game data is received. Remote glTF models are pending.</p>
+          {info.lock.length === 0 && <p>No plugins.</p>}
           {info.lock.map((p) => (
             <details key={p.id} open>
               <summary>
-                {p.id} · {p.version} · {known(p) ? "Coincide con tu versión" : "Modificado"}
+                {p.id} · {p.version} · {known(p) ? "Matches your version" : "Modified"}
               </summary>
-              <p>{p.permissions.join(" · ") || "Sin permisos"}</p>
+              <p>{p.permissions.join(" · ") || "No permissions"}</p>
               <small>{p.integrity}</small>
             </details>
           ))}
           {info.auth === "steam" && <SteamSession />}
           {info.passwordProtected && (
             <label className="setting">
-              Contraseña de acceso{" "}
+              Access password{" "}
               <input
                 type="password"
                 autoComplete="off"
@@ -262,7 +258,7 @@ export default function ServersScreen({
             </label>
           )}
           {selected.address.startsWith("http:") && (
-            <p>Conexión sin cifrar. Úsala solo en una red de confianza.</p>
+            <p>Unencrypted connection. Only use it on a trusted network.</p>
           )}
           <div className="actions">
             <button
@@ -276,12 +272,12 @@ export default function ServersScreen({
               onClick={() => setPlay(true)}
             >
               {!compatible(info)
-                ? "Versión incompatible"
+                ? "Incompatible version"
                 : info.players.online >= info.players.max
-                  ? "Servidor lleno"
-                  : "Aceptar y entrar"}
+                  ? "Server full"
+                  : "Accept and join"}
             </button>
-            <button onClick={() => select(null)}>Cancelar</button>
+            <button onClick={() => select(null)}>Cancel</button>
           </div>
         </article>
       )}
